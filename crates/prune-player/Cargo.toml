@@ -6,3 +6,8 @@ license.workspace = true
 
 [dependencies]
 prune-core = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+futures-util = "0.3"

@@ -50,6 +50,8 @@ pub struct PlayerSnapshot {
     pub repeat: RepeatMode,
     pub queue_index: Option<usize>,
     pub queue_len: usize,
+    /// The queue in play order (shuffled when shuffle is on). Cheap to clone.
+    pub queue: Arc<Vec<Arc<Track>>>,
     pub buffering: bool,
     pub can_next: bool,
     pub can_previous: bool,
