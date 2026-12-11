@@ -72,9 +72,9 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
                     Err(e) => Load::Failed(e),
                 });
             }
-            Msg::Art(url, bytes) => {
+            Msg::Art(url, bytes, color) => {
                 if let Some(a) = &s.art {
-                    a.landed(url, bytes, s.scale);
+                    a.landed(url, bytes, color, s.scale);
                 }
             }
             Msg::Lyrics(id, r) => {

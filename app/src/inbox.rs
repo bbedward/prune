@@ -17,7 +17,7 @@ pub enum Page {
 
 pub enum Msg {
     Page(Route, ApiResult<Page>),
-    Art(String, Option<Arc<[u8]>>),
+    Art(String, Option<Arc<[u8]>>, Option<[f32; 3]>),
     Lyrics(Arc<str>, ApiResult<Option<Lyrics>>),
     Suggestions(String, Vec<String>),
     Account(Option<Account>),

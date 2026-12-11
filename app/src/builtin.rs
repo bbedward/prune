@@ -447,8 +447,30 @@ impl Plugin for SponsorBlock {
     }
 }
 
+/// A plugin whose whole effect is in how the app draws; the UI checks whether it's on.
+pub struct UiPlugin(pub PluginMeta, pub fn() -> Vec<SettingSpec>);
+
+impl Plugin for UiPlugin {
+    fn meta(&self) -> PluginMeta {
+        self.0
+    }
+    fn settings(&self) -> Vec<SettingSpec> {
+        (self.1)()
+    }
+    fn start(&mut self, _cx: PluginCx) -> Result<(), String> {
+        Ok(())
+    }
+    fn stop(&mut self) {}
+}
+
 pub fn all() -> Vec<Box<dyn Plugin>> {
     vec![
+        Box::new(UiPlugin(meta!("album-color-theme", "Album colour theme", "Tints Prune's accent with the playing song's cover art.", true, &["album-color-theme"]), Vec::new)),
+        Box::new(UiPlugin(meta!("ambient-mode", "Ambient light", "Casts a soft glow from the cover art across the window.", true, &["ambient-mode"]), || {
+            vec![SettingSpec::number("strength", "Strength", "", 0.35, 0.05, 1.0, 0.05, "")]
+        })),
+        Box::new(UiPlugin(meta!("visualizer", "Visualizer", "A spectrum visualizer behind the cover art in the player bar.", false, &["visualizer"]), Vec::new)),
+        Box::new(UiPlugin(meta!("clock", "Clock", "Shows the time in the toolbar.", false, &["clock"]), Vec::new)),
         Box::new(Equalizer::default()),
         Box::new(Compressor::default()),
         Box::new(Crossfade::default()),

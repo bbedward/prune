@@ -15,6 +15,8 @@ pub struct Art {
     order: RefCell<VecDeque<String>>,
     pending: RefCell<HashSet<String>>,
     failed: RefCell<HashSet<String>>,
+    /// A vivid colour picked from each image, for album-colour theming and ambient light.
+    colors: RefCell<HashMap<String, [f32; 3]>>,
     inbox: Inbox,
     http: reqwest::Client,
     rt: tokio::runtime::Handle,
@@ -28,6 +30,7 @@ impl Art {
             order: RefCell::default(),
             pending: RefCell::default(),
             failed: RefCell::default(),
+            colors: RefCell::default(),
             inbox,
             http: reqwest::Client::builder().user_agent("Prune").build().unwrap_or_default(),
             rt,
@@ -49,17 +52,27 @@ impl Art {
                 r.bytes().await
             }
             .await;
-            inbox.send(Msg::Art(url, bytes.ok().map(|b| Arc::<[u8]>::from(&b[..]))));
+            let bytes = bytes.ok().map(|b| Arc::<[u8]>::from(&b[..]));
+            let color = bytes.as_deref().and_then(vivid_color);
+            inbox.send(Msg::Art(url, bytes, color));
         });
         None
     }
 
-    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, scale: f32) {
+    /// The colour picked from `url`'s image once it has loaded (sRGB 0..1).
+    pub fn color(&self, url: &str) -> Option<[f32; 3]> {
+        self.colors.borrow().get(url).copied()
+    }
+
+    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, color: Option<[f32; 3]>, scale: f32) {
         self.pending.borrow_mut().remove(&url);
         let Some(bytes) = bytes else {
             self.failed.borrow_mut().insert(url);
             return;
         };
+        if let Some(c) = color {
+            self.colors.borrow_mut().insert(url.clone(), c);
+        }
         let img = self.cache.load_scaled(bytes, 320.0, scale);
         let mut images = self.images.borrow_mut();
         let mut order = self.order.borrow_mut();
@@ -71,4 +84,23 @@ impl Art {
             }
         }
     }
+}
+
+/// Picks a vivid, representative colour: a saturation-weighted average of a small thumbnail.
+pub fn vivid_color(bytes: &[u8]) -> Option<[f32; 3]> {
+    let img = image::load_from_memory(bytes).ok()?.thumbnail(32, 32).to_rgb8();
+    let (mut r, mut g, mut b, mut w) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
+    for p in img.pixels() {
+        let [pr, pg, pb] = p.0.map(|v| f32::from(v) / 255.0);
+        let max = pr.max(pg).max(pb);
+        let min = pr.min(pg).min(pb);
+        let sat = if max > 0.0 { (max - min) / max } else { 0.0 };
+        // Prefer colourful, mid-bright pixels; ignore near-black and near-white.
+        let weight = sat * sat * (1.0 - (max - 0.6).abs()) + 0.002;
+        r += pr * weight;
+        g += pg * weight;
+        b += pb * weight;
+        w += weight;
+    }
+    (w > 0.0).then(|| [r / w, g / w, b / w])
 }
