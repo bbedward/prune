@@ -70,6 +70,7 @@ pub fn icon_button(
         .focusable(true)
         .hover_fill(c.hover)
         .child(icon(i, size).color(if active { c.text_accent } else { c.icon_base }))
+        .cursor(rune::Cursor::Pointer)
         .on_press(on)
 }
 
@@ -145,6 +146,7 @@ pub fn track_row(s: &App, k: &Kit, key: String, tracks: &[Track], i: usize, sour
                 )),
         )
         .child(el().w(44.0).child(text(dur).font(k.ty.small).color(c.text_faint)))
+        .cursor(rune::Cursor::Pointer)
         .on_press(move |s: &mut App| s.play_tracks(&list, i, source.clone()))
 }
 
@@ -208,6 +210,7 @@ pub fn card(s: &App, k: &Kit, key: String, it: &Item, size: f32) -> El {
         .child(artwork(s, it.thumbnails(), &id, size, if round { size / 2.0 } else { 6.0 }).hover_brightness(1.08))
         .child(text(it.title().to_owned()).font(k.ty.ui_medium).color(c.text_base).truncate())
         .child(text(item_subtitle(it)).font(k.ty.small).color(c.text_muted).truncate())
+        .cursor(rune::Cursor::Pointer)
         .on_press(move |s: &mut App| open_item(s, &owned))
 }
 

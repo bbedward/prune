@@ -21,7 +21,13 @@ pub fn page(s: &App, k: &Kit) -> El {
                 .gap(12.0)
                 .items_center()
                 .child(centered_message(k, &format!("Couldn't load this page: {e}")))
-                .child(Button::new("Try again").on_press(|s: &mut App| s.reload()).build(k).key("retry")),
+                .child(
+                    Button::new("Try again")
+                        .on_press(|s: &mut App| s.reload())
+                        .build(k)
+                        .cursor(rune::Cursor::Pointer)
+                        .key("retry"),
+                ),
             Some(Load::Ready(p)) => match p {
                 Page::Shelves(shelves) => shelves_page(s, k, route.title(), shelves),
                 Page::Search(r) => search_page(s, k, r),
@@ -121,6 +127,7 @@ fn top_result(s: &App, k: &Kit, it: &Item) -> El {
                 .child(text(it.title().to_owned()).font(TITLE_L).color(c.text_base).truncate())
                 .child(text(kind).font(k.ty.body).color(c.text_muted).truncate()),
         )
+        .cursor(rune::Cursor::Pointer)
         .on_press(move |s: &mut App| open_item(s, &owned))
 }
 
@@ -162,6 +169,7 @@ fn play_buttons(k: &Kit, key: &str, tracks: Vec<Track>, source: QueueSource) -> 
                     s.play_tracks(&tracks, 0, source.clone());
                 })
                 .build(k)
+                .cursor(rune::Cursor::Pointer)
                 .key(format!("{key}-play")),
         )
         .child(
@@ -172,6 +180,7 @@ fn play_buttons(k: &Kit, key: &str, tracks: Vec<Track>, source: QueueSource) -> 
                     s.play_tracks(&shuffled, 0, src2.clone());
                 })
                 .build(k)
+                .cursor(rune::Cursor::Pointer)
                 .key(format!("{key}-shuffle")),
         )
 }
@@ -250,6 +259,7 @@ fn artist_page(s: &App, k: &Kit, a: &Artist) -> El {
                 }
             })
             .build(k)
+            .cursor(rune::Cursor::Pointer)
             .key("artist-radio"),
     );
     let mut c = col().w_full().gap(36.0).child(header(
@@ -309,6 +319,7 @@ fn library_page(s: &App, k: &Kit, l: &LibraryPage) -> El {
                         .variant(ButtonVariant::Contrast)
                         .on_press(|s: &mut App| s.go(Route::Settings))
                         .build(k)
+                        .cursor(rune::Cursor::Pointer)
                         .key("lib-signin"),
                 ),
         );

@@ -18,6 +18,7 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             .selected(selected)
             .on_select(move |s: &mut App, _| s.go(r.clone()))
             .build(k)
+            .cursor(rune::Cursor::Pointer)
             .key(key.to_owned())
     };
     let mut sb = Sidebar::new()
@@ -41,12 +42,13 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                         .selected(selected)
                         .on_select(move |s: &mut App, _| s.go(Route::Playlist(id.clone())))
                         .build(k)
+                        .cursor(rune::Cursor::Pointer)
                         .key(format!("side-pl-{i}")),
                 );
             }
         }
     }
-    sb.build(k)
+    sb.build(k).cursor(rune::Cursor::Pointer)
 }
 
 pub fn toolbar(s: &App, k: &Kit) -> El {
@@ -97,6 +99,7 @@ pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
                 .hover_fill(c.hover)
                 .child(icon(&icons::SEARCH, 14.0).color(c.icon_faint))
                 .child(text(q.clone()).font(k.ty.ui).color(c.text_base).truncate())
+                .cursor(rune::Cursor::Pointer)
                 .on_press(move |s: &mut App| {
                     s.search = rune::TextEdit::new(q2.clone());
                     s.submit_search();
@@ -106,7 +109,7 @@ pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
     Some(k.elevate(list, &k.elevation.floating))
 }
 
-pub fn player_bar(s: &App, k: &Kit) -> El {
+pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
     let c = &k.c;
     let snap = &s.snap;
     let playing = snap.status == PlaybackStatus::Playing;
@@ -132,20 +135,30 @@ pub fn player_bar(s: &App, k: &Kit) -> El {
                         .gap(3.0)
                         .grow(1.0)
                         .shrink()
-                        .child(text(t.title.clone()).font(k.ty.ui_medium).color(c.text_base).truncate().on_press(
-                            move |s: &mut App| {
-                                if let Some(a) = &album {
-                                    s.go(Route::Album(a.id.clone()))
-                                }
-                            },
-                        ))
-                        .child(text(sub_line(t)).font(k.ty.small).color(c.text_muted).truncate().on_press(
-                            move |s: &mut App| {
-                                if let Some(a) = &artist {
-                                    s.go(Route::Artist(a.clone()))
-                                }
-                            },
-                        )),
+                        .child(
+                            text(t.title.clone())
+                                .font(k.ty.ui_medium)
+                                .color(c.text_base)
+                                .truncate()
+                                .cursor(rune::Cursor::Pointer)
+                                .on_press(move |s: &mut App| {
+                                    if let Some(a) = &album {
+                                        s.go(Route::Album(a.id.clone()))
+                                    }
+                                }),
+                        )
+                        .child(
+                            text(sub_line(t))
+                                .font(k.ty.small)
+                                .color(c.text_muted)
+                                .truncate()
+                                .cursor(rune::Cursor::Pointer)
+                                .on_press(move |s: &mut App| {
+                                    if let Some(a) = &artist {
+                                        s.go(Route::Artist(a.clone()))
+                                    }
+                                }),
+                        ),
                 )
                 .child(icon_button(
                     k,
@@ -183,6 +196,7 @@ pub fn player_bar(s: &App, k: &Kit) -> El {
         .focusable(true)
         .hover_scale(1.05)
         .child(if busy { rune_kit::Spinner::new().build(k) } else { icon(play_icon, 22.0).color(c.text_contrast) })
+        .cursor(rune::Cursor::Pointer)
         .on_press(|s: &mut App| s.send(Command::PlayPause));
     let transport = row()
         .gap(10.0)
@@ -202,29 +216,14 @@ pub fn player_bar(s: &App, k: &Kit) -> El {
             snap.repeat != RepeatMode::None,
             |s: &mut App| s.send(Command::CycleRepeat),
         ));
-    let seek = Slider::new("seek", if dur > 0.0 { (pos / dur) as f32 } else { 0.0 })
-        .label("Seek")
-        .hide_label()
-        .fill()
-        .disabled(dur <= 0.0)
-        .on_change(move |s: &mut App, v: f32, done: bool| {
-            let d = s.snap.duration().unwrap_or(0.0);
-            let target = f64::from(v) * d;
-            if done {
-                s.scrub = None;
-                s.send(Command::Seek(target));
-            } else {
-                s.scrub = Some(target);
-            }
-        })
-        .build(k);
+    let seek = wavy_seek(k, pos, dur, playing && !busy, track_w);
     let middle = col().grow(1.0).shrink().max_w(640.0).gap(4.0).items_center().child(transport).child(
         row()
             .w_full()
             .gap(10.0)
             .center_y()
             .child(text(fmt_time(pos)).font(k.ty.small.features("'tnum' 1")).color(c.text_muted))
-            .child(el().grow(1.0).child(seek))
+            .child(seek)
             .child(text(fmt_time(dur)).font(k.ty.small.features("'tnum' 1")).color(c.text_muted)),
     );
     let vol = if snap.muted { 0.0 } else { snap.volume };
@@ -253,7 +252,8 @@ pub fn player_bar(s: &App, k: &Kit) -> El {
                     }
                     s.send(Command::SetVolume(v));
                 })
-                .build(k),
+                .build(k)
+                .cursor(rune::Cursor::Pointer),
         )
         .child(icon_button(
             k,
@@ -331,6 +331,7 @@ fn tab(k: &Kit, key: &str, label: &str, on: bool, f: impl Fn(&mut App) + 'static
         .fill(if on { c.layer_03 } else { rune::Color::TRANSPARENT })
         .hover_fill(c.hover)
         .child(text(label.to_owned()).font(k.ty.ui_medium).color(if on { c.text_base } else { c.text_muted }))
+        .cursor(rune::Cursor::Pointer)
         .on_press(f)
 }
 
@@ -379,6 +380,7 @@ fn queue(s: &App, k: &Kit) -> El {
                     false,
                     move |s: &mut App| s.send(Command::RemoveFromQueue(i)),
                 ))
+                .cursor(rune::Cursor::Pointer)
                 .on_press(move |s: &mut App| s.send(Command::JumpTo(i))),
         );
     }
@@ -395,4 +397,83 @@ fn visualizer(s: &App, k: &Kit, art: El) -> El {
         bars = bars.child(el().key(format!("viz-{i}")).w(3.0).h(h).radius(1.5).fill(k.c.text_accent.alpha(0.85)));
     }
     el().size(56.0, 56.0).child(art.layer_opacity(0.55)).child(bars)
+}
+
+/// The seek bar: a wave while playing (Material 3's expressive progress), flat while paused or
+/// loading. The played part waves and drifts, the rest is a flat track, and a pill marks where
+/// playback is. Press or drag anywhere on it to seek; the wave follows the drag.
+fn wavy_seek(k: &Kit, pos: f64, dur: f64, waving: bool, width: Option<f32>) -> El {
+    use rune::{LineCap, Path, Shape};
+    const H: f32 = 22.0;
+    const WAVELENGTH: f32 = 28.0;
+    const AMPLITUDE: f32 = 2.6;
+    const STROKE: f32 = 4.0;
+    // One wavelength a second, drifting right, the same way the line plays.
+    static DRIFT: &[rune::Beat] = &[
+        rune::Beat::new(0.0).translate(-WAVELENGTH, 0.0).easing(rune::Easing::LINEAR),
+        rune::Beat::new(1.1).translate(0.0, 0.0).easing(rune::Easing::LINEAR),
+    ];
+    let c = &k.c;
+    let accent = c.text_accent;
+    let w = width.unwrap_or(0.0).max(0.0);
+    let frac = if dur > 0.0 { (pos / dur).clamp(0.0, 1.0) as f32 } else { 0.0 };
+    let played = (w * frac).max(0.0);
+    let mid = H / 2.0;
+
+    // The rest of the track, flat, from just after the thumb.
+    let rest_x = (played + 6.0).min(w);
+    let rest = Shape::new().line([rest_x, mid], [w.max(rest_x), mid], STROKE, LineCap::Round, c.border_base);
+
+    // The played part: a sine wave one wavelength wider than it, slid along by `DRIFT` and cut
+    // to the played width by its parent.
+    let played_el = if waving && played > 2.0 {
+        let span = played + WAVELENGTH * 2.0;
+        let mut path = Path::new().move_to([0.0, mid]);
+        let steps = (span / 2.0).ceil() as usize;
+        for n in 1..=steps {
+            let x = n as f32 * 2.0;
+            let y = mid + AMPLITUDE * (x / WAVELENGTH * std::f32::consts::TAU).sin();
+            path = path.line_to([x, y]);
+        }
+        let wave = el()
+            .key("seek-wave")
+            .absolute(0.0, 0.0)
+            .size(span, H)
+            .shape(Shape::new().stroke_path(&path, STROKE, LineCap::Round, accent))
+            .sequence(rune::Sequence::new(DRIFT).repeating());
+        el().key("seek-played").absolute(0.0, 0.0).size((played - 3.0).max(0.0), H).clip_rounded(0.0).child(wave)
+    } else {
+        el().key("seek-played").absolute(0.0, 0.0).size(played, H).shape(Shape::new().line(
+            [STROKE / 2.0, mid],
+            [(played - 4.0).max(STROKE / 2.0), mid],
+            STROKE,
+            LineCap::Round,
+            accent,
+        ))
+    };
+    let thumb =
+        el().key("seek-thumb").absolute((played - 2.0).max(0.0), mid - 9.0).size(4.0, 18.0).radius(2.0).fill(accent);
+
+    el().key("seek-track")
+        .grow(1.0)
+        .h(H)
+        .role("slider")
+        .label("Seek")
+        .cursor(rune::Cursor::Pointer)
+        .shape(rest)
+        .child(played_el)
+        .child(thumb)
+        .on_drag(|s: &mut App, d: &mut rune::Drag, _: &mut rune::Tx| {
+            let dur = s.snap.duration().unwrap_or(0.0);
+            if dur <= 0.0 || d.w <= 0.0 {
+                return;
+            }
+            let target = f64::from((d.x / d.w).clamp(0.0, 1.0)) * dur;
+            if matches!(d.phase, rune::Phase::Up) {
+                s.scrub = None;
+                s.send(Command::Seek(target));
+            } else {
+                s.scrub = Some(target);
+            }
+        })
 }
