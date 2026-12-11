@@ -1,0 +1,45 @@
+//! Results from background work, drained by `poll` on the UI thread.
+
+use crate::api::{Account, ApiResult, LibraryPage, SearchPage};
+use crate::route::Route;
+use crossbeam_channel::{Receiver, Sender, unbounded};
+use prune_core::{Album, Artist, Lyrics, Playlist, Shelf};
+use std::sync::Arc;
+
+pub enum Page {
+    Shelves(Vec<Shelf>),
+    Search(SearchPage),
+    Album(Album),
+    Artist(Artist),
+    Playlist(Playlist),
+    Library(LibraryPage),
+}
+
+pub enum Msg {
+    Page(Route, ApiResult<Page>),
+    Art(String, Option<Arc<[u8]>>),
+    Lyrics(Arc<str>, ApiResult<Option<Lyrics>>),
+    Suggestions(String, Vec<String>),
+    Account(Option<Account>),
+    Toast(String),
+    /// Something outside the UI changed (plugins, updater); just redraw.
+    Refresh,
+}
+
+#[derive(Clone)]
+pub struct Inbox {
+    tx: Sender<Msg>,
+    waker: rune::Waker,
+}
+
+impl Inbox {
+    pub fn new(waker: rune::Waker) -> (Self, Receiver<Msg>) {
+        let (tx, rx) = unbounded();
+        (Self { tx, waker }, rx)
+    }
+
+    pub fn send(&self, m: Msg) {
+        let _ = self.tx.send(m);
+        (self.waker)();
+    }
+}

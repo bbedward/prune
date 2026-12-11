@@ -57,8 +57,8 @@ Everything talks through `prune_core::Hub`:
 
 ## Streams
 
-As of 2026-12, RustyPipe's own signature deobfuscation is broken and iOS-client URLs return 403
-without a PO token, so stream URLs come from yt-dlp (with a JS runtime: deno, node, bun or quickjs),
+Prune is MIT-licensed, so it uses no GPL code (no RustyPipe); `prune-ytm` is its own InnerTube
+client. Stream URLs come from yt-dlp (with a JS runtime: deno, node, bun or quickjs),
 which Prune downloads and keeps updated. URLs are cached until they expire, and upcoming queue
 items are resolved early. Media requests use the `&range=a-b` query parameter in chunks, not a Range
 header.

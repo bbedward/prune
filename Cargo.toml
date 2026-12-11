@@ -1,12 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins"]
+members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins", "crates/prune-lyrics"]
 default-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license = "GPL-3.0-only"
+license = "MIT"
 repository = "https://github.com/bbedward/prune"
 
 [workspace.dependencies]
@@ -19,6 +19,7 @@ prune-audio = { path = "crates/prune-audio" }
 prune-session = { path = "crates/prune-session" }
 prune-plugins = { path = "crates/prune-plugins" }
 prune-player = { path = "crates/prune-player" }
+prune-lyrics = { path = "crates/prune-lyrics" }
 anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }

@@ -1,14 +1,185 @@
-use rune::tok::{self, type_};
-use rune::{AppSpec, Cx, El, col, text};
+//! Prune: a native YouTube Music player.
 
-#[derive(Default)]
-struct State;
+mod actions;
+mod api;
+mod art;
+mod demo;
+mod extras;
+mod extras_cookies;
+mod icons;
+mod inbox;
+mod route;
+mod state;
+mod views;
 
-fn view(_: &State, _: &mut Cx<State>) -> El {
-    let t = tok::theme(true);
-    col().w_full().h_full().center().fill(t.bg).child(text("Prune").font(type_::TITLE).color(t.text))
+use inbox::{Inbox, Msg};
+use prune_core::{Command, Hub, PlayerEvent, Settings};
+use rune::{AppSpec, Chrome, KeyEvent, Tx};
+use state::{App, Load, SERVICES, Services};
+use std::sync::Arc;
+
+pub const VERSION: &str = match option_env!("PRUNE_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+fn setup(s: &mut App, waker: rune::Waker) {
+    let (inbox, rx) = Inbox::new(waker.clone());
+    let w = waker.clone();
+    s.sv.hub.on_event(move || w());
+    s.art = Some(art::Art::new(waker, inbox.clone(), s.sv.rt.clone()));
+    s.inbox = Some(inbox.clone());
+    s.rx = Some(rx);
+    s.ensure_loaded();
+    let api = s.sv.api.clone();
+    s.sv.rt.spawn(async move {
+        let acct = api.account().await;
+        inbox.send(Msg::Account(acct));
+    });
+}
+
+fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
+    let mut changed = false;
+    while let Ok(e) = s.events.try_recv() {
+        changed = true;
+        if let PlayerEvent::TrackChanged(Some(_)) = e {
+            if s.side == state::Side::Lyrics && s.inspector.is_open() {
+                // fetched below once the snapshot is fresh
+            }
+        }
+    }
+    if changed {
+        s.snap = s.sv.hub.snapshot();
+        if s.side == state::Side::Lyrics && s.inspector.is_open() {
+            s.ensure_lyrics();
+        }
+    }
+    let msgs: Vec<Msg> = s.rx.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+    for m in msgs {
+        changed = true;
+        match m {
+            Msg::Page(route, r) => {
+                s.pages.insert(route, match r {
+                    Ok(p) => Load::Ready(p),
+                    Err(e) => Load::Failed(e),
+                });
+            }
+            Msg::Art(url, bytes) => {
+                if let Some(a) = &s.art {
+                    a.landed(url, bytes, s.scale);
+                }
+            }
+            Msg::Lyrics(id, r) => {
+                s.lyrics.insert(id, match r {
+                    Ok(l) => Load::Ready(l),
+                    Err(e) => Load::Failed(e),
+                });
+            }
+            Msg::Suggestions(q, list) => {
+                if s.search.text.trim() == q {
+                    s.suggestions = list;
+                }
+            }
+            Msg::Account(a) => {
+                let changed_acct = s.account.is_some() != a.is_some();
+                s.account = a;
+                if changed_acct {
+                    s.pages.clear();
+                    s.ensure_loaded();
+                }
+            }
+            Msg::Toast(t) => s.toast(t),
+            Msg::Refresh => {}
+        }
+    }
+    if s.search.text != s.last_query {
+        s.last_query = s.search.text.clone();
+        s.search_changed();
+    }
+    if let Some((_, at)) = &s.toast {
+        let left = std::time::Duration::from_secs(3).saturating_sub(at.elapsed());
+        if left.is_zero() {
+            s.toast = None;
+            changed = true;
+        } else {
+            tx.wake_after(left);
+        }
+    }
+    changed
+}
+
+fn on_key(s: &mut App, ev: &KeyEvent, _tx: &mut Tx) -> bool {
+    if ev.is_command('f') || ev.is_command('l') {
+        s.search.focused = true;
+        return true;
+    }
+    if ev.is_command('[') {
+        s.back();
+        return true;
+    }
+    if ev.is_command(']') {
+        s.forward();
+        return true;
+    }
+    if ev.is_command(',') {
+        s.go(route::Route::Settings);
+        return true;
+    }
+    if s.search.focused {
+        return false;
+    }
+    let rune::Key::Text(t) = &ev.key else { return false };
+    if ev.mods.cmd || ev.mods.ctrl || ev.mods.alt {
+        return false;
+    }
+    match t.as_str() {
+        " " => s.send(Command::PlayPause),
+        "l" => s.send(Command::ToggleLike),
+        "+" | "=" => s.send(Command::VolumeBy(0.05)),
+        "-" => s.send(Command::VolumeBy(-0.05)),
+        _ => return false,
+    }
+    true
+}
+
+fn scene_playing(s: &mut App) {
+    let tracks: Vec<prune_core::Track> = (0..12).map(|i| {
+        let mut t = prune_core::Track::new(format!("demo{i:04}"), format!("Song {i}"));
+        t.duration = Some(200.0);
+        t
+    }).collect();
+    s.send(Command::PlayTracks { tracks, start: 0, source: prune_core::QueueSource::None });
 }
 
 fn main() {
-    rune::run(AppSpec::new("Prune", (1100.0, 720.0), State::default, view));
+    rune::prewarm_gpu();
+    let demo = std::env::args().any(|a| a == "--demo") || std::env::args().any(|a| a == "--snap" || a == "--tree");
+    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().thread_name("prune-io").build().expect("tokio runtime");
+    let settings = if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
+    let hub = Hub::new();
+    let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
+    let player = prune_player::Player::spawn(prune_player::PlayerDeps {
+        hub: hub.clone(),
+        audio: Box::new(demo::SilentAudio::new()),
+        resolve: Arc::new(demo::DemoResolve),
+        catalog: Arc::new(demo::ApiCatalog(api.clone())),
+        runtime: rt.handle().clone(),
+        settings: settings.clone(),
+    });
+    let extras = extras::Extras { player_options: Some(player.options_handle()) };
+    let _ = SERVICES.set(Services { hub, settings: settings.clone(), rt: rt.handle().clone(), api, extras });
+
+    let chrome = Chrome { full_size_content: true, traffic_lights: Some((16.0, 25.0)), drag_regions: true };
+    rune::App::new(AppSpec {
+        setup: Some(setup),
+        poll: Some(poll),
+        on_key: Some(on_key),
+        scenes: &[("playing", scene_playing)],
+        min_size: Some((900.0, 560.0)),
+        ..AppSpec::new("Prune", (1280.0, 820.0), state::init, views::view)
+    })
+    .chrome(chrome)
+    .run();
+    settings.flush();
+    drop(player);
 }

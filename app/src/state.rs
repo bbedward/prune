@@ -1,0 +1,196 @@
+//! The UI's state and the services it reaches.
+
+use crate::api::{Account, Api};
+use crate::art::Art;
+use crate::inbox::{Inbox, Msg, Page};
+use crate::route::{Nav, Route};
+use crossbeam_channel::Receiver;
+use prune_core::{Command, Hub, Lyrics, PlayerEvent, PlayerSnapshot, Settings, Track};
+use rune::TextEdit;
+use rune_kit::shell::PaneState;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+
+/// Everything built in `main` before the window opens. `AppSpec::init` is a plain `fn`, so it
+/// reaches these through a static.
+pub struct Services {
+    pub hub: Hub,
+    pub settings: Settings,
+    pub rt: tokio::runtime::Handle,
+    pub api: Arc<dyn Api>,
+    pub extras: crate::extras::Extras,
+}
+
+pub static SERVICES: OnceLock<Services> = OnceLock::new();
+
+pub fn services() -> &'static Services {
+    SERVICES.get().expect("services are set before the app runs")
+}
+
+pub enum Load<T> {
+    Loading,
+    Ready(T),
+    Failed(String),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Queue,
+    Lyrics,
+}
+
+pub struct App {
+    pub sv: &'static Services,
+    pub inbox: Option<Inbox>,
+    pub rx: Option<Receiver<Msg>>,
+    pub events: Receiver<PlayerEvent>,
+    pub art: Option<Art>,
+    pub nav: Nav,
+    pub pages: HashMap<Route, Load<Page>>,
+    pub search: TextEdit,
+    pub last_query: String,
+    pub suggestions: Vec<String>,
+    pub snap: PlayerSnapshot,
+    pub side: Side,
+    pub sidebar: PaneState,
+    pub inspector: PaneState,
+    pub lyrics: HashMap<Arc<str>, Load<Option<Lyrics>>>,
+    /// While the seek slider is dragged: where it is, in seconds.
+    pub scrub: Option<f64>,
+    pub toast: Option<(String, Instant)>,
+    pub account: Option<Account>,
+    pub cookies: TextEdit,
+    pub scale: f32,
+    pub mini: bool,
+}
+
+pub fn init() -> App {
+    let sv = services();
+    App {
+        sv,
+        inbox: None,
+        rx: None,
+        events: sv.hub.subscribe(),
+        art: None,
+        nav: Nav::default(),
+        pages: HashMap::new(),
+        search: TextEdit::new(""),
+        last_query: String::new(),
+        suggestions: Vec::new(),
+        snap: sv.hub.snapshot(),
+        side: Side::Queue,
+        sidebar: PaneState::new(232.0).range(180.0, 360.0),
+        inspector: PaneState::new(340.0).range(280.0, 520.0),
+        lyrics: HashMap::new(),
+        scrub: None,
+        toast: None,
+        account: None,
+        cookies: TextEdit::new(""),
+        scale: 2.0,
+        mini: false,
+    }
+}
+
+impl App {
+    pub fn send(&self, c: Command) {
+        self.sv.hub.send(c);
+    }
+
+    pub fn go(&mut self, r: Route) {
+        self.nav.go(r);
+        self.ensure_loaded();
+    }
+
+    pub fn back(&mut self) {
+        self.nav.back();
+        self.ensure_loaded();
+    }
+
+    pub fn forward(&mut self) {
+        self.nav.forward();
+        self.ensure_loaded();
+    }
+
+    pub fn reload(&mut self) {
+        self.pages.remove(&self.nav.current);
+        self.ensure_loaded();
+    }
+
+    /// Start loading the current route's page if it isn't here.
+    pub fn ensure_loaded(&mut self) {
+        let route = self.nav.current.clone();
+        if !route.loads() || matches!(self.pages.get(&route), Some(Load::Ready(_) | Load::Loading)) {
+            return;
+        }
+        let Some(inbox) = self.inbox.clone() else { return };
+        self.pages.insert(route.clone(), Load::Loading);
+        let api = self.sv.api.clone();
+        self.sv.rt.spawn(async move {
+            let r = route.clone();
+            let page = match r {
+                Route::Home => api.home().await.map(Page::Shelves),
+                Route::Explore => api.explore().await.map(Page::Shelves),
+                Route::Library => api.library().await.map(Page::Library),
+                Route::Search(q) => api.search(q).await.map(Page::Search),
+                Route::Album(id) => api.album(id).await.map(Page::Album),
+                Route::Artist(id) => api.artist(id).await.map(Page::Artist),
+                Route::Playlist(id) => api.playlist(id).await.map(Page::Playlist),
+                Route::Settings | Route::Plugins => return,
+            };
+            inbox.send(Msg::Page(route, page));
+        });
+    }
+
+    pub fn ensure_lyrics(&mut self) {
+        let Some(t) = self.snap.track.clone() else { return };
+        if self.lyrics.contains_key(&t.id) {
+            return;
+        }
+        let Some(inbox) = self.inbox.clone() else { return };
+        self.lyrics.insert(t.id.clone(), Load::Loading);
+        let api = self.sv.api.clone();
+        self.sv.rt.spawn(async move {
+            let r = api.lyrics(t.id.to_string()).await;
+            inbox.send(Msg::Lyrics(t.id.clone(), r));
+        });
+    }
+
+    pub fn submit_search(&mut self) {
+        let q = self.search.text.trim().to_owned();
+        if q.is_empty() {
+            return;
+        }
+        self.suggestions.clear();
+        let r = Route::Search(q);
+        self.pages.remove(&r);
+        self.go(r);
+    }
+
+    pub fn search_changed(&mut self) {
+        let q = self.search.text.trim().to_owned();
+        if q.len() < 2 {
+            self.suggestions.clear();
+            return;
+        }
+        let Some(inbox) = self.inbox.clone() else { return };
+        let api = self.sv.api.clone();
+        self.sv.rt.spawn(async move {
+            if let Ok(s) = api.suggestions(q.clone()).await {
+                inbox.send(Msg::Suggestions(q, s));
+            }
+        });
+    }
+
+    pub fn play_tracks(&self, tracks: &[Track], start: usize, source: prune_core::QueueSource) {
+        self.send(Command::PlayTracks { tracks: tracks.to_vec(), start, source });
+    }
+
+    pub fn toast(&mut self, s: impl Into<String>) {
+        self.toast = Some((s.into(), Instant::now()));
+    }
+
+    pub fn current_lyrics(&self) -> Option<&Load<Option<Lyrics>>> {
+        self.snap.track.as_ref().and_then(|t| self.lyrics.get(&t.id))
+    }
+}

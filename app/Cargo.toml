@@ -7,3 +7,10 @@ license.workspace = true
 [dependencies]
 rune = { workspace = true }
 rune-kit = { workspace = true }
+prune-core = { workspace = true }
+prune-player = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+futures-util = "0.3"

@@ -1,0 +1,74 @@
+//! Cover art: fetched once per URL off the UI thread, decoded by Rune's image cache, kept in a
+//! bounded LRU.
+
+use crate::inbox::{Inbox, Msg};
+use rune::{Image, ImageCache, Pixels};
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+
+const MAX_IMAGES: usize = 400;
+
+pub struct Art {
+    cache: ImageCache,
+    images: RefCell<HashMap<String, Image>>,
+    order: RefCell<VecDeque<String>>,
+    pending: RefCell<HashSet<String>>,
+    failed: RefCell<HashSet<String>>,
+    inbox: Inbox,
+    http: reqwest::Client,
+    rt: tokio::runtime::Handle,
+}
+
+impl Art {
+    pub fn new(waker: rune::Waker, inbox: Inbox, rt: tokio::runtime::Handle) -> Self {
+        Self {
+            cache: ImageCache::new(waker),
+            images: RefCell::default(),
+            order: RefCell::default(),
+            pending: RefCell::default(),
+            failed: RefCell::default(),
+            inbox,
+            http: reqwest::Client::builder().user_agent("Prune").build().unwrap_or_default(),
+            rt,
+        }
+    }
+
+    /// The image for `url` if it's here; otherwise starts fetching it and returns `None`.
+    pub fn get(&self, url: &str) -> Option<Pixels> {
+        if let Some(img) = self.images.borrow().get(url) {
+            return Some(img.pixels().clone());
+        }
+        if self.failed.borrow().contains(url) || !self.pending.borrow_mut().insert(url.to_owned()) {
+            return None;
+        }
+        let (http, inbox, url) = (self.http.clone(), self.inbox.clone(), url.to_owned());
+        self.rt.spawn(async move {
+            let bytes = async {
+                let r = http.get(&url).send().await?.error_for_status()?;
+                r.bytes().await
+            }
+            .await;
+            inbox.send(Msg::Art(url, bytes.ok().map(|b| Arc::<[u8]>::from(&b[..]))));
+        });
+        None
+    }
+
+    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, scale: f32) {
+        self.pending.borrow_mut().remove(&url);
+        let Some(bytes) = bytes else {
+            self.failed.borrow_mut().insert(url);
+            return;
+        };
+        let img = self.cache.load_scaled(bytes, 320.0, scale);
+        let mut images = self.images.borrow_mut();
+        let mut order = self.order.borrow_mut();
+        images.insert(url.clone(), img);
+        order.push_back(url);
+        while order.len() > MAX_IMAGES {
+            if let Some(old) = order.pop_front() {
+                images.remove(&old);
+            }
+        }
+    }
+}
