@@ -50,10 +50,15 @@ const bare = () =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${shapes("#000")}</svg>\n`
 
 /** A rounded tile, for places that show the icon as it is. */
-const tile = (ratio) => svg(32, `<rect width="32" height="32" rx="8" fill="${TILE}"/>${mark(32, ratio)}`)
+const tile = (ratio) =>
+  svg(
+    32,
+    `<rect width="32" height="32" rx="8" fill="${TILE}"/>${mark(32, ratio)}`
+  )
 
 /** A full square, for places that cut their own shape out of it. */
-const square = (ratio) => svg(32, `<rect width="32" height="32" fill="${TILE}"/>${mark(32, ratio)}`)
+const square = (ratio) =>
+  svg(32, `<rect width="32" height="32" fill="${TILE}"/>${mark(32, ratio)}`)
 
 /** The Mac's icon grid: an 824 tile in 1024, with the system's soft shadow under it. */
 const mac = () =>
@@ -65,10 +70,16 @@ const MARK_IN_APPLE_TILE = 680 / 1024
 
 /** Rasterised at twice the size it is asked for, then scaled down. */
 function png(source, size) {
-  const [, , w, h] = source.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number)
+  const [, , w, h] = source
+    .match(/viewBox="([^"]+)"/)[1]
+    .split(/\s+/)
+    .map(Number)
   const density = (72 * 2 * size) / Math.max(w, h)
   return sharp(Buffer.from(source), { density })
-    .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    .resize(size, size, {
+      fit: "contain",
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    })
     .png()
     .toBuffer()
 }
