@@ -9,20 +9,22 @@ export const DESCRIPTION =
 const LATEST_RELEASE = `${GITHUB_URL}/releases/latest/download`
 
 /** A system Prune is built for. */
-export type Platform = "macos" | "windows" | "linux"
+export type Platform = "macos" | "windows" | "linux" | "android"
 
-/** The one-line installers, which find the right download themselves. */
+/** The one-line installers, which find the right download themselves. Android has none: its
+ * APK is the download. */
 export const INSTALL_SH = "curl -fsSL https://prune.eat/install | sh"
 export const INSTALL_PS1 = "irm https://prune.eat/install.ps1 | iex"
 
 export const PLATFORMS: {
   platform: Platform
   name: string
-  command: string
+  command?: string
 }[] = [
   { platform: "macos", name: "macOS", command: INSTALL_SH },
   { platform: "windows", name: "Windows", command: INSTALL_PS1 },
   { platform: "linux", name: "Linux", command: INSTALL_SH },
+  { platform: "android", name: "Android" },
 ]
 
 /** The iPhone app, unsigned, to sideload with AltStore or SideStore (they sign it with the
@@ -77,5 +79,12 @@ export const DOWNLOADS: Download[] = [
     title: "ARM",
     detail: "AppImage, for aarch64 machines",
     url: `${LATEST_RELEASE}/Prune-linux-aarch64.AppImage`,
+  },
+  {
+    platform: "android",
+    arch: "arm64",
+    title: "APK",
+    detail: "Android 10 or later, updates itself",
+    url: `${LATEST_RELEASE}/Prune.apk`,
   },
 ]

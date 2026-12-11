@@ -38,6 +38,7 @@ function offered(): Download {
       (download) =>
         download.platform === system && (download.arch === "arm64") === arm
     ) ?? DOWNLOADS.find((download) => download.platform === system)
+  if (/Android/.test(agent)) return of("android") ?? DOWNLOADS[0]
   if (/Win/.test(platform)) return of("windows") ?? DOWNLOADS[0]
   if (/Linux/.test(platform) && !/Android/.test(agent))
     return of("linux") ?? DOWNLOADS[0]
@@ -101,7 +102,7 @@ export function DownloadButton({ children }: { children?: ReactNode }) {
   const system = PLATFORMS.find(({ platform }) => platform === primary.platform)
   return (
     <div className="mt-8 flex max-w-full flex-col items-center gap-4">
-      {system && (
+      {system?.command && (
         <CommandField
           command={system.command}
           prompt={system.platform === "windows" ? "PS>" : "$"}
@@ -178,10 +179,16 @@ export function InstallCommands() {
             {name}
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <CommandField
-              command={command}
-              prompt={platform === "windows" ? "PS>" : "$"}
-            />
+            {command ? (
+              <CommandField
+                command={command}
+                prompt={platform === "windows" ? "PS>" : "$"}
+              />
+            ) : (
+              <p className="flex h-10 items-center pl-5 text-sm text-muted-foreground">
+                Download the APK and open it. Prune updates itself from then on.
+              </p>
+            )}
             <div className="flex flex-wrap gap-x-4 gap-y-1 pl-5 text-sm text-muted-foreground">
               {DOWNLOADS.filter(
                 (download) => download.platform === platform
