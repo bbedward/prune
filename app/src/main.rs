@@ -12,6 +12,7 @@ mod extras_cookies;
 mod icons;
 mod inbox;
 mod live;
+mod menu;
 mod route;
 mod state;
 mod views;
@@ -262,7 +263,7 @@ fn main() {
         });
     }
     let chrome = Chrome { full_size_content: true, traffic_lights: Some((16.0, 25.0)), drag_regions: true };
-    rune::App::new(AppSpec {
+    let mut app = rune::App::new(AppSpec {
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(on_key),
@@ -270,8 +271,11 @@ fn main() {
         min_size: Some((900.0, 560.0)),
         ..AppSpec::new("Prune", (1280.0, 820.0), state::init, views::view)
     })
-    .chrome(chrome)
-    .run();
+    .chrome(chrome);
+    for m in menu::items() {
+        app = app.menu_item(m);
+    }
+    app.run();
     settings.flush();
     drop(player);
 }
