@@ -56,9 +56,10 @@ pub fn event_message(ev: &PlayerEvent, s: &PlayerSnapshot, last_second: &mut Opt
             *last_second = Some(0);
             Some(message("VIDEO_CHANGED", json!({ "song": song_value(s)?, "position": 0 })))
         }
-        PlayerEvent::StatusChanged(st) => {
-            Some(message("PLAYER_STATE_CHANGED", json!({ "isPlaying": *st == PlaybackStatus::Playing, "position": s.clock.now() })))
-        }
+        PlayerEvent::StatusChanged(st) => Some(message(
+            "PLAYER_STATE_CHANGED",
+            json!({ "isPlaying": *st == PlaybackStatus::Playing, "position": s.clock.now() }),
+        )),
         PlayerEvent::Seeked(t) => {
             *last_second = Some(t.max(0.0) as u64);
             Some(message("POSITION_CHANGED", json!({ "position": t })))
@@ -72,7 +73,9 @@ pub fn event_message(ev: &PlayerEvent, s: &PlayerSnapshot, last_second: &mut Opt
             *last_second = Some(sec);
             Some(message("POSITION_CHANGED", json!({ "position": pos })))
         }
-        PlayerEvent::VolumeChanged { volume, muted } => Some(message("VOLUME_CHANGED", json!({ "volume": volume_percent(*volume), "muted": muted }))),
+        PlayerEvent::VolumeChanged { volume, muted } => {
+            Some(message("VOLUME_CHANGED", json!({ "volume": volume_percent(*volume), "muted": muted })))
+        }
         PlayerEvent::RepeatChanged(r) => Some(message("REPEAT_CHANGED", json!({ "repeat": repeat_str(*r) }))),
         PlayerEvent::ShuffleChanged(on) => Some(message("SHUFFLE_CHANGED", json!({ "shuffle": on }))),
         _ => None,

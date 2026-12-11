@@ -12,13 +12,7 @@ pub struct Coeffs {
 }
 
 impl Coeffs {
-    pub const IDENTITY: Coeffs = Coeffs {
-        b0: 1.0,
-        b1: 0.0,
-        b2: 0.0,
-        a1: 0.0,
-        a2: 0.0,
-    };
+    pub const IDENTITY: Coeffs = Coeffs { b0: 1.0, b1: 0.0, b2: 0.0, a1: 0.0, a2: 0.0 };
 
     /// Peaking EQ: `gain_db` at `freq`, bandwidth from `q`.
     pub fn peaking(sample_rate: f64, freq: f64, q: f64, gain_db: f64) -> Coeffs {

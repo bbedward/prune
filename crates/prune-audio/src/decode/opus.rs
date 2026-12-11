@@ -16,9 +16,7 @@ pub(crate) struct OpusDecoder {
 impl OpusDecoder {
     pub(crate) fn new(head: &[u8]) -> Result<Self, DecodeError> {
         if head.len() < 19 || &head[..8] != b"OpusHead" {
-            return Err(DecodeError::Format(
-                "Opus track without an OpusHead header".into(),
-            ));
+            return Err(DecodeError::Format("Opus track without an OpusHead header".into()));
         }
         let channels = usize::from(head[9]);
         if head[18] != 0 || !(1..=2).contains(&channels) {
@@ -29,11 +27,7 @@ impl OpusDecoder {
         }
         let pre_skip = usize::from(u16::from_le_bytes([head[10], head[11]]));
         let gain_db = f32::from(i16::from_le_bytes([head[16], head[17]])) / 256.0;
-        let layout = if channels == 1 {
-            opuscule::Channels::Mono
-        } else {
-            opuscule::Channels::Stereo
-        };
+        let layout = if channels == 1 { opuscule::Channels::Mono } else { opuscule::Channels::Stereo };
         Ok(Self {
             decoder: opuscule::Decoder::new(opuscule::SampleRate::Hz48000, layout),
             layout,
@@ -55,11 +49,7 @@ impl OpusDecoder {
 
     /// Decodes one packet, appending interleaved stereo to `out`. Returns `(frames appended,
     /// frames dropped as pre-skip)`.
-    pub(crate) fn decode(
-        &mut self,
-        packet: &[u8],
-        out: &mut Vec<f32>,
-    ) -> Result<(usize, usize), DecodeError> {
+    pub(crate) fn decode(&mut self, packet: &[u8], out: &mut Vec<f32>) -> Result<(usize, usize), DecodeError> {
         let frames = match self.decoder.decode(Some(packet), &mut self.buffer, false) {
             Ok(f) => f,
             // A damaged packet: skip it like symphonia's decoders do.
@@ -84,9 +74,5 @@ impl OpusDecoder {
 }
 
 fn clean(s: f32) -> f32 {
-    if s.is_finite() {
-        s.clamp(-1.0, 1.0)
-    } else {
-        0.0
-    }
+    if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 }
 }

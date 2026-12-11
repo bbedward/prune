@@ -125,7 +125,9 @@ impl Ctx {
         update_status(&self.settings, &self.shared, &*self.host, None);
         self.host.notify(
             "API Server: authorization request",
-            &format!("{origin} wants to control Prune as \"{id}\". Allow or deny it in Settings › Plugins › API Server."),
+            &format!(
+                "{origin} wants to control Prune as \"{id}\". Allow or deny it in Settings › Plugins › API Server."
+            ),
             None,
         );
         let answer = tokio::select! {
@@ -226,15 +228,30 @@ impl Plugin for ApiServer {
         const AUTH: &[(&str, &str)] = &[(AUTH_AT_FIRST, "Ask on first connection"), (AUTH_NONE, "No authorization")];
         vec![
             SettingSpec::status("status", "Server"),
-            SettingSpec::text("hostname", "Hostname", "127.0.0.1 listens only on this device; 0.0.0.0 on every network interface.", DEFAULT_HOSTNAME),
+            SettingSpec::text(
+                "hostname",
+                "Hostname",
+                "127.0.0.1 listens only on this device; 0.0.0.0 on every network interface.",
+                DEFAULT_HOSTNAME,
+            ),
             SettingSpec::number("port", "Port", "", DEFAULT_PORT as f64, 0.0, 65535.0, 1.0, ""),
-            SettingSpec::choice("authStrategy", "Authorization", "How new clients get an access token from POST /auth/{id}.", AUTH_AT_FIRST, AUTH),
+            SettingSpec::choice(
+                "authStrategy",
+                "Authorization",
+                "How new clients get an access token from POST /auth/{id}.",
+                AUTH_AT_FIRST,
+                AUTH,
+            ),
             SettingSpec::status("pendingClient", "Pending request"),
             SettingSpec::action("approve", "Allow pending client", "Give the waiting client an access token."),
             SettingSpec::action("deny", "Deny pending client", ""),
             SettingSpec::status("authorizedList", "Authorized clients"),
             SettingSpec::action("forgetClients", "Revoke all clients", "Clients will have to ask again."),
-            SettingSpec::secret("secret", "JWT secret", "Signs access tokens. Generated on first start; changing it signs every client out."),
+            SettingSpec::secret(
+                "secret",
+                "JWT secret",
+                "Signs access tokens. Generated on first start; changing it signs every client out.",
+            ),
             SettingSpec::toggle("useHttps", "Use HTTPS", "Needs a certificate and key (PEM).", false),
             SettingSpec::text("certPath", "Certificate file", "", ""),
             SettingSpec::text("keyPath", "Private key file", "", ""),
@@ -281,10 +298,16 @@ impl Plugin for ApiServer {
             let shutdown = stop_signal(ctx.stop.clone());
             let result = match tokio::net::TcpListener::from_std(std_listener) {
                 Ok(listener) => match tls {
-                    None => axum::serve(listener, app.into_make_service_with_connect_info::<tls::Remote>()).with_graceful_shutdown(shutdown).await,
+                    None => {
+                        axum::serve(listener, app.into_make_service_with_connect_info::<tls::Remote>())
+                            .with_graceful_shutdown(shutdown)
+                            .await
+                    }
                     Some(acceptor) => {
                         let listener = tls::TlsListener::new(listener, acceptor);
-                        axum::serve(listener, app.into_make_service_with_connect_info::<tls::Remote>()).with_graceful_shutdown(shutdown).await
+                        axum::serve(listener, app.into_make_service_with_connect_info::<tls::Remote>())
+                            .with_graceful_shutdown(shutdown)
+                            .await
                     }
                 },
                 Err(e) => Err(e),
@@ -329,7 +352,10 @@ impl Plugin for ApiServer {
         match key {
             "approve" | "deny" => {
                 if let Some(id) = self.shared.answer_oldest(key == "approve") {
-                    cx.host.toast(&format!("API Server: {} \"{id}\"", if key == "approve" { "allowed" } else { "denied" }));
+                    cx.host.toast(&format!(
+                        "API Server: {} \"{id}\"",
+                        if key == "approve" { "allowed" } else { "denied" }
+                    ));
                 }
             }
             "forgetClients" => cx.settings.set("authorizedClients", Value::Array(Vec::new())),

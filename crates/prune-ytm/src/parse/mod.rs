@@ -13,10 +13,7 @@ pub fn text(v: &Value) -> String {
     if let Some(s) = v["simpleText"].as_str() {
         return s.to_owned();
     }
-    v["runs"]
-        .as_array()
-        .map(|runs| runs.iter().filter_map(|r| r["text"].as_str()).collect())
-        .unwrap_or_default()
+    v["runs"].as_array().map(|runs| runs.iter().filter_map(|r| r["text"].as_str()).collect()).unwrap_or_default()
 }
 
 pub fn opt_text(v: &Value) -> Option<String> {
@@ -81,20 +78,17 @@ pub fn find_all<'a>(v: &'a Value, key: &str, out: &mut Vec<&'a Value>) {
 pub fn browse(endpoint: &Value) -> Option<(&str, &str)> {
     let b = &endpoint["browseEndpoint"];
     let id = b["browseId"].as_str()?;
-    let page =
-        b["browseEndpointContextSupportedConfigs"]["browseEndpointContextMusicConfig"]["pageType"]
-            .as_str()
-            .unwrap_or("");
+    let page = b["browseEndpointContextSupportedConfigs"]["browseEndpointContextMusicConfig"]["pageType"]
+        .as_str()
+        .unwrap_or("");
     Some((id, page))
 }
 
 pub fn video_kind(music_video_type: Option<&str>) -> TrackKind {
     match music_video_type {
-        Some(
-            "MUSIC_VIDEO_TYPE_OMV"
-            | "MUSIC_VIDEO_TYPE_UGC"
-            | "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC",
-        ) => TrackKind::Video,
+        Some("MUSIC_VIDEO_TYPE_OMV" | "MUSIC_VIDEO_TYPE_UGC" | "MUSIC_VIDEO_TYPE_OFFICIAL_SOURCE_MUSIC") => {
+            TrackKind::Video
+        }
         Some("MUSIC_VIDEO_TYPE_PODCAST_EPISODE") => TrackKind::Episode,
         _ => TrackKind::Song,
     }
@@ -102,7 +96,8 @@ pub fn video_kind(music_video_type: Option<&str>) -> TrackKind {
 
 /// `musicVideoType` of a watch endpoint.
 pub fn watch_video_type(endpoint: &Value) -> Option<&str> {
-    endpoint["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"].as_str()
+    endpoint["watchEndpoint"]["watchEndpointMusicSupportedConfigs"]["watchEndpointMusicConfig"]["musicVideoType"]
+        .as_str()
 }
 
 /// `"5:19"` / `"1:02:03"` → seconds.
@@ -123,10 +118,7 @@ pub fn parse_duration(s: &str) -> Option<f64> {
 
 pub fn is_explicit(badges: &Value) -> bool {
     badges.as_array().is_some_and(|a| {
-        a.iter().any(|b| {
-            b["musicInlineBadgeRenderer"]["icon"]["iconType"].as_str()
-                == Some("MUSIC_EXPLICIT_BADGE")
-        })
+        a.iter().any(|b| b["musicInlineBadgeRenderer"]["icon"]["iconType"].as_str() == Some("MUSIC_EXPLICIT_BADGE"))
     })
 }
 
@@ -178,12 +170,7 @@ pub fn byline(v: &Value) -> Byline {
         }
     }
     for (i, seg) in segments.iter().enumerate() {
-        let seg_text: String = seg
-            .iter()
-            .filter_map(|r| r["text"].as_str())
-            .collect::<String>()
-            .trim()
-            .to_owned();
+        let seg_text: String = seg.iter().filter_map(|r| r["text"].as_str()).collect::<String>().trim().to_owned();
         if seg_text.is_empty() {
             continue;
         }
@@ -191,10 +178,8 @@ pub fn byline(v: &Value) -> Byline {
         for r in seg {
             match browse(&r["navigationEndpoint"]) {
                 Some((id, "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL")) => {
-                    b.artists.push(ArtistRef {
-                        id: Some(id.to_owned()),
-                        name: r["text"].as_str().unwrap_or("").to_owned(),
-                    });
+                    b.artists
+                        .push(ArtistRef { id: Some(id.to_owned()), name: r["text"].as_str().unwrap_or("").to_owned() });
                     linked_artist = true;
                 }
                 Some((id, "MUSIC_PAGE_TYPE_ALBUM")) => {
@@ -256,11 +241,8 @@ pub fn looks_like_count(s: &str) -> bool {
 
 /// "50 songs" / "1,234 tracks" → 50 / 1234.
 pub fn leading_count(s: &str) -> Option<u64> {
-    let digits: String = s
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == ',' || *c == '.')
-        .filter(|c| c.is_ascii_digit())
-        .collect();
+    let digits: String =
+        s.chars().take_while(|c| c.is_ascii_digit() || *c == ',' || *c == '.').filter(|c| c.is_ascii_digit()).collect();
     if s.contains("song") || s.contains("track") || s.contains("episode") || s.contains("video") {
         digits.parse().ok()
     } else {
@@ -290,13 +272,7 @@ mod tests {
             {"text": " • "}, {"text": "2007"}, {"text": " • "}, {"text": "5:19"}
         ]});
         let b = byline(&v);
-        assert_eq!(
-            b.artists,
-            vec![ArtistRef {
-                id: Some("UCr".into()),
-                name: "Radiohead".into()
-            }]
-        );
+        assert_eq!(b.artists, vec![ArtistRef { id: Some("UCr".into()), name: "Radiohead".into() }]);
         assert_eq!(b.album.unwrap().id, "MPREb_R6C9lU4QEg2");
         assert_eq!(b.year, Some(2007));
         assert_eq!(b.duration, Some(319.0));

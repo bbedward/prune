@@ -21,13 +21,19 @@ struct Served {
     log: Mutex<Vec<(Option<String>, bool)>>,
 }
 
-async fn videoplayback(State(s): State<Arc<Served>>, Query(q): Query<HashMap<String, String>>, headers: HeaderMap) -> axum::response::Response {
+async fn videoplayback(
+    State(s): State<Arc<Served>>,
+    Query(q): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> axum::response::Response {
     let has_header = headers.contains_key("range");
     s.log.lock().push((q.get("range").cloned(), has_header));
     if has_header {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some((a, b)) = q.get("range").and_then(|r| r.split_once('-')) else { return StatusCode::FORBIDDEN.into_response() };
+    let Some((a, b)) = q.get("range").and_then(|r| r.split_once('-')) else {
+        return StatusCode::FORBIDDEN.into_response();
+    };
     let (a, b): (usize, usize) = (a.parse().unwrap(), b.parse().unwrap());
     let end = (b + 1).min(s.file.len());
     let body = if a < end { s.file[a..end].to_vec() } else { Vec::new() };
@@ -51,7 +57,10 @@ fn synthetic_webm(n: usize) -> Vec<u8> {
     use webm::build::*;
     let head = ogg::opus_head(2, 48000, 312);
     let packets: Vec<Vec<u8>> = (0..n).map(|i| vec![31 << 3, i as u8, 0xAA, 0x55, (i * 7) as u8]).collect();
-    let clusters: Vec<Vec<Vec<u8>>> = packets.chunks(50).map(|c| c.iter().enumerate().map(|(i, p)| simple_block(1, i as i16 * 20, &[p], 0)).collect()).collect();
+    let clusters: Vec<Vec<Vec<u8>>> = packets
+        .chunks(50)
+        .map(|c| c.iter().enumerate().map(|(i, p)| simple_block(1, i as i16 * 20, &[p], 0)).collect())
+        .collect();
     webm(&head, &clusters, false)
 }
 
@@ -67,7 +76,11 @@ fn host_for(base: &str, len: usize) -> Arc<MockHost> {
     let host = MockHost::new();
     let base = base.to_owned();
     *host.stream_fn.lock() = Some(Arc::new(move |id: &str| {
-        Ok((format!("{base}/videoplayback?id={id}&itag=251&clen={len}"), vec![("User-Agent".into(), "test".into())], "audio/webm; codecs=\"opus\"".into()))
+        Ok((
+            format!("{base}/videoplayback?id={id}&itag=251&clen={len}"),
+            vec![("User-Agent".into(), "test".into())],
+            "audio/webm; codecs=\"opus\"".into(),
+        ))
     }));
     host
 }
@@ -82,7 +95,10 @@ async fn chunked_with_range_query_never_a_header() {
     let got = fetch::fetch_all(&http, &url, &[("Range".into(), "bytes=0-".into())], 1000, &|_, _| {}).await.unwrap();
     assert_eq!(got, file);
     let log = served.log.lock().clone();
-    assert_eq!(log, vec![(Some("0-999".into()), false), (Some("1000-1999".into()), false), (Some("2000-2499".into()), false)]);
+    assert_eq!(
+        log,
+        vec![(Some("0-999".into()), false), (Some("1000-1999".into()), false), (Some("2000-2499".into()), false)]
+    );
     // Without clen: until a short chunk.
     served.log.lock().clear();
     let got = fetch::fetch_all(&http, &format!("{base}/videoplayback"), &[], 1000, &|_, _| {}).await.unwrap();
@@ -96,7 +112,8 @@ async fn downloads_remuxes_and_tags_opus() {
     let (base, served) = serve(file.clone()).await;
     let host = host_for(&base, file.len());
     let dir = host.dir.join("dl");
-    let opts = DownloadOptions { folder: dir.clone(), preset: Preset::Opus, skip_existing: false, track_number: Some(3) };
+    let opts =
+        DownloadOptions { folder: dir.clone(), preset: Preset::Opus, skip_existing: false, track_number: Some(3) };
     let t = track("vid00000001", "Song (Official Video)", &base);
     let progress = Mutex::new(Vec::new());
     let path = download_track(&reqwest::Client::new(), &*host, &t, &opts, &|f| progress.lock().push(f)).await.unwrap();
@@ -137,7 +154,9 @@ async fn source_preset_keeps_webm() {
     let (base, _served) = serve(file.clone()).await;
     let host = host_for(&base, file.len());
     let opts = DownloadOptions { folder: host.dir.join("src"), preset: Preset::Source, ..Default::default() };
-    let p = download_track(&reqwest::Client::new(), &*host, &track("vid00000002", "Raw", &base), &opts, &|_| {}).await.unwrap();
+    let p = download_track(&reqwest::Client::new(), &*host, &track("vid00000002", "Raw", &base), &opts, &|_| {})
+        .await
+        .unwrap();
     assert_eq!(p.extension().unwrap(), "webm");
     assert_eq!(std::fs::read(p).unwrap(), file);
 }
@@ -159,7 +178,14 @@ async fn album_download_numbers_tracks_and_guards_the_folder() {
     // Pear: an existing playlist folder is an error unless skipping existing files.
     assert!(download_tracks(&http, &*host, &tracks, "Best Of: Vol/1", true, &opts, &|_, _, _| {}).await.is_err());
     let skip = DownloadOptions { skip_existing: true, ..opts.clone() };
-    assert_eq!(download_tracks(&http, &*host, &tracks, "Best Of: Vol/1", true, &skip, &|_, _, _| {}).await.unwrap().files.len(), 2);
+    assert_eq!(
+        download_tracks(&http, &*host, &tracks, "Best Of: Vol/1", true, &skip, &|_, _, _| {})
+            .await
+            .unwrap()
+            .files
+            .len(),
+        2
+    );
     // A one-song playlist goes straight into the download folder.
     let one = download_tracks(&http, &*host, &tracks[..1], "Single", false, &opts, &|_, _, _| {}).await.unwrap();
     assert_eq!(one.files, vec![opts.folder.join("Some Artist - One.opus")]);

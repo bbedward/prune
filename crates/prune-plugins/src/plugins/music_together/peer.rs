@@ -13,8 +13,8 @@ use std::time::Duration;
 use tokio::sync::mpsc;
 use webrtc::data_channel::{DataChannel, DataChannelEvent, RTCDataChannelInit};
 use webrtc::peer_connection::{
-    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder, RTCIceCandidateInit, RTCIceServer,
-    RTCPeerConnectionIceEvent, RTCPeerConnectionState, RTCSessionDescription,
+    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder, RTCIceCandidateInit,
+    RTCIceServer, RTCPeerConnectionIceEvent, RTCPeerConnectionState, RTCSessionDescription,
 };
 
 /// Pear's `Connection` ICE servers (connection.ts).
@@ -90,9 +90,20 @@ pub enum PeerEvent {
     /// Registered with the signalling server under this id.
     Open(String),
     /// A data connection is open (we dialled it if `outgoing`).
-    Connected { conn: String, peer: String, outgoing: bool },
-    Data { conn: String, peer: String, data: Value },
-    Closed { conn: String, peer: String },
+    Connected {
+        conn: String,
+        peer: String,
+        outgoing: bool,
+    },
+    Data {
+        conn: String,
+        peer: String,
+        data: Value,
+    },
+    Closed {
+        conn: String,
+        peer: String,
+    },
     /// The peer we dialled isn't registered (`EXPIRE` or a server error about it).
     Unavailable(String),
     /// Lost the signalling server for good, or it refused us.
@@ -145,10 +156,10 @@ struct Handler {
 #[async_trait::async_trait]
 impl PeerConnectionEventHandler for Handler {
     async fn on_ice_candidate(&self, event: RTCPeerConnectionIceEvent) {
-        if let Ok(init) = event.candidate.to_json() {
-            if !init.candidate.is_empty() {
-                let _ = self.tx.send(Internal::Candidate(self.conn.clone(), init));
-            }
+        if let Ok(init) = event.candidate.to_json()
+            && !init.candidate.is_empty()
+        {
+            let _ = self.tx.send(Internal::Candidate(self.conn.clone(), init));
         }
     }
     async fn on_connection_state_change(&self, state: RTCPeerConnectionState) {
@@ -175,7 +186,13 @@ struct Conn {
 }
 
 /// Registers with the signalling server and runs the peer until `stop`.
-pub async fn start(http: reqwest::Client, server: Server, ice: Vec<RTCIceServer>, events: mpsc::UnboundedSender<PeerEvent>, stop: Shutdown) -> Result<PeerHandle, String> {
+pub async fn start(
+    http: reqwest::Client,
+    server: Server,
+    ice: Vec<RTCIceServer>,
+    events: mpsc::UnboundedSender<PeerEvent>,
+    stop: Shutdown,
+) -> Result<PeerHandle, String> {
     let id = signal::retrieve_id(&http, &server).await?;
     let token = signal::random_token();
     let (sock_tx, mut sock_rx) = mpsc::unbounded_channel();
@@ -186,7 +203,11 @@ pub async fn start(http: reqwest::Client, server: Server, ice: Vec<RTCIceServer>
             match ev {
                 SocketEvent::Message(m) if m.kind == "OPEN" => return Ok(()),
                 SocketEvent::Message(m) if matches!(m.kind.as_str(), "ERROR" | "ID-TAKEN" | "INVALID-KEY") => {
-                    return Err(format!("{}: {}", m.kind, m.payload.as_ref().and_then(|p| p.get("msg")).and_then(Value::as_str).unwrap_or("")));
+                    return Err(format!(
+                        "{}: {}",
+                        m.kind,
+                        m.payload.as_ref().and_then(|p| p.get("msg")).and_then(Value::as_str).unwrap_or("")
+                    ));
                 }
                 SocketEvent::Message(_) => {}
                 SocketEvent::Disconnected(e) => return Err(e),
@@ -230,7 +251,12 @@ struct Runner {
 }
 
 impl Runner {
-    async fn run(mut self, mut sock_rx: mpsc::UnboundedReceiver<SocketEvent>, mut cmd_rx: mpsc::UnboundedReceiver<PeerCmd>, stop: Shutdown) {
+    async fn run(
+        mut self,
+        mut sock_rx: mpsc::UnboundedReceiver<SocketEvent>,
+        mut cmd_rx: mpsc::UnboundedReceiver<PeerCmd>,
+        stop: Shutdown,
+    ) {
         let mut attempt = 0u32;
         loop {
             tokio::select! {
@@ -286,7 +312,10 @@ impl Runner {
         let conn = format!("dc_{}", signal::random_token());
         let result = async {
             let pc = self.new_pc(&conn).await?;
-            let dc = pc.create_data_channel(&conn, Some(RTCDataChannelInit { ordered: true, ..Default::default() })).await.map_err(|e| e.to_string())?;
+            let dc = pc
+                .create_data_channel(&conn, Some(RTCDataChannelInit { ordered: true, ..Default::default() }))
+                .await
+                .map_err(|e| e.to_string())?;
             let offer = pc.create_offer(None).await.map_err(|e| e.to_string())?;
             pc.set_local_description(offer.clone()).await.map_err(|e| e.to_string())?;
             Ok::<_, String>((pc, dc, offer.sdp))
@@ -310,7 +339,8 @@ impl Runner {
         match m.kind.as_str() {
             "OPEN" | "HEARTBEAT" => {}
             "ERROR" | "ID-TAKEN" | "INVALID-KEY" => {
-                let msg = m.payload.as_ref().and_then(|p| p.get("msg")).and_then(Value::as_str).unwrap_or("").to_owned();
+                let msg =
+                    m.payload.as_ref().and_then(|p| p.get("msg")).and_then(Value::as_str).unwrap_or("").to_owned();
                 // peer-unavailable arrives as an EXPIRE; an ERROR naming no peer is fatal
                 // unless we still have connections (connection.ts keeps going on unavailable-id).
                 if self.conns.is_empty() {
@@ -318,7 +348,8 @@ impl Runner {
                 }
             }
             "LEAVE" => {
-                let gone: Vec<String> = self.conns.iter().filter(|(_, c)| c.peer == src).map(|(k, _)| k.clone()).collect();
+                let gone: Vec<String> =
+                    self.conns.iter().filter(|(_, c)| c.peer == src).map(|(k, _)| k.clone()).collect();
                 for c in gone {
                     self.close(&c, false).await;
                 }
@@ -328,7 +359,11 @@ impl Runner {
             }
             "OFFER" => self.on_offer(src, m.payload.unwrap_or(Value::Null)).await,
             "ANSWER" | "CANDIDATE" => {
-                let Some(conn) = m.payload.as_ref().and_then(|p| p.get("connectionId")).and_then(Value::as_str).map(str::to_owned) else { return };
+                let Some(conn) =
+                    m.payload.as_ref().and_then(|p| p.get("connectionId")).and_then(Value::as_str).map(str::to_owned)
+                else {
+                    return;
+                };
                 if self.conns.contains_key(&conn) {
                     self.on_conn_signal(&conn, m).await;
                 } else {
@@ -344,8 +379,14 @@ impl Runner {
             return; // media calls aren't part of Music Together
         }
         let Some(conn) = payload.get("connectionId").and_then(Value::as_str).map(str::to_owned) else { return };
-        let ser = payload.get("serialization").and_then(Value::as_str).and_then(Serialization::parse).unwrap_or(Serialization::Binary);
-        let Some(sdp) = payload.get("sdp").and_then(|s| s.get("sdp")).and_then(Value::as_str).map(str::to_owned) else { return };
+        let ser = payload
+            .get("serialization")
+            .and_then(Value::as_str)
+            .and_then(Serialization::parse)
+            .unwrap_or(Serialization::Binary);
+        let Some(sdp) = payload.get("sdp").and_then(|s| s.get("sdp")).and_then(Value::as_str).map(str::to_owned) else {
+            return;
+        };
         if self.conns.contains_key(&conn) {
             self.close(&conn, false).await;
         }
@@ -389,7 +430,12 @@ impl Runner {
                 }
             }
             "CANDIDATE" => {
-                let Some(cand) = payload.get("candidate").and_then(|v| serde_json::from_value::<RTCIceCandidateInit>(v.clone()).ok()) else { return };
+                let Some(cand) = payload
+                    .get("candidate")
+                    .and_then(|v| serde_json::from_value::<RTCIceCandidateInit>(v.clone()).ok())
+                else {
+                    return;
+                };
                 if c.remote_set {
                     if let Err(e) = c.pc.add_ice_candidate(cand).await {
                         tracing::debug!("music-together: candidate rejected: {e}");
@@ -439,14 +485,23 @@ impl Runner {
                 let Some(c) = self.conns.get_mut(&conn) else { return };
                 if !c.open {
                     c.open = true;
-                    let _ = self.events.send(PeerEvent::Connected { conn: conn.clone(), peer: c.peer.clone(), outgoing: c.outgoing });
+                    let _ = self.events.send(PeerEvent::Connected {
+                        conn: conn.clone(),
+                        peer: c.peer.clone(),
+                        outgoing: c.outgoing,
+                    });
                 }
             }
             Internal::Message(conn, data) => {
                 let Some(c) = self.conns.get_mut(&conn) else { return };
                 let value = match c.ser {
                     Serialization::Json => match serde_json::from_slice::<Value>(&data) {
-                        Ok(v) if v.get("__peerData").and_then(|p| p.get("type")).and_then(Value::as_str) == Some("close") => None,
+                        Ok(v)
+                            if v.get("__peerData").and_then(|p| p.get("type")).and_then(Value::as_str)
+                                == Some("close") =>
+                        {
+                            None
+                        }
                         Ok(v) => Some(Some(v)),
                         Err(_) => Some(None),
                     },
@@ -492,11 +547,12 @@ impl Runner {
     /// Closes a connection. `flush` first tells the other side, as PeerJS `close({flush: true})`.
     async fn close(&mut self, conn: &str, flush: bool) {
         let Some(mut c) = self.conns.remove(conn) else { return };
-        if flush && c.open {
-            if let Some(dc) = &c.dc {
-                for frame in encode(c.ser, &json!({ "__peerData": { "type": "close" } }), &mut c.msg_id) {
-                    let _ = dc.send(BytesMut::from(&frame[..])).await;
-                }
+        if flush
+            && c.open
+            && let Some(dc) = &c.dc
+        {
+            for frame in encode(c.ser, &json!({ "__peerData": { "type": "close" } }), &mut c.msg_id) {
+                let _ = dc.send(BytesMut::from(&frame[..])).await;
             }
         }
         if let Some(dc) = &c.dc {
@@ -512,8 +568,25 @@ impl Runner {
 }
 
 impl Conn {
-    fn new(peer: String, pc: Arc<dyn PeerConnection>, dc: Option<Arc<dyn DataChannel>>, outgoing: bool, ser: Serialization) -> Self {
-        Self { peer, pc, dc, open: false, outgoing, ser, remote_set: false, pending_candidates: Vec::new(), dechunk: Dechunker::default(), msg_id: 0 }
+    fn new(
+        peer: String,
+        pc: Arc<dyn PeerConnection>,
+        dc: Option<Arc<dyn DataChannel>>,
+        outgoing: bool,
+        ser: Serialization,
+    ) -> Self {
+        Self {
+            peer,
+            pc,
+            dc,
+            open: false,
+            outgoing,
+            ser,
+            remote_set: false,
+            pending_candidates: Vec::new(),
+            dechunk: Dechunker::default(),
+            msg_id: 0,
+        }
     }
 }
 
@@ -527,8 +600,17 @@ mod tests {
             offer_payload("v=0", "dc_abc"),
             json!({"sdp": {"type": "offer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_abc", "label": "dc_abc", "reliable": true, "serialization": "binary"})
         );
-        assert_eq!(answer_payload("v=0", "dc_abc"), json!({"sdp": {"type": "answer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_abc"}));
-        let cand = RTCIceCandidateInit { candidate: "candidate:1 1 udp 2122260223 192.168.1.2 54321 typ host".into(), sdp_mid: Some("0".into()), sdp_mline_index: Some(0), username_fragment: Some("uf".into()), url: None };
+        assert_eq!(
+            answer_payload("v=0", "dc_abc"),
+            json!({"sdp": {"type": "answer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_abc"})
+        );
+        let cand = RTCIceCandidateInit {
+            candidate: "candidate:1 1 udp 2122260223 192.168.1.2 54321 typ host".into(),
+            sdp_mid: Some("0".into()),
+            sdp_mline_index: Some(0),
+            username_fragment: Some("uf".into()),
+            url: None,
+        };
         assert_eq!(
             candidate_payload(&cand, "dc_abc"),
             json!({"candidate": {"candidate": "candidate:1 1 udp 2122260223 192.168.1.2 54321 typ host", "sdpMid": "0", "sdpMLineIndex": 0, "usernameFragment": "uf"}, "type": "data", "connectionId": "dc_abc"})

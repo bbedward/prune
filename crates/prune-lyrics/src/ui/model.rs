@@ -67,7 +67,11 @@ fn words_for(line: &Line) -> Vec<Cue> {
     }
     line.words
         .iter()
-        .map(|w| Cue { t: w.start, e: if w.end.is_finite() && w.end > w.start { w.end } else { w.start }, x: w.text.clone() })
+        .map(|w| Cue {
+            t: w.start,
+            e: if w.end.is_finite() && w.end > w.start { w.end } else { w.start },
+            x: w.text.clone(),
+        })
         .collect()
 }
 
@@ -387,7 +391,11 @@ pub(crate) fn layout_rows(text: &str, spans: &[Span], max_width: f32, measure: &
     rows.into_iter()
         .map(|(start, end)| {
             let row_text = slice(start, end).to_string();
-            RowLayout { width: measure(&row_text), segments: row_segments(text, (start, end), spans, measure), text: row_text }
+            RowLayout {
+                width: measure(&row_text),
+                segments: row_segments(text, (start, end), spans, measure),
+                text: row_text,
+            }
         })
         .collect()
 }
@@ -458,7 +466,11 @@ pub(crate) fn fill_edge(segments: &[Segment], at: f64, sweep: bool, lead: f32) -
         if segment.t > at {
             continue;
         }
-        let progress = if sweep && segment.e > segment.t { ((at - segment.t) / (segment.e - segment.t)).min(1.0) as f32 } else { 1.0 };
+        let progress = if sweep && segment.e > segment.t {
+            ((at - segment.t) / (segment.e - segment.t)).min(1.0) as f32
+        } else {
+            1.0
+        };
         let from = if segment.x0 > 0.0 { segment.x0 } else { -lead };
         edge = edge.max(from + (segment.x1 - from) * progress);
     }
@@ -580,10 +592,18 @@ mod tests {
 
     #[test]
     fn breaks_fill_long_gaps_and_the_intro() {
-        let lines = prepare_lines(&[line(10.0, 12.0, "a"), line(13.0, 14.0, "b"), line(30.0, 31.0, "c")], &BTreeMap::new(), 0.0).lines;
+        let lines = prepare_lines(
+            &[line(10.0, 12.0, "a"), line(13.0, 14.0, "b"), line(30.0, 31.0, "c")],
+            &BTreeMap::new(),
+            0.0,
+        )
+        .lines;
         let items = build_items(&lines, 5.0);
         let kinds: Vec<(bool, f64, f64)> = items.iter().map(|i| (i.is_break(), i.t, i.e)).collect();
-        assert_eq!(kinds, vec![(true, 0.0, 10.0), (false, 10.0, 12.0), (false, 13.0, 14.0), (true, 14.0, 30.0), (false, 30.0, 31.0)]);
+        assert_eq!(
+            kinds,
+            vec![(true, 0.0, 10.0), (false, 10.0, 12.0), (false, 13.0, 14.0), (true, 14.0, 30.0), (false, 30.0, 31.0)]
+        );
         assert_eq!(centre_item(&items, 5.0, -1), 0);
         assert_eq!(centre_item(&items, 10.5, 0), 1);
         assert_eq!(centre_item(&items, 12.8, 1), 2, "the lead-in runs ahead to the next line");
@@ -601,7 +621,11 @@ mod tests {
 
     #[test]
     fn segments_split_across_rows_in_proportion() {
-        let part = prepare_lines(&[worded(0.0, &[(0.0, 1.0, "aa "), (1.0, 3.0, "bbbb")])], &BTreeMap::new(), 0.0).lines.remove(0).parts.remove(0);
+        let part = prepare_lines(&[worded(0.0, &[(0.0, 1.0, "aa "), (1.0, 3.0, "bbbb")])], &BTreeMap::new(), 0.0)
+            .lines
+            .remove(0)
+            .parts
+            .remove(0);
         let spans = cue_spans(&part);
         assert_eq!(spans, vec![Span { start: 0, end: 3, t: 0.0, e: 1.0 }, Span { start: 3, end: 7, t: 1.0, e: 3.0 }]);
         let rows = layout_rows(&part.x, &spans, 50.0, &mono);
@@ -612,7 +636,8 @@ mod tests {
 
     #[test]
     fn the_edge_sweeps_in_from_outside_and_smooths() {
-        let segments = [Segment { x0: 0.0, x1: 100.0, t: 1.0, e: 2.0 }, Segment { x0: 100.0, x1: 200.0, t: 2.0, e: 3.0 }];
+        let segments =
+            [Segment { x0: 0.0, x1: 100.0, t: 1.0, e: 2.0 }, Segment { x0: 100.0, x1: 200.0, t: 2.0, e: 3.0 }];
         assert_eq!(fill_edge(&segments, 0.5, true, 20.0), -20.0);
         assert_eq!(fill_edge(&segments, 1.5, true, 20.0), 40.0);
         assert_eq!(fill_edge(&segments, 2.5, true, 20.0), 150.0);

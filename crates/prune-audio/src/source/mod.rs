@@ -65,13 +65,7 @@ impl SourceOptions {
             Ok(tls) => agent = agent.tls_connector(Arc::new(tls)),
             Err(e) => tracing::error!("no TLS available, https streams will fail: {e}"),
         }
-        Self {
-            chunk_size: 1 << 20,
-            retries: 3,
-            cache: None,
-            agent: agent.build(),
-            on_status: None,
-        }
+        Self { chunk_size: 1 << 20, retries: 3, cache: None, agent: agent.build(), on_status: None }
     }
 }
 
@@ -127,9 +121,7 @@ pub struct Source {
 impl Source {
     /// Starts fetching `src` on a background thread (or reads the file / cache entry at once).
     pub fn open(src: &StreamSource, opts: SourceOptions) -> Source {
-        let total = src
-            .content_length
-            .or_else(|| query_param(&src.url, "clen")?.parse().ok());
+        let total = src.content_length.or_else(|| query_param(&src.url, "clen")?.parse().ok());
         let shared = Arc::new(Shared {
             state: Mutex::new(State {
                 data: Vec::with_capacity(total.unwrap_or(0).min(256 << 20) as usize),
@@ -148,9 +140,7 @@ impl Source {
             }),
             cond: Condvar::new(),
         });
-        let source = Source {
-            shared: shared.clone(),
-        };
+        let source = Source { shared: shared.clone() };
 
         if let Some(path) = local_path(&src.url) {
             match std::fs::read(&path) {
@@ -167,14 +157,11 @@ impl Source {
             return source;
         }
         let key = src.cache_key.clone();
-        let spawned = std::thread::Builder::new()
-            .name("prune-audio-fetch".into())
-            .spawn(move || fetch::run(shared, opts, key));
+        let spawned =
+            std::thread::Builder::new().name("prune-audio-fetch".into()).spawn(move || fetch::run(shared, opts, key));
         if let Err(e) = spawned {
             let mut st = source.shared.state.lock();
-            st.error = Some(SourceError::Network(format!(
-                "couldn't spawn downloader: {e}"
-            )));
+            st.error = Some(SourceError::Network(format!("couldn't spawn downloader: {e}")));
         }
         source
     }
@@ -196,11 +183,7 @@ impl Source {
     }
 
     pub fn reader(&self) -> SourceReader {
-        SourceReader {
-            shared: self.shared.clone(),
-            pos: 0,
-            seekable: Arc::new(AtomicBool::new(true)),
-        }
+        SourceReader { shared: self.shared.clone(), pos: 0, seekable: Arc::new(AtomicBool::new(true)) }
     }
 
     pub fn progress(&self) -> SourceProgress {
@@ -257,11 +240,7 @@ pub struct SourceReader {
 
 impl Clone for SourceReader {
     fn clone(&self) -> Self {
-        Self {
-            shared: self.shared.clone(),
-            pos: 0,
-            seekable: Arc::new(AtomicBool::new(true)),
-        }
+        Self { shared: self.shared.clone(), pos: 0, seekable: Arc::new(AtomicBool::new(true)) }
     }
 }
 
@@ -318,17 +297,13 @@ impl Read for SourceReader {
                 return Ok(0);
             }
             // Ask for a restart here unless the in-flight request is about to reach us.
-            let near = st
-                .dl_pos
-                .is_some_and(|d| self.pos >= d && self.pos - d < 512 * 1024);
+            let near = st.dl_pos.is_some_and(|d| self.pos >= d && self.pos - d < 512 * 1024);
             if !near && st.restart != Some(self.pos) {
                 st.restart = Some(self.pos);
                 self.shared.cond.notify_all();
             }
             st.waiting = true;
-            self.shared
-                .cond
-                .wait_for(&mut st, Duration::from_millis(250));
+            self.shared.cond.wait_for(&mut st, Duration::from_millis(250));
         }
     }
 }
@@ -339,14 +314,13 @@ impl Seek for SourceReader {
             SeekFrom::Start(p) => Some(p),
             SeekFrom::Current(d) => self.pos.checked_add_signed(d),
             SeekFrom::End(d) => {
-                let total = self.byte_len().ok_or_else(|| {
-                    io::Error::new(io::ErrorKind::Unsupported, "stream length unknown")
-                })?;
+                let total = self
+                    .byte_len()
+                    .ok_or_else(|| io::Error::new(io::ErrorKind::Unsupported, "stream length unknown"))?;
                 total.checked_add_signed(d)
             }
         };
-        self.pos =
-            new.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before start"))?;
+        self.pos = new.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "seek before start"))?;
         Ok(self.pos)
     }
 }
@@ -404,15 +378,8 @@ pub fn with_range(url: &str, start: u64, end_inclusive: u64) -> String {
     let range = format!("range={start}-{end_inclusive}");
     let mut out = match base.split_once('?') {
         Some((path, query)) => {
-            let kept: Vec<&str> = query
-                .split('&')
-                .filter(|kv| !kv.starts_with("range=") && !kv.is_empty())
-                .collect();
-            if kept.is_empty() {
-                format!("{path}?{range}")
-            } else {
-                format!("{path}?{}&{range}", kept.join("&"))
-            }
+            let kept: Vec<&str> = query.split('&').filter(|kv| !kv.starts_with("range=") && !kv.is_empty()).collect();
+            if kept.is_empty() { format!("{path}?{range}") } else { format!("{path}?{}&{range}", kept.join("&")) }
         }
         None => format!("{base}?{range}"),
     };
@@ -430,18 +397,9 @@ mod tests {
     #[test]
     fn range_param() {
         assert_eq!(with_range("http://a/b", 0, 9), "http://a/b?range=0-9");
-        assert_eq!(
-            with_range("http://a/b?x=1&range=5-6", 10, 19),
-            "http://a/b?x=1&range=10-19"
-        );
-        assert_eq!(
-            query_param("http://a/v?itag=251&clen=1234&x", "clen"),
-            Some("1234")
-        );
-        assert_eq!(
-            local_path("file:///tmp/a%20b.webm").as_deref(),
-            Some("/tmp/a b.webm")
-        );
+        assert_eq!(with_range("http://a/b?x=1&range=5-6", 10, 19), "http://a/b?x=1&range=10-19");
+        assert_eq!(query_param("http://a/v?itag=251&clen=1234&x", "clen"), Some("1234"));
+        assert_eq!(local_path("file:///tmp/a%20b.webm").as_deref(), Some("/tmp/a b.webm"));
         assert_eq!(local_path("https://x/y"), None);
     }
 }

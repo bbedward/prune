@@ -4,29 +4,18 @@
 //! cargo run -p prune-audio --example play -- <url-or-path> [seconds] [--seek S] [--rate R] [--eq PRESET] [--silent]
 //! ```
 
-use prune_audio::{
-    Engine, EngineConfig, EngineEvent, EqPreset, Equalizer, OutputMode, StreamSource,
-};
+use prune_audio::{Engine, EngineConfig, EngineEvent, EqPreset, Equalizer, OutputMode, StreamSource};
 use std::time::{Duration, Instant};
 
 fn main() {
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .init();
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(target) = args.first() else {
-        eprintln!(
-            "usage: play <url-or-path> [seconds] [--seek S] [--rate R] [--eq PRESET] [--silent]"
-        );
+        eprintln!("usage: play <url-or-path> [seconds] [--seek S] [--rate R] [--eq PRESET] [--silent]");
         std::process::exit(2);
     };
     let secs: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(10.0);
-    let flag = |name: &str| {
-        args.iter()
-            .position(|a| a == name)
-            .and_then(|i| args.get(i + 1))
-            .cloned()
-    };
+    let flag = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let mut cfg = EngineConfig::default();
     if args.iter().any(|a| a == "--silent") {
         cfg.output = OutputMode::Silent;
@@ -34,14 +23,9 @@ fn main() {
     let engine = Engine::new(cfg).expect("engine");
     let events = engine.events();
     if let Some(p) = flag("--eq") {
-        let preset = EqPreset::ALL
-            .into_iter()
-            .find(|e| e.name().eq_ignore_ascii_case(&p))
-            .unwrap_or(EqPreset::BassBoost);
-        engine
-            .processors()
-            .add(Box::new(Equalizer::with_preset(preset)))
-            .unwrap();
+        let preset =
+            EqPreset::ALL.into_iter().find(|e| e.name().eq_ignore_ascii_case(&p)).unwrap_or(EqPreset::BassBoost);
+        engine.processors().add(Box::new(Equalizer::with_preset(preset))).unwrap();
     }
     if let Some(r) = flag("--rate").and_then(|r| r.parse().ok()) {
         engine.set_rate(r, true);

@@ -37,7 +37,10 @@ pub fn router(ctx: Ctx) -> Router {
         .route("/api/v1/song-info", get(song))
         .route("/api/v1/song", get(song))
         .route("/api/v1/queue-info", get(queue))
-        .route("/api/v1/queue", get(queue).post(add_to_queue).patch(set_queue_index).delete(|s: State<Ctx>| cmd(s, Command::ClearQueue)))
+        .route(
+            "/api/v1/queue",
+            get(queue).post(add_to_queue).patch(set_queue_index).delete(|s: State<Ctx>| cmd(s, Command::ClearQueue)),
+        )
         .route("/api/v1/queue/next", get(next_song))
         .route("/api/v1/queue/{index}", axum::routing::patch(move_in_queue).delete(remove_from_queue))
         .route("/api/v1/search", post(search))
@@ -74,7 +77,8 @@ async fn cmd(State(ctx): State<Ctx>, c: Command) -> Response {
 
 /// Hono's `cors()` (origin `*`) plus Pear's `Access-Control-Allow-Private-Network: true`.
 async fn cors(req: Request, next: Next) -> Response {
-    let pna = (header::HeaderName::from_static("access-control-allow-private-network"), HeaderValue::from_static("true"));
+    let pna =
+        (header::HeaderName::from_static("access-control-allow-private-network"), HeaderValue::from_static("true"));
     if req.method() == Method::OPTIONS {
         let mut res = StatusCode::NO_CONTENT.into_response();
         let h = res.headers_mut();
@@ -135,7 +139,11 @@ pub fn now_secs() -> u64 {
 }
 
 /// `POST /auth/{id}`: Pear's `AUTH_AT_FIRST` asks the user; `NONE` hands out a token to anyone.
-async fn auth(State(ctx): State<Ctx>, ConnectInfo(tls::Remote(remote)): ConnectInfo<tls::Remote>, Path(id): Path<String>) -> Response {
+async fn auth(
+    State(ctx): State<Ctx>,
+    ConnectInfo(tls::Remote(remote)): ConnectInfo<tls::Remote>,
+    Path(id): Path<String>,
+) -> Response {
     let known = ctx.authorized_clients().contains(&id);
     if !known && ctx.auth_strategy() == AUTH_AT_FIRST && !ctx.ask_user(&id, &remote.ip().to_string()).await {
         return StatusCode::FORBIDDEN.into_response();
@@ -280,7 +288,11 @@ async fn song(State(ctx): State<Ctx>) -> Response {
 /// `m:ss` or `h:mm:ss`, as YouTube Music's `lengthText`.
 pub fn length_text(secs: f64) -> String {
     let s = secs.max(0.0).round() as u64;
-    if s >= 3600 { format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60) } else { format!("{}:{:02}", s / 60, s % 60) }
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+    } else {
+        format!("{}:{:02}", s / 60, s % 60)
+    }
 }
 
 fn runs(text: &str) -> Value {
@@ -297,7 +309,9 @@ pub fn queue_item(t: &Track, selected: bool) -> Value {
             byline.push(json!({ "text": ", " }));
         }
         match &a.id {
-            Some(id) => byline.push(json!({ "text": a.name, "navigationEndpoint": { "browseEndpoint": { "browseId": id } } })),
+            Some(id) => {
+                byline.push(json!({ "text": a.name, "navigationEndpoint": { "browseEndpoint": { "browseId": id } } }))
+            }
             None => byline.push(json!({ "text": a.name })),
         }
     }
@@ -305,7 +319,8 @@ pub fn queue_item(t: &Track, selected: bool) -> Value {
         byline.push(json!({ "text": " • " }));
         byline.push(json!({ "text": al.name, "navigationEndpoint": { "browseEndpoint": { "browseId": al.id } } }));
     }
-    let thumbs: Vec<Value> = t.thumbnails.iter().map(|th| json!({ "url": th.url, "width": th.width, "height": th.height })).collect();
+    let thumbs: Vec<Value> =
+        t.thumbnails.iter().map(|th| json!({ "url": th.url, "width": th.width, "height": th.height })).collect();
     let mut r = json!({
         "title": runs(&t.title),
         "longBylineText": { "runs": byline },
@@ -317,7 +332,8 @@ pub fn queue_item(t: &Track, selected: bool) -> Value {
     });
     if let Some(d) = t.duration {
         let text = length_text(d);
-        r["lengthText"] = json!({ "runs": [{ "text": text }], "accessibility": { "accessibilityData": { "label": text } } });
+        r["lengthText"] =
+            json!({ "runs": [{ "text": text }], "accessibility": { "accessibilityData": { "label": text } } });
     }
     json!({ "playlistPanelVideoRenderer": r })
 }
@@ -372,7 +388,11 @@ async fn add_to_queue(State(ctx): State<Ctx>, body: Bytes) -> Response {
     let after_current = match b.insert_position.as_deref() {
         None | Some("INSERT_AT_END") => false,
         Some("INSERT_AFTER_CURRENT_VIDEO") => true,
-        Some(other) => return bad_request(format!("Invalid enum value. Expected 'INSERT_AT_END' | 'INSERT_AFTER_CURRENT_VIDEO', received '{other}'")),
+        Some(other) => {
+            return bad_request(format!(
+                "Invalid enum value. Expected 'INSERT_AT_END' | 'INSERT_AFTER_CURRENT_VIDEO', received '{other}'"
+            ));
+        }
     };
     // Pear answers before YouTube Music has fetched the item; we wait for the catalog so a
     // following GET /queue sees it, but still answer 204 if it can't be found (as Pear does).
@@ -384,7 +404,12 @@ async fn add_to_queue(State(ctx): State<Ctx>, body: Bytes) -> Response {
 }
 
 fn queue_index(raw: &str) -> Result<usize, Response> {
-    raw.trim().parse::<f64>().ok().filter(|f| f.fract() == 0.0 && *f >= 0.0).map(|f| f as usize).ok_or_else(|| bad_request(format!("Expected a non-negative integer, received '{raw}'")))
+    raw.trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|f| f.fract() == 0.0 && *f >= 0.0)
+        .map(|f| f as usize)
+        .ok_or_else(|| bad_request(format!("Expected a non-negative integer, received '{raw}'")))
 }
 
 #[derive(Deserialize)]

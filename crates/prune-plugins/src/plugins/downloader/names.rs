@@ -4,7 +4,8 @@
 
 const RESERVED: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 const WINDOWS_RESERVED: &[&str] = &[
-    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2",
+    "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
 /// `filenamify(name, { replacement, maxLength })`: reserved and control characters become
@@ -72,7 +73,8 @@ pub fn folder_name(title: &str) -> String {
 
 fn strip_suffix_ci<'a>(s: &'a str, suffix: &str) -> Option<&'a str> {
     let n = suffix.len();
-    (s.len() >= n && s.is_char_boundary(s.len() - n) && s[s.len() - n..].eq_ignore_ascii_case(suffix)).then(|| &s[..s.len() - n])
+    (s.len() >= n && s.is_char_boundary(s.len() - n) && s[s.len() - n..].eq_ignore_ascii_case(suffix))
+        .then(|| &s[..s.len() - n])
 }
 
 /// Whether a bracketed group's inner text is one Pear's `cleanupName` removes. `at_end`: the
@@ -83,7 +85,10 @@ fn removable_group(inner: &str, at_end: bool) -> bool {
     if i.starts_with("official") {
         return true;
     }
-    if matches!(words.as_slice(), ["lyric" | "lyrics" | "visualizer" | "audio"] | ["lyric" | "lyrics" | "visualizer" | "audio", "video"]) {
+    if matches!(
+        words.as_slice(),
+        ["lyric" | "lyrics" | "visualizer" | "audio"] | ["lyric" | "lyrics" | "visualizer" | "audio", "video"]
+    ) {
         return true;
     }
     if i.starts_with("lyricsvideo") || i.starts_with("lyricvideo") || i == "audiovideo" || i == "visualizervideo" {

@@ -41,16 +41,24 @@ pub fn artwork(s: &App, thumbs: &[Thumbnail], key: &str, size: f32, radius: f32)
     let px = (size * s.scale).ceil() as u32;
     let base = el().size(size, size).radius(radius).clip_rounded(radius);
     let url = best_thumbnail(thumbs, px).map(|t| resize_thumbnail_url(&t.url, px.max(120)));
-    if let (Some(url), Some(art)) = (url, s.art.as_ref()) {
-        if let Some(p) = art.get(&url) {
-            return base.pixels(&p);
-        }
+    if let (Some(url), Some(art)) = (url, s.art.as_ref())
+        && let Some(p) = art.get(&url)
+    {
+        return base.pixels(&p);
     }
     let h = hue_of(key);
     base.fill(oklch(0.32, 0.06, h)).center().child(icon(&crate::icons::MUSIC, size * 0.32).color(oklch(0.7, 0.05, h)))
 }
 
-pub fn icon_button(k: &Kit, key: impl Into<String>, i: &'static Icon, size: f32, label: &str, active: bool, on: impl Fn(&mut App) + 'static) -> El {
+pub fn icon_button(
+    k: &Kit,
+    key: impl Into<String>,
+    i: &'static Icon,
+    size: f32,
+    label: &str,
+    active: bool,
+    on: impl Fn(&mut App) + 'static,
+) -> El {
     let c = &k.c;
     el().key(key.into())
         .size(size + 12.0, size + 12.0)
@@ -74,32 +82,67 @@ pub fn track_row(s: &App, k: &Kit, key: String, tracks: &[Track], i: usize, sour
     if show_art {
         left = left.child(artwork(s, &t.thumbnails, &t.id, 40.0, 4.0));
     } else {
-        left = left.child(
-            el().w(24.0).center().child(text(format!("{}", i + 1)).font(k.ty.small).color(if playing { c.text_accent } else { c.text_faint })),
-        );
+        left = left.child(el().w(24.0).center().child(text(format!("{}", i + 1)).font(k.ty.small).color(if playing {
+            c.text_accent
+        } else {
+            c.text_faint
+        })));
     }
     left = left.child(
-        col().gap(2.0).grow(1.0).shrink()
-            .child(text(t.title.clone()).font(k.ty.ui_medium).color(if playing { c.text_accent } else { c.text_base }).truncate())
+        col()
+            .gap(2.0)
+            .grow(1.0)
+            .shrink()
+            .child(
+                text(t.title.clone())
+                    .font(k.ty.ui_medium)
+                    .color(if playing { c.text_accent } else { c.text_base })
+                    .truncate(),
+            )
             .child(text(sub_line(t)).font(k.ty.small).color(c.text_muted).truncate()),
     );
     let dur = t.duration.map(fmt_time).unwrap_or_default();
     let radio_track = t.clone();
     let next_track = t.clone();
-    row().key(key).w_full().h(if show_art { 56.0 } else { 48.0 }).px(10.0).gap(10.0).center_y().radius(8.0)
+    row()
+        .key(key)
+        .w_full()
+        .h(if show_art { 56.0 } else { 48.0 })
+        .px(10.0)
+        .gap(10.0)
+        .center_y()
+        .radius(8.0)
         .hover_fill(c.hover)
         .role("button")
         .label(format!("{} by {}", t.title, t.artist_line()))
         .child(left)
         .child(
-            row().gap(2.0).center_y()
-                .child(icon_button(k, format!("{}-next", t.id), &crate::icons::PLAY_NEXT, 16.0, "Play next", false, move |s: &mut App| {
-                    s.send(prune_core::Command::PlayNext(vec![next_track.clone()]));
-                    s.toast("Playing next");
-                }))
-                .child(icon_button(k, format!("{}-radio", t.id), &crate::icons::RADIO, 16.0, "Start radio", false, move |s: &mut App| {
-                    s.send(prune_core::Command::PlayRadio(radio_track.clone()));
-                })),
+            row()
+                .gap(2.0)
+                .center_y()
+                .child(icon_button(
+                    k,
+                    format!("{}-next", t.id),
+                    &crate::icons::PLAY_NEXT,
+                    16.0,
+                    "Play next",
+                    false,
+                    move |s: &mut App| {
+                        s.send(prune_core::Command::PlayNext(vec![next_track.clone()]));
+                        s.toast("Playing next");
+                    },
+                ))
+                .child(icon_button(
+                    k,
+                    format!("{}-radio", t.id),
+                    &crate::icons::RADIO,
+                    16.0,
+                    "Start radio",
+                    false,
+                    move |s: &mut App| {
+                        s.send(prune_core::Command::PlayRadio(radio_track.clone()));
+                    },
+                )),
         )
         .child(el().w(44.0).child(text(dur).font(k.ty.small).color(c.text_faint)))
         .on_press(move |s: &mut App| s.play_tracks(&list, i, source.clone()))
@@ -156,7 +199,12 @@ pub fn card(s: &App, k: &Kit, key: String, it: &Item, size: f32) -> El {
         Item::Playlist(p) => p.id.clone(),
     };
     let owned = it.clone();
-    col().key(key).w(size).gap(8.0).role("button").label(it.title().to_owned())
+    col()
+        .key(key)
+        .w(size)
+        .gap(8.0)
+        .role("button")
+        .label(it.title().to_owned())
         .child(artwork(s, it.thumbnails(), &id, size, if round { size / 2.0 } else { 6.0 }).hover_brightness(1.08))
         .child(text(it.title().to_owned()).font(k.ty.ui_medium).color(c.text_base).truncate())
         .child(text(item_subtitle(it)).font(k.ty.small).color(c.text_muted).truncate())
@@ -169,7 +217,8 @@ pub fn shelf(s: &App, k: &Kit, key: &str, title: &str, items: &[Item]) -> El {
     let all_tracks = items.iter().all(|i| matches!(i, Item::Track(_)));
     let body = if all_tracks && items.len() > 4 {
         // Track shelves read better as a grid of rows, as on YouTube Music.
-        let tracks: Vec<Track> = items.iter().filter_map(|i| if let Item::Track(t) = i { Some(t.clone()) } else { None }).collect();
+        let tracks: Vec<Track> =
+            items.iter().filter_map(|i| if let Item::Track(t) = i { Some(t.clone()) } else { None }).collect();
         let cols = tracks.len().div_ceil(4).min(4);
         let mut r = row().gap(16.0).w_full();
         for ci in 0..cols {
@@ -184,9 +233,15 @@ pub fn shelf(s: &App, k: &Kit, key: &str, title: &str, items: &[Item]) -> El {
         }
         r
     } else {
-        items.iter().enumerate().fold(row().gap(18.0), |r, (i, it)| r.child(card(s, k, format!("{key}-{i}"), it, 168.0)))
+        items
+            .iter()
+            .enumerate()
+            .fold(row().gap(18.0), |r, (i, it)| r.child(card(s, k, format!("{key}-{i}"), it, 168.0)))
     };
-    col().key(key.to_owned()).w_full().gap(14.0)
+    col()
+        .key(key.to_owned())
+        .w_full()
+        .gap(14.0)
         .child(text(title.to_owned()).font(TITLE_M).color(c.text_base))
         .child(el().key(format!("{key}-scroll")).w_full().scroll_x().child(body.pb(6.0)))
 }

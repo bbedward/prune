@@ -15,12 +15,7 @@ impl Ytm {
     pub async fn home(&self) -> Result<Feed> {
         let v = self
             .it()
-            .post(
-                ClientKind::WebRemix,
-                "browse",
-                json!({ "browseId": "FEmusic_home" }),
-                Auth::IfSignedIn,
-            )
+            .post(ClientKind::WebRemix, "browse", json!({ "browseId": "FEmusic_home" }), Auth::IfSignedIn)
             .await?;
         let mut feed = pages::feed(&v);
         for _ in 1..MAX_HOME_PAGES {
@@ -41,12 +36,7 @@ impl Ytm {
     pub async fn home_more(&self, continuation: &str) -> Result<Feed> {
         let v = self
             .it()
-            .post(
-                ClientKind::WebRemix,
-                "browse",
-                json!({ "continuation": continuation }),
-                Auth::IfSignedIn,
-            )
+            .post(ClientKind::WebRemix, "browse", json!({ "continuation": continuation }), Auth::IfSignedIn)
             .await?;
         Ok(pages::feed(&v))
     }

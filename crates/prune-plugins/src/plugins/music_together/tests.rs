@@ -39,7 +39,11 @@ async fn fake_peerjs() -> String {
     format!("http://{addr}/")
 }
 
-async fn ws_handler(ws: WebSocketUpgrade, Query(q): Query<HashMap<String, String>>, State(clients): State<Clients>) -> axum::response::Response {
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    Query(q): Query<HashMap<String, String>>,
+    State(clients): State<Clients>,
+) -> axum::response::Response {
     let id = q.get("id").cloned().unwrap_or_default();
     ws.on_upgrade(move |socket| client(socket, id, clients))
 }
@@ -103,7 +107,17 @@ fn fake_player(hub: Hub) {
                     Command::MoveInQueue { from, to } if from < q.len() && to < q.len() => {
                         let t = q.remove(from);
                         q.insert(to, t);
-                        idx = idx.map(|c| if c == from { to } else if from < c && to >= c { c - 1 } else if from > c && to <= c { c + 1 } else { c });
+                        idx = idx.map(|c| {
+                            if c == from {
+                                to
+                            } else if from < c && to >= c {
+                                c - 1
+                            } else if from > c && to <= c {
+                                c + 1
+                            } else {
+                                c
+                            }
+                        });
                     }
                     Command::JumpTo(i) if i < q.len() => {
                         idx = Some(i);
@@ -160,7 +174,11 @@ async fn host_and_guest_sync_over_webrtc() {
 
     let host_hub = Hub::new();
     fake_player(host_hub.clone());
-    host_hub.send(Command::PlayTracks { tracks: ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"].iter().map(|i| Track::new(*i, *i)).collect(), start: 1, source: prune_core::QueueSource::None });
+    host_hub.send(Command::PlayTracks {
+        tracks: ["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc"].iter().map(|i| Track::new(*i, *i)).collect(),
+        start: 1,
+        source: prune_core::QueueSource::None,
+    });
     wait_for("host queue", || queue_ids(&host_hub).len() == 3).await;
 
     let host_cx = cx(&host_hub, MockHost::new(), "music-together", MusicTogether::default().settings());
@@ -176,11 +194,18 @@ async fn host_and_guest_sync_over_webrtc() {
     let guest_cx = cx(&guest_hub, MockHost::new(), "music-together", MusicTogether::default().settings());
     let (_guest_ctl, guest_rx) = mpsc::unbounded_channel();
     let guest_stop = Shutdown::new();
-    tokio::spawn(session::run(guest_cx.clone(), Role::Guest(host_id.clone()), server.clone(), guest_rx, guest_stop.clone()));
+    tokio::spawn(session::run(
+        guest_cx.clone(),
+        Role::Guest(host_id.clone()),
+        server.clone(),
+        guest_rx,
+        guest_stop.clone(),
+    ));
 
     // The guest gets the host's queue, index and play state.
     wait_for("guest queue", || queue_ids(&guest_hub) == queue_ids(&host_hub)).await;
-    wait_for("guest index", || guest_hub.read(|s| s.queue_index) == Some(1) && guest_hub.read(|s| s.is_playing())).await;
+    wait_for("guest index", || guest_hub.read(|s| s.queue_index) == Some(1) && guest_hub.read(|s| s.is_playing()))
+        .await;
     wait_for("host sees guest", || host_cx.settings.str("status").contains("Guest ")).await;
     assert!(guest_cx.settings.str("status").contains("Hosty"), "{}", guest_cx.settings.str("status"));
 
@@ -194,7 +219,8 @@ async fn host_and_guest_sync_over_webrtc() {
 
     // The host removes one: the guest follows.
     host_hub.send(Command::RemoveFromQueue(0));
-    wait_for("guest follows removal", || queue_ids(&guest_hub) == vec!["bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"]).await;
+    wait_for("guest follows removal", || queue_ids(&guest_hub) == vec!["bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"])
+        .await;
 
     // Host-only: the guest's additions are reverted by the host's SYNC_QUEUE.
     let _ = host_ctl.send(session::Ctl::Permission(Permission::HostOnly));
@@ -226,7 +252,13 @@ async fn interop_with_peerjs_pear_peer() {
     };
     let server = Server::parse(&url).unwrap();
     let spawn_node = |args: &[&str]| {
-        let mut child = std::process::Command::new("node").arg(&script).args(args).current_dir(&dir).stdout(std::process::Stdio::piped()).spawn().unwrap();
+        let mut child = std::process::Command::new("node")
+            .arg(&script)
+            .args(args)
+            .current_dir(&dir)
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
         let (tx, rx) = std::sync::mpsc::channel::<String>();
         let stdout = child.stdout.take().unwrap();
         std::thread::spawn(move || {
@@ -249,7 +281,11 @@ async fn interop_with_peerjs_pear_peer() {
     // 1. Prune hosts, Pear joins.
     let host_hub = Hub::new();
     fake_player(host_hub.clone());
-    host_hub.send(Command::PlayTracks { tracks: ["prune000000", "prune111111"].iter().map(|i| Track::new(*i, *i)).collect(), start: 0, source: prune_core::QueueSource::None });
+    host_hub.send(Command::PlayTracks {
+        tracks: ["prune000000", "prune111111"].iter().map(|i| Track::new(*i, *i)).collect(),
+        start: 0,
+        source: prune_core::QueueSource::None,
+    });
     let host_cx = cx(&host_hub, MockHost::new(), "music-together", MusicTogether::default().settings());
     let host_stop = Shutdown::new();
     let (_c, rx) = mpsc::unbounded_channel();
@@ -257,8 +293,14 @@ async fn interop_with_peerjs_pear_peer() {
     wait_for("host id", || !host_cx.settings.str("session_id").is_empty()).await;
     let (mut pear_guest, lines) = spawn_node(&["guest", &url, &host_cx.settings.str("session_id")]);
     pump(lines, seen.clone());
-    wait_for("Pear guest got the queue", || seen.lock().iter().any(|l| l.contains("SYNC_QUEUE") && l.contains("prune111111"))).await;
-    wait_for("Pear guest got progress", || seen.lock().iter().any(|l| l.contains("SYNC_PROGRESS") && l.contains("\"state\":1"))).await;
+    wait_for("Pear guest got the queue", || {
+        seen.lock().iter().any(|l| l.contains("SYNC_QUEUE") && l.contains("prune111111"))
+    })
+    .await;
+    wait_for("Pear guest got progress", || {
+        seen.lock().iter().any(|l| l.contains("SYNC_PROGRESS") && l.contains("\"state\":1"))
+    })
+    .await;
     wait_for("Pear guest's song reached Prune", || queue_ids(&host_hub).contains(&"pearguest00".to_owned())).await;
     wait_for("host lists the Pear user", || host_cx.settings.str("status").contains("Pear User")).await;
     let _ = pear_guest.kill();
@@ -275,9 +317,15 @@ async fn interop_with_peerjs_pear_peer() {
     let (_c, rx) = mpsc::unbounded_channel();
     tokio::spawn(session::run(guest_cx.clone(), Role::Guest(id), server.clone(), rx, guest_stop.clone()));
     wait_for("Prune guest has Pear's queue", || queue_ids(&guest_hub) == vec!["pear0000000", "pear1111111"]).await;
-    wait_for("Prune guest follows Pear's index/seek", || guest_hub.read(|s| s.queue_index == Some(1) && s.clock.now() > 25.0)).await;
+    wait_for("Prune guest follows Pear's index/seek", || {
+        guest_hub.read(|s| s.queue_index == Some(1) && s.clock.now() > 25.0)
+    })
+    .await;
     guest_hub.send(Command::Enqueue(vec![Track::new("pruneguest0", "x")]));
-    wait_for("Pear host got Prune's ADD_SONGS", || seen.lock().iter().any(|l| l.contains("ADD_SONGS") && l.contains("pruneguest0"))).await;
+    wait_for("Pear host got Prune's ADD_SONGS", || {
+        seen.lock().iter().any(|l| l.contains("ADD_SONGS") && l.contains("pruneguest0"))
+    })
+    .await;
     assert!(seen.lock().iter().any(|l| l.contains("IDENTIFY")));
     guest_stop.trigger();
     let _ = pear_host.kill();

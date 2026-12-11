@@ -98,7 +98,12 @@ fn cover_pixels(a: [u8; 3], b: [u8; 3]) -> Vec<u8> {
             let t = ((x + y) as f32 / 126.0).clamp(0.0, 1.0);
             let c = if (x / 8 + y / 8) % 5 == 0 { b } else { a };
             let shade = 0.7 + 0.3 * (1.0 - t);
-            rgba.extend_from_slice(&[(c[0] as f32 * shade) as u8, (c[1] as f32 * shade) as u8, (c[2] as f32 * shade) as u8, 255]);
+            rgba.extend_from_slice(&[
+                (c[0] as f32 * shade) as u8,
+                (c[1] as f32 * shade) as u8,
+                (c[2] as f32 * shade) as u8,
+                255,
+            ]);
         }
     }
     rgba
@@ -164,7 +169,11 @@ fn line_synced(mut result: LyricsResult, source: Provider, name: &str) -> Lyrics
 fn view(s: &Demo, cx: &mut Cx<Demo>) -> El {
     let dark = true;
     let _ = cx;
-    let k = Kit::from_palette(rune_kit::PaletteSeed { bg: rune::oklch(0.16, 0.006, 300.0), fg: rune::oklch(0.96, 0.004, 300.0), accent: rune::oklch(0.68, 0.16, 318.0) });
+    let k = Kit::from_palette(rune_kit::PaletteSeed {
+        bg: rune::oklch(0.16, 0.006, 300.0),
+        fg: rune::oklch(0.96, 0.004, 300.0),
+        accent: rune::oklch(0.68, 0.16, 318.0),
+    });
     let p = s.lyrics.options().palette;
     let mut layer = Vec::new();
     let lyrics = LyricsView::new(|s: &mut Demo| &mut s.lyrics)
@@ -205,18 +214,24 @@ fn view(s: &Demo, cx: &mut Cx<Demo>) -> El {
         .radius(2.0)
         .fill(p.outline.alpha(0.3))
         .child(el().h(4.0).w_frac(progress).radius(2.0).fill(s.lyrics.accents().lead()));
-    let header = row()
-        .gap(14.0)
-        .items_center()
-        .child(cover)
-        .child(
-            col()
-                .grow(1.0)
-                .gap(4.0)
-                .child(text(s.title.clone()).font(TextStyle::new(17.0, 650.0)).color(p.on_surface))
-                .child(text(format!("{}  ·  {} / {}{}", s.artist, fmt(position), fmt(s.duration), if s.playing { "" } else { "  ·  paused" })).font(TextStyle::new(13.0, 400.0)).color(p.on_surface_variant))
-                .child(bar),
-        );
+    let header = row().gap(14.0).items_center().child(cover).child(
+        col()
+            .grow(1.0)
+            .gap(4.0)
+            .child(text(s.title.clone()).font(TextStyle::new(17.0, 650.0)).color(p.on_surface))
+            .child(
+                text(format!(
+                    "{}  ·  {} / {}{}",
+                    s.artist,
+                    fmt(position),
+                    fmt(s.duration),
+                    if s.playing { "" } else { "  ·  paused" }
+                ))
+                .font(TextStyle::new(13.0, 400.0))
+                .color(p.on_surface_variant),
+            )
+            .child(bar),
+    );
     let body = col()
         .w_full()
         .h_full()
@@ -306,7 +321,11 @@ fn scene_duet(s: &mut Demo) {
     let result = LyricsResult {
         found: true,
         source: Provider::BETTER_LYRICS,
-        attribution: Attribution { name: "Better Lyrics".into(), url: "https://betterlyrics.org".into(), ..Default::default() },
+        attribution: Attribution {
+            name: "Better Lyrics".into(),
+            url: "https://betterlyrics.org".into(),
+            ..Default::default()
+        },
         lyrics,
         ..Default::default()
     };
@@ -336,7 +355,17 @@ fn main() {
                 s.load("Weird Fishes/Arpeggi", "Radiohead", 318.0, Ok(&r), 18.0);
             }),
             ("plain", |s| {
-                let r = LyricsResult { found: true, source: Provider::LRCLIB, attribution: Attribution { name: "LRCLIB".into(), url: "https://lrclib.net".into(), ..Default::default() }, lyrics: lyrics_with(|l| l.plain = PLAIN.into()), ..Default::default() };
+                let r = LyricsResult {
+                    found: true,
+                    source: Provider::LRCLIB,
+                    attribution: Attribution {
+                        name: "LRCLIB".into(),
+                        url: "https://lrclib.net".into(),
+                        ..Default::default()
+                    },
+                    lyrics: lyrics_with(|l| l.plain = PLAIN.into()),
+                    ..Default::default()
+                };
                 s.load("Unsynced Song", "Somebody", 200.0, Ok(&r), 10.0);
             }),
             ("none", |s| {
@@ -344,7 +373,8 @@ fn main() {
                 s.load("Nothing Here", "Nobody", 200.0, Ok(&r), 10.0);
             }),
             ("instrumental", |s| {
-                let r = LyricsResult { found: true, lyrics: lyrics_with(|l| l.instrumental = true), ..Default::default() };
+                let r =
+                    LyricsResult { found: true, lyrics: lyrics_with(|l| l.instrumental = true), ..Default::default() };
                 s.load("Aerodynamic", "Daft Punk", 212.0, Ok(&r), 10.0);
             }),
             ("error", |s| s.load("Get Lucky", "Daft Punk", 369.0, Err("HTTP 503".into()), 10.0)),

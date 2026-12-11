@@ -20,34 +20,15 @@ const MAX_PAGES: usize = 40;
 
 impl Ytm {
     pub(crate) async fn browse_id(&self, browse_id: &str, auth: Auth) -> Result<Value> {
-        self.it()
-            .post(
-                ClientKind::WebRemix,
-                "browse",
-                json!({ "browseId": browse_id }),
-                auth,
-            )
-            .await
+        self.it().post(ClientKind::WebRemix, "browse", json!({ "browseId": browse_id }), auth).await
     }
 
     pub(crate) async fn browse_continuation(&self, token: &str, auth: Auth) -> Result<Value> {
-        self.it()
-            .post(
-                ClientKind::WebRemix,
-                "browse",
-                json!({ "continuation": token }),
-                auth,
-            )
-            .await
+        self.it().post(ClientKind::WebRemix, "browse", json!({ "continuation": token }), auth).await
     }
 
     /// A list page (library, history) and its continuations, up to `limit` items.
-    pub(crate) async fn browse_list(
-        &self,
-        browse_id: &str,
-        auth: Auth,
-        limit: usize,
-    ) -> Result<Vec<Item>> {
+    pub(crate) async fn browse_list(&self, browse_id: &str, auth: Auth, limit: usize) -> Result<Vec<Item>> {
         let (mut items, mut token) = list(&self.browse_id(browse_id, auth).await?);
         for _ in 0..MAX_PAGES {
             let Some(t) = token.take().filter(|_| items.len() < limit) else {

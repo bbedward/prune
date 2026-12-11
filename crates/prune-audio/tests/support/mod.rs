@@ -35,28 +35,16 @@ impl Server {
         let forbid_from = Arc::new(AtomicUsize::new(usize::MAX));
         let throttle = Arc::new(AtomicUsize::new(0));
         let data = Arc::new(data);
-        let (r, f, ff, t) = (
-            requests.clone(),
-            forbid.clone(),
-            forbid_from.clone(),
-            throttle.clone(),
-        );
+        let (r, f, ff, t) = (requests.clone(), forbid.clone(), forbid_from.clone(), throttle.clone());
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
-                let (data, r, f, ff, t) =
-                    (data.clone(), r.clone(), f.clone(), ff.clone(), t.clone());
+                let (data, r, f, ff, t) = (data.clone(), r.clone(), f.clone(), ff.clone(), t.clone());
                 std::thread::spawn(move || {
                     let _ = serve(stream, &data, &r, &f, &ff, &t);
                 });
             }
         });
-        Server {
-            port,
-            requests,
-            forbid,
-            forbid_from,
-            throttle,
-        }
+        Server { port, requests, forbid, forbid_from, throttle }
     }
 
     pub fn url(&self, name: &str) -> String {
@@ -101,11 +89,7 @@ fn serve(
                 Some((a.parse().ok()?, b.parse().ok()?))
             })
         });
-        log.lock().unwrap().push(Request {
-            path: path.clone(),
-            range,
-            had_range_header,
-        });
+        log.lock().unwrap().push(Request { path: path.clone(), range, had_range_header });
         let blocked = forbid.load(Ordering::Relaxed)
             || had_range_header
             || range.is_some_and(|(a, _)| a as usize >= forbid_from.load(Ordering::Relaxed));
@@ -117,11 +101,7 @@ fn serve(
         let a = (a as usize).min(data.len());
         let b = ((b + 1) as usize).min(data.len());
         let body = &data[a..b];
-        write!(
-            stream,
-            "HTTP/1.1 200 OK\r\ncontent-type: audio/webm\r\ncontent-length: {}\r\n\r\n",
-            body.len()
-        )?;
+        write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: audio/webm\r\ncontent-length: {}\r\n\r\n", body.len())?;
         let rate = throttle.load(Ordering::Relaxed);
         if rate == 0 {
             stream.write_all(body)?;

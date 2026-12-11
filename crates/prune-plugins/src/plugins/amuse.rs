@@ -108,7 +108,10 @@ impl Plugin for Amuse {
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
         self.stop();
         let addrs: Vec<SocketAddr> = if cx.settings.bool("listenOnNetwork") {
-            vec![SocketAddr::from((Ipv6Addr::UNSPECIFIED, self.port)), SocketAddr::from((Ipv4Addr::UNSPECIFIED, self.port))]
+            vec![
+                SocketAddr::from((Ipv6Addr::UNSPECIFIED, self.port)),
+                SocketAddr::from((Ipv4Addr::UNSPECIFIED, self.port)),
+            ]
         } else {
             vec![SocketAddr::from((Ipv4Addr::LOCALHOST, self.port)), SocketAddr::from((Ipv6Addr::LOCALHOST, self.port))]
         };
@@ -168,7 +171,13 @@ mod tests {
         let mut t = Track::new("vid", "Song");
         t.artists = vec![ArtistRef { id: None, name: "Band".into() }];
         t.thumbnails = vec![Thumbnail { url: "https://i.ytimg.com/c.jpg".into(), width: 400, height: 400 }];
-        PlayerSnapshot { track: Some(Arc::new(t)), duration: Some(215.2), clock: PositionClock::new(42.75, 0.0), status: PlaybackStatus::Paused, ..Default::default() }
+        PlayerSnapshot {
+            track: Some(Arc::new(t)),
+            duration: Some(215.2),
+            clock: PositionClock::new(42.75, 0.0),
+            status: PlaybackStatus::Paused,
+            ..Default::default()
+        }
     }
 
     #[test]

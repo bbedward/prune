@@ -9,9 +9,7 @@ use super::{Current, EngineShared, clock_at, tag, tag_id};
 use crate::dsp::{ProcessorChain, db_to_gain};
 use crate::output::Timeline;
 use crate::output::analyser::Tap;
-use crate::{
-    CrossfadeConfig, EngineConfig, EngineEvent, ErrorKind, LoadId, SkipSilenceConfig, StreamSource,
-};
+use crate::{CrossfadeConfig, EngineConfig, EngineEvent, ErrorKind, LoadId, SkipSilenceConfig, StreamSource};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use crossbeam_queue::ArrayQueue;
 use rune_media::{AudioEvent, AudioOutput};
@@ -23,16 +21,8 @@ use std::time::{Duration, Instant};
 const TICK: Duration = Duration::from_millis(10);
 
 pub(crate) enum Ctl {
-    Load {
-        id: LoadId,
-        src: StreamSource,
-        start_at: f64,
-        autoplay: bool,
-    },
-    Preload {
-        id: LoadId,
-        src: StreamSource,
-    },
+    Load { id: LoadId, src: StreamSource, start_at: f64, autoplay: bool },
+    Preload { id: LoadId, src: StreamSource },
     PlayPreloaded,
     CancelPreload,
     Play,
@@ -42,21 +32,9 @@ pub(crate) enum Ctl {
     Crossfade(Option<CrossfadeConfig>),
     SkipSilence(Option<SkipSilenceConfig>),
     Loudness(Option<f32>),
-    UpdateUrl {
-        id: LoadId,
-        url: String,
-        headers: Vec<(String, String)>,
-    },
-    DeckReady {
-        id: LoadId,
-        duration: Option<f64>,
-    },
-    DeckFailed {
-        id: LoadId,
-        kind: ErrorKind,
-        message: String,
-        fatal: bool,
-    },
+    UpdateUrl { id: LoadId, url: String, headers: Vec<(String, String)> },
+    DeckReady { id: LoadId, duration: Option<f64> },
+    DeckFailed { id: LoadId, kind: ErrorKind, message: String, fatal: bool },
     Shutdown,
 }
 
@@ -136,10 +114,7 @@ impl Control {
     }
 
     fn retire(&mut self, deck: Deck, keep: f64) {
-        self.retiring.push((
-            deck,
-            Instant::now() + Duration::from_secs_f64(keep.max(0.5)),
-        ));
+        self.retiring.push((deck, Instant::now() + Duration::from_secs_f64(keep.max(0.5))));
     }
 
     fn set_current_info(&self, deck: &Deck, pending_pos: f64) {
@@ -155,17 +130,11 @@ impl Control {
 
     fn handle(&mut self, msg: Ctl) {
         match msg {
-            Ctl::Load {
-                id,
-                src,
-                start_at,
-                autoplay,
-            } => self.load(id, src, start_at, autoplay),
+            Ctl::Load { id, src, start_at, autoplay } => self.load(id, src, start_at, autoplay),
             Ctl::Preload { id, src } => {
                 self.emit(EngineEvent::Loading(id));
                 let gain = self.gain_for(&src);
-                let (deck, reader) =
-                    deck::spawn(id, src, 0.0, gain, &self.deck_cfg, self.tx.clone());
+                let (deck, reader) = deck::spawn(id, src, 0.0, gain, &self.deck_cfg, self.tx.clone());
                 self.send_render(RenderCmd::SetNext(Some(reader)));
                 self.next = Some(deck);
             }
@@ -198,11 +167,7 @@ impl Control {
                 }
             }
             Ctl::UpdateUrl { id, url, headers } => {
-                let decks = self
-                    .current
-                    .iter()
-                    .chain(self.next.iter())
-                    .chain(self.retiring.iter().map(|r| &r.0));
+                let decks = self.current.iter().chain(self.next.iter()).chain(self.retiring.iter().map(|r| &r.0));
                 if let Some(d) = decks.into_iter().find(|d| d.id() == id) {
                     d.set_url(url, headers);
                 }
@@ -215,12 +180,7 @@ impl Control {
                 drop(cur);
                 self.emit(EngineEvent::Ready { id, duration });
             }
-            Ctl::DeckFailed {
-                id,
-                kind,
-                message,
-                fatal,
-            } => {
+            Ctl::DeckFailed { id, kind, message, fatal } => {
                 if fatal {
                     self.failed.insert(id);
                 }
@@ -339,19 +299,10 @@ impl Control {
             match ev {
                 AudioEvent::DeviceLost(m) => {
                     let id = self.shared.current.lock().id.unwrap_or_default();
-                    self.emit(EngineEvent::Error {
-                        id,
-                        kind: ErrorKind::Output,
-                        message: m,
-                    });
+                    self.emit(EngineEvent::Error { id, kind: ErrorKind::Output, message: m });
                 }
-                AudioEvent::DeviceChanged {
-                    sample_rate,
-                    channels,
-                } => {
-                    tracing::info!(
-                        "audio output moved to a new device ({sample_rate} Hz, {channels} ch)"
-                    );
+                AudioEvent::DeviceChanged { sample_rate, channels } => {
+                    tracing::info!("audio output moved to a new device ({sample_rate} Hz, {channels} ch)");
                 }
                 _ => {}
             }
@@ -414,10 +365,7 @@ impl Control {
             let remaining = d - pos;
             if pos > 0.0 && remaining <= self.near_end_threshold() {
                 self.near_end_sent = true;
-                self.emit(EngineEvent::NearEnd {
-                    id,
-                    remaining: remaining.max(0.0),
-                });
+                self.emit(EngineEvent::NearEnd { id, remaining: remaining.max(0.0) });
             }
         }
         self.park_if_done(heard);

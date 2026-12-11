@@ -55,10 +55,7 @@ impl Ytcfg {
     }
 
     fn fallback() -> Ytcfg {
-        Ytcfg {
-            client_version: FALLBACK_CLIENT_VERSION.to_owned(),
-            ..Default::default()
-        }
+        Ytcfg { client_version: FALLBACK_CLIENT_VERSION.to_owned(), ..Default::default() }
     }
 }
 
@@ -152,19 +149,13 @@ impl InnerTube {
             .get(format!("{ORIGIN}/"))
             .header(reqwest::header::USER_AGENT, USER_AGENT)
             .header(reqwest::header::COOKIE, cookie)
-            .header(
-                reqwest::header::ACCEPT_LANGUAGE,
-                format!("{},en;q=0.8", self.hl),
-            )
+            .header(reqwest::header::ACCEPT_LANGUAGE, format!("{},en;q=0.8", self.hl))
             .send()
             .await?;
         let status = resp.status();
         let html = resp.text().await?;
         if !status.is_success() {
-            return Err(Error::Http {
-                status: status.as_u16(),
-                message: "music.youtube.com page".into(),
-            });
+            return Err(Error::Http { status: status.as_u16(), message: "music.youtube.com page".into() });
         }
         Ok(Ytcfg::parse(&html))
     }
@@ -185,10 +176,7 @@ impl InnerTube {
             Value::Null => serde_json::Map::new(),
             _ => return Err(Error::Parse("request body must be an object".into())),
         };
-        let mut req = self
-            .http
-            .post(url)
-            .header(reqwest::header::CONTENT_TYPE, "application/json");
+        let mut req = self.http.post(url).header(reqwest::header::CONTENT_TYPE, "application/json");
         match client {
             ClientKind::WebRemix => {
                 let mut c = json!({
@@ -210,10 +198,7 @@ impl InnerTube {
                 {
                     user["onBehalfOfUser"] = json!(p);
                 }
-                body.insert(
-                    "context".into(),
-                    json!({ "client": c, "user": user, "request": { "useSsl": true } }),
-                );
+                body.insert("context".into(), json!({ "client": c, "user": user, "request": { "useSsl": true } }));
                 req = req
                     .header(reqwest::header::USER_AGENT, USER_AGENT)
                     .header(reqwest::header::ORIGIN, ORIGIN)
@@ -225,15 +210,9 @@ impl InnerTube {
                     Some(ck) => {
                         let auth = ck.authorization(now, ORIGIN).ok_or(Error::NotSignedIn)?;
                         req = req
-                            .header(
-                                reqwest::header::COOKIE,
-                                format!("{}; {CONSENT_COOKIE}", ck.header()),
-                            )
+                            .header(reqwest::header::COOKIE, format!("{}; {CONSENT_COOKIE}", ck.header()))
                             .header(reqwest::header::AUTHORIZATION, auth)
-                            .header(
-                                "X-Goog-AuthUser",
-                                cfg.session_index.as_deref().unwrap_or("0"),
-                            );
+                            .header("X-Goog-AuthUser", cfg.session_index.as_deref().unwrap_or("0"));
                         if let Some(p) = &cfg.page_id {
                             req = req.header("X-Goog-PageId", p);
                         }
@@ -257,7 +236,9 @@ impl InnerTube {
                 req = req
                     .header(
                         reqwest::header::USER_AGENT,
-                        format!("com.google.android.apps.youtube.music/{ANDROID_MUSIC_VERSION} (Linux; U; Android 14) gzip"),
+                        format!(
+                            "com.google.android.apps.youtube.music/{ANDROID_MUSIC_VERSION} (Linux; U; Android 14) gzip"
+                        ),
                     )
                     .header("X-Youtube-Client-Name", "21")
                     .header("X-Youtube-Client-Version", ANDROID_MUSIC_VERSION);
@@ -267,23 +248,13 @@ impl InnerTube {
     }
 
     /// POSTs to `youtubei/v1/<endpoint>` and returns the JSON.
-    pub async fn post(
-        &self,
-        client: ClientKind,
-        endpoint: &str,
-        body: Value,
-        auth: Auth,
-    ) -> Result<Value> {
+    pub async fn post(&self, client: ClientKind, endpoint: &str, body: Value, auth: Auth) -> Result<Value> {
         let cookies = match auth {
             Auth::Never => None,
             Auth::IfSignedIn => self.cookies(),
             Auth::Required => Some(self.cookies().ok_or(Error::NotSignedIn)?),
         };
-        let cookies = if client == ClientKind::AndroidMusic {
-            None
-        } else {
-            cookies
-        };
+        let cookies = if client == ClientKind::AndroidMusic { None } else { cookies };
         let cfg = self.ytcfg().await;
         let req = self.build(&cfg, client, endpoint, body, cookies.as_deref(), unix_now())?;
         let resp = self.http.execute(req).await?;
@@ -294,11 +265,7 @@ impl InnerTube {
             let message = value["error"]["message"].as_str().unwrap_or("").to_owned();
             return Err(match status.as_u16() {
                 401 => Error::NotSignedIn,
-                404 => Error::NotFound(if message.is_empty() {
-                    endpoint.to_owned()
-                } else {
-                    message
-                }),
+                404 => Error::NotFound(if message.is_empty() { endpoint.to_owned() } else { message }),
                 s => Error::Http { status: s, message },
             });
         }
@@ -322,12 +289,7 @@ impl InnerTube {
                     c.visitor_data = Some(vd.to_owned());
                 }
             }
-            None => {
-                *guard = Some(Ytcfg {
-                    visitor_data: Some(vd.to_owned()),
-                    ..Ytcfg::fallback()
-                })
-            }
+            None => *guard = Some(Ytcfg { visitor_data: Some(vd.to_owned()), ..Ytcfg::fallback() }),
         }
     }
 }
@@ -364,25 +326,10 @@ mod tests {
 
     #[test]
     fn anonymous_request_shape() {
-        let cfg = Ytcfg {
-            client_version: "1.20261208.11.00".into(),
-            visitor_data: Some("VD".into()),
-            ..Default::default()
-        };
-        let r = it()
-            .build(
-                &cfg,
-                ClientKind::WebRemix,
-                "browse",
-                json!({"browseId": "FEmusic_home"}),
-                None,
-                1,
-            )
-            .unwrap();
-        assert_eq!(
-            r.url().as_str(),
-            "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false"
-        );
+        let cfg =
+            Ytcfg { client_version: "1.20261208.11.00".into(), visitor_data: Some("VD".into()), ..Default::default() };
+        let r = it().build(&cfg, ClientKind::WebRemix, "browse", json!({"browseId": "FEmusic_home"}), None, 1).unwrap();
+        assert_eq!(r.url().as_str(), "https://music.youtube.com/youtubei/v1/browse?prettyPrint=false");
         assert_eq!(header(&r, "x-youtube-client-name"), Some("67"));
         assert_eq!(header(&r, "x-goog-visitor-id"), Some("VD"));
         assert_eq!(header(&r, "cookie"), Some(CONSENT_COOKIE));
@@ -419,16 +366,10 @@ mod tests {
         assert_eq!(header(&r, "x-origin"), Some(ORIGIN));
         assert_eq!(header(&r, "x-goog-authuser"), Some("2"));
         assert_eq!(header(&r, "x-goog-pageid"), Some("PAGE"));
-        assert_eq!(
-            header(&r, "cookie"),
-            Some("SID=s; SAPISID=abc; __Secure-3PAPISID=abc3; SOCS=CAISAiAD")
-        );
+        assert_eq!(header(&r, "cookie"), Some("SID=s; SAPISID=abc; __Secure-3PAPISID=abc3; SOCS=CAISAiAD"));
         let auth = header(&r, "authorization").unwrap();
         assert_eq!(auth, ck.authorization(1_700_000_000, ORIGIN).unwrap());
-        assert!(
-            auth.starts_with("SAPISIDHASH 1700000000_")
-                && auth.contains(" SAPISID3PHASH 1700000000_")
-        );
+        assert!(auth.starts_with("SAPISIDHASH 1700000000_") && auth.contains(" SAPISID3PHASH 1700000000_"));
         let b = body(&r);
         assert_eq!(b["target"]["videoId"], "x");
         assert_eq!(b["context"]["user"]["onBehalfOfUser"], "PAGE");
@@ -438,14 +379,7 @@ mod tests {
     fn default_auth_user_is_zero() {
         let ck = Cookies::from_header("SAPISID=abc").unwrap();
         let r = it()
-            .build(
-                &Ytcfg::fallback(),
-                ClientKind::WebRemix,
-                "account/account_menu",
-                json!({}),
-                Some(&ck),
-                5,
-            )
+            .build(&Ytcfg::fallback(), ClientKind::WebRemix, "account/account_menu", json!({}), Some(&ck), 5)
             .unwrap();
         assert_eq!(header(&r, "x-goog-authuser"), Some("0"));
         assert!(header(&r, "x-goog-pageid").is_none());
@@ -454,30 +388,16 @@ mod tests {
     #[test]
     fn android_request_shape() {
         let r = it()
-            .build(
-                &Ytcfg::fallback(),
-                ClientKind::AndroidMusic,
-                "browse",
-                json!({"browseId": "MPLYt_x"}),
-                None,
-                1,
-            )
+            .build(&Ytcfg::fallback(), ClientKind::AndroidMusic, "browse", json!({"browseId": "MPLYt_x"}), None, 1)
             .unwrap();
         let b = body(&r);
         assert_eq!(b["context"]["client"]["clientName"], "ANDROID_MUSIC");
-        assert!(
-            header(&r, "user-agent")
-                .unwrap()
-                .starts_with("com.google.android.apps.youtube.music/")
-        );
+        assert!(header(&r, "user-agent").unwrap().starts_with("com.google.android.apps.youtube.music/"));
     }
 
     #[tokio::test]
     async fn required_auth_without_cookies_fails_fast() {
-        let e = it()
-            .post(ClientKind::WebRemix, "like/like", json!({}), Auth::Required)
-            .await
-            .unwrap_err();
+        let e = it().post(ClientKind::WebRemix, "like/like", json!({}), Auth::Required).await.unwrap_err();
         assert!(matches!(e, Error::NotSignedIn));
     }
 }

@@ -72,7 +72,12 @@ fn fake_player(hub: Hub, start: Instant) {
             }
             Command::ToggleLike | Command::ToggleDislike => {
                 let want = if cmd == Command::ToggleLike { LikeStatus::Like } else { LikeStatus::Dislike };
-                let like = snap.track.as_ref().map(|t| t.like).filter(|l| *l != want).map_or(LikeStatus::Indifferent, |_| want);
+                let like = snap
+                    .track
+                    .as_ref()
+                    .map(|t| t.like)
+                    .filter(|l| *l != want)
+                    .map_or(LikeStatus::Indifferent, |_| want);
                 hub.update(|s| {
                     if let Some(t) = &mut s.track {
                         Arc::make_mut(t).like = like;

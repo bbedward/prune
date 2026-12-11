@@ -20,7 +20,8 @@ const ID_BLOCK_GROUP: u32 = 0xA0;
 const ID_BLOCK: u32 = 0xA1;
 const ID_DISCARD_PADDING: u32 = 0x75A2;
 /// Segment children that end a Cluster of unknown size.
-const SEGMENT_LEVEL: &[u32] = &[ID_CLUSTER, 0x1C53_BB6B, 0x1254_C367, 0x1043_A770, 0x1941_A469, 0x114D_9B74, 0x1549_A966, ID_TRACKS];
+const SEGMENT_LEVEL: &[u32] =
+    &[ID_CLUSTER, 0x1C53_BB6B, 0x1254_C367, 0x1043_A770, 0x1941_A469, 0x114D_9B74, 0x1549_A966, ID_TRACKS];
 
 /// The Opus track of a WebM file.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -134,7 +135,15 @@ pub fn demux_opus(d: &[u8]) -> Result<OpusTrack, String> {
                         }
                         ID_CLUSTER => {
                             let tn = track_no.ok_or("cluster before an Opus track")?;
-                            p = parse_cluster(d, c.data, c.end.map(|e| e.min(end)), end, tn, &mut out, &mut last_discard)?;
+                            p = parse_cluster(
+                                d,
+                                c.data,
+                                c.end.map(|e| e.min(end)),
+                                end,
+                                tn,
+                                &mut out,
+                                &mut last_discard,
+                            )?;
                         }
                         _ => p = c.end.ok_or_else(|| format!("element {:#x} of unknown size", c.id))?,
                     }
@@ -187,14 +196,15 @@ fn parse_tracks(d: &[u8], start: usize, end: usize, out: &mut OpusTrack) -> Resu
                 }
                 q = f_end;
             }
-            if codec == "A_OPUS" && (kind == 0 || kind == 2) {
-                if let Some(n) = number {
-                    out.codec_private = t.codec_private;
-                    out.channels = t.channels;
-                    out.sample_rate = t.sample_rate;
-                    out.codec_delay_ns = t.codec_delay_ns;
-                    return Ok(Some(n));
-                }
+            if codec == "A_OPUS"
+                && (kind == 0 || kind == 2)
+                && let Some(n) = number
+            {
+                out.codec_private = t.codec_private;
+                out.channels = t.channels;
+                out.sample_rate = t.sample_rate;
+                out.codec_delay_ns = t.codec_delay_ns;
+                return Ok(Some(n));
             }
         }
         p = e_end;
@@ -203,7 +213,15 @@ fn parse_tracks(d: &[u8], start: usize, end: usize, out: &mut OpusTrack) -> Resu
 }
 
 /// Reads a cluster's blocks; returns where the cluster ended.
-fn parse_cluster(d: &[u8], start: usize, end: Option<usize>, parent_end: usize, track: u64, out: &mut OpusTrack, last_discard: &mut u64) -> Result<usize, String> {
+fn parse_cluster(
+    d: &[u8],
+    start: usize,
+    end: Option<usize>,
+    parent_end: usize,
+    track: u64,
+    out: &mut OpusTrack,
+    last_discard: &mut u64,
+) -> Result<usize, String> {
     let limit = end.unwrap_or(parent_end);
     let mut p = start;
     while p < limit {
@@ -382,10 +400,21 @@ pub mod build {
     /// A WebM file with one Opus track and the given clusters of SimpleBlock payloads.
     pub fn webm(head: &[u8], clusters: &[Vec<Vec<u8>>], unknown_sizes: bool) -> Vec<u8> {
         let mut f = el(super::ID_EBML, &[el(0x4282, b"webm"), uint_el(0x4287, 4)].concat());
-        let audio = el(super::ID_AUDIO, &[el(super::ID_SAMPLING_FREQUENCY, &48000f64.to_be_bytes()), uint_el(super::ID_CHANNELS, 2)].concat());
+        let audio = el(
+            super::ID_AUDIO,
+            &[el(super::ID_SAMPLING_FREQUENCY, &48000f64.to_be_bytes()), uint_el(super::ID_CHANNELS, 2)].concat(),
+        );
         let entry = el(
             super::ID_TRACK_ENTRY,
-            &[uint_el(super::ID_TRACK_NUMBER, 1), uint_el(super::ID_TRACK_TYPE, 2), el(super::ID_CODEC_ID, b"A_OPUS"), el(super::ID_CODEC_PRIVATE, head), uint_el(super::ID_CODEC_DELAY, 6_500_000), audio].concat(),
+            &[
+                uint_el(super::ID_TRACK_NUMBER, 1),
+                uint_el(super::ID_TRACK_TYPE, 2),
+                el(super::ID_CODEC_ID, b"A_OPUS"),
+                el(super::ID_CODEC_PRIVATE, head),
+                uint_el(super::ID_CODEC_DELAY, 6_500_000),
+                audio,
+            ]
+            .concat(),
         );
         let mut seg = el(0x1549_A966, &uint_el(0x2AD7B1, 1_000_000));
         seg.extend(el(super::ID_TRACKS, &entry));
@@ -429,7 +458,11 @@ mod tests {
     fn demuxes_simple_blocks_and_lacing() {
         let head = opus_head(2, 48000, 312);
         let (a, b, c, d, e) = (pkt(1, 30), pkt(2, 300), pkt(3, 7), pkt(4, 40), pkt(5, 41));
-        let blocks1 = vec![simple_block(1, 0, &[&a], 0), simple_block(2, 0, &[&pkt(9, 5)], 0), simple_block(1, 20, &[&b, &c, &a], 0x02)];
+        let blocks1 = vec![
+            simple_block(1, 0, &[&a], 0),
+            simple_block(2, 0, &[&pkt(9, 5)], 0),
+            simple_block(1, 20, &[&b, &c, &a], 0x02),
+        ];
         let blocks2 = vec![simple_block(1, 0, &[&d, &e, &c], 0x06), simple_block(1, 60, &[&d, &d], 0x04)];
         for unknown_sizes in [false, true] {
             let file = webm(&head, &[blocks1.clone(), blocks2.clone()], unknown_sizes);
@@ -440,7 +473,10 @@ mod tests {
             assert_eq!(t.sample_rate, 48000.0);
             assert_eq!(t.codec_delay_ns, 6_500_000);
             assert_eq!(t.cluster_timecodes, vec![0, 1000]);
-            assert_eq!(t.packets, vec![a.clone(), b.clone(), c.clone(), a.clone(), d.clone(), e.clone(), c.clone(), d.clone(), d.clone()]);
+            assert_eq!(
+                t.packets,
+                vec![a.clone(), b.clone(), c.clone(), a.clone(), d.clone(), e.clone(), c.clone(), d.clone(), d.clone()]
+            );
             assert_eq!(t.end_discard_ns, 0);
         }
     }
@@ -451,7 +487,8 @@ mod tests {
         let a = pkt(1, 20);
         let block = block_payload(1, 0, &[&a], 0);
         // A BlockGroup's Block has the SimpleBlock layout.
-        let group = el(ID_BLOCK_GROUP, &[el(ID_BLOCK, &block), el(ID_DISCARD_PADDING, &2_000_000i64.to_be_bytes())].concat());
+        let group =
+            el(ID_BLOCK_GROUP, &[el(ID_BLOCK, &block), el(ID_DISCARD_PADDING, &2_000_000i64.to_be_bytes())].concat());
         let file = webm(&head, &[vec![el(ID_SIMPLE_BLOCK, &block), group]], false);
         let t = demux_opus(&file).unwrap();
         assert_eq!(t.packets.len(), 2);
@@ -461,7 +498,10 @@ mod tests {
     #[test]
     fn rejects_non_webm_and_missing_track() {
         assert!(demux_opus(b"\0\0\0\x20ftypM4A ").is_err());
-        let seg = el(ID_SEGMENT, &el(ID_TRACKS, &el(ID_TRACK_ENTRY, &[uint_el(ID_TRACK_NUMBER, 1), el(ID_CODEC_ID, b"A_VORBIS")].concat())));
+        let seg = el(
+            ID_SEGMENT,
+            &el(ID_TRACKS, &el(ID_TRACK_ENTRY, &[uint_el(ID_TRACK_NUMBER, 1), el(ID_CODEC_ID, b"A_VORBIS")].concat())),
+        );
         assert!(demux_opus(&[el(ID_EBML, &[]), seg].concat()).is_err());
     }
 }

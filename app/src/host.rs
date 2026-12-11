@@ -57,15 +57,17 @@ impl PlayerHost for PlayerOpts {
 
 impl Host for AppHost {
     fn notify(&self, title: &str, body: &str, image_url: Option<&str>) {
-        let (title, body, url, http) = (title.to_owned(), body.to_owned(), image_url.map(str::to_owned), self.http.clone());
+        let (title, body, url, http) =
+            (title.to_owned(), body.to_owned(), image_url.map(str::to_owned), self.http.clone());
         self.rt.spawn(async move {
-            let mut n = rune_notify::Notification::new(format!("prune-{}", title.len() + body.len()), title).body(body).group("now-playing");
-            if let Some(url) = url {
-                if let Ok(r) = http.get(&url).send().await {
-                    if let Ok(b) = r.bytes().await {
-                        n = n.image(rune_notify::NotificationImage::jpeg(b.to_vec()));
-                    }
-                }
+            let mut n = rune_notify::Notification::new(format!("prune-{}", title.len() + body.len()), title)
+                .body(body)
+                .group("now-playing");
+            if let Some(url) = url
+                && let Ok(r) = http.get(&url).send().await
+                && let Ok(b) = r.bytes().await
+            {
+                n = n.image(rune_notify::NotificationImage::jpeg(b.to_vec()));
             }
             rune_notify::remove_group("now-playing");
             rune_notify::post(&n);
@@ -98,7 +100,10 @@ impl Host for AppHost {
         Some(self.player.clone())
     }
 
-    fn resolve_stream(&self, video_id: &str) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>> {
+    fn resolve_stream(
+        &self,
+        video_id: &str,
+    ) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>> {
         let r = self.resolver.clone();
         let id = video_id.to_owned();
         async move {

@@ -318,10 +318,7 @@ pub fn react(event: &PlayerEvent) -> Reaction {
         PlayerEvent::ShuffleChanged(_) => r.props.push(Prop::Shuffle),
         PlayerEvent::RepeatChanged(_) => r.props.push(Prop::LoopStatus),
         PlayerEvent::QueueChanged => r.props.extend([Prop::CanGoNext, Prop::CanGoPrevious]),
-        PlayerEvent::LikeChanged(_)
-        | PlayerEvent::Error(_)
-        | PlayerEvent::Tick(_)
-        | PlayerEvent::TrackEnded(_) => {}
+        PlayerEvent::LikeChanged(_) | PlayerEvent::Error(_) | PlayerEvent::Tick(_) | PlayerEvent::TrackEnded(_) => {}
     }
     r
 }
@@ -524,7 +521,8 @@ mod tests {
         for u in ["https://example.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/short", "file:///tmp/a.mp3"] {
             assert_eq!(parse_open_uri(u), None, "{u}");
         }
-        let Some(Command::PlayTracks { tracks, start: 0, .. }) = open_uri_command("https://youtu.be/dQw4w9WgXcQ") else {
+        let Some(Command::PlayTracks { tracks, start: 0, .. }) = open_uri_command("https://youtu.be/dQw4w9WgXcQ")
+        else {
             panic!()
         };
         assert_eq!(&*tracks[0].id, id);

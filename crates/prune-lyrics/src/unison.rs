@@ -41,13 +41,15 @@ pub(crate) struct UnisonResponse {
 
 pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
     let query = req.query("song", "artist", "album", "duration");
-    let payload: UnisonResponse = http.get_json(&format!("{UNISON_SITE}/lyrics"), &query, Duration::from_secs(8)).await?;
+    let payload: UnisonResponse =
+        http.get_json(&format!("{UNISON_SITE}/lyrics"), &query, Duration::from_secs(8)).await?;
     decode_unison(payload)
 }
 
 pub(crate) fn decode_unison(payload: UnisonResponse) -> Result<Lyrics, Error> {
     let data = payload.data;
-    let mut lyrics = if data.format == "ttml" { parse_ttml(data.lyrics.as_bytes())? } else { parse_lrc(data.lyrics.as_bytes())? };
+    let mut lyrics =
+        if data.format == "ttml" { parse_ttml(data.lyrics.as_bytes())? } else { parse_lrc(data.lyrics.as_bytes())? };
     lyrics.credit = data.credit();
     Ok(lyrics)
 }
@@ -57,9 +59,20 @@ fn path_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'$' | b'&' | b'+' | b',' | b':' | b'=' | b'@' => {
-                out.push(b as char)
-            }
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'~'
+            | b'$'
+            | b'&'
+            | b'+'
+            | b','
+            | b':'
+            | b'='
+            | b'@' => out.push(b as char),
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -97,11 +110,14 @@ mod tests {
         let client = isolate();
         let fetches = Arc::new(AtomicUsize::new(0));
         let counter = fetches.clone();
-        stub(&client, Arc::new(move |_, _| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            let payload = payload.clone();
-            Box::pin(async move { decode_unison(payload) })
-        }));
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                let payload = payload.clone();
+                Box::pin(async move { decode_unison(payload) })
+            }),
+        );
         let want = Attribution {
             name: "Unison".into(),
             url: "https://unison.betterlyrics.org/song/J7p4bzqLvCw".into(),
@@ -109,10 +125,19 @@ mod tests {
             contributor: "omnyx".into(),
             contributor_url: "https://unison.betterlyrics.org/curator/542d18".into(),
         };
-        let req = Request { artist: "Artist".into(), title: "Track".into(), providers: Some(vec![Provider::UNISON]), ..Default::default() };
+        let req = Request {
+            artist: "Artist".into(),
+            title: "Track".into(),
+            providers: Some(vec![Provider::UNISON]),
+            ..Default::default()
+        };
         for cached in [false, true] {
             let result = client.lookup(&req).await.unwrap();
-            assert!(result.cached == cached && result.attribution == want, "cached={cached} attribution={:?}", result.attribution);
+            assert!(
+                result.cached == cached && result.attribution == want,
+                "cached={cached} attribution={:?}",
+                result.attribution
+            );
             let body = serde_json::to_string(&result).unwrap();
             assert_eq!(body.matches("\"attribution\"").count(), 1, "raw credit leaked into the result: {body}");
         }

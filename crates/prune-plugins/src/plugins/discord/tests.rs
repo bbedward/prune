@@ -27,7 +27,13 @@ async fn accept_handshake(l: &UnixListener) -> UnixStream {
     let (op, v) = read_frame(&mut s).await.unwrap();
     assert_eq!(op, OP_HANDSHAKE);
     assert_eq!(v, json!({ "v": 1, "client_id": CLIENT_ID }));
-    write_frame(&mut s, OP_FRAME, &json!({ "cmd": "DISPATCH", "evt": "READY", "data": { "v": 1, "user": { "username": "tester" } } })).await.unwrap();
+    write_frame(
+        &mut s,
+        OP_FRAME,
+        &json!({ "cmd": "DISPATCH", "evt": "READY", "data": { "v": 1, "user": { "username": "tester" } } }),
+    )
+    .await
+    .unwrap();
     s
 }
 
@@ -39,7 +45,12 @@ async fn next_activity(s: &mut UnixStream) -> Value {
     assert_eq!(v["args"]["pid"], std::process::id());
     // Acknowledge like Discord does.
     // (The plugin may already have hung up after its last update when stopping.)
-    let _ = write_frame(s, OP_FRAME, &json!({ "cmd": "SET_ACTIVITY", "evt": null, "nonce": v["nonce"], "data": v["args"]["activity"] })).await;
+    let _ = write_frame(
+        s,
+        OP_FRAME,
+        &json!({ "cmd": "SET_ACTIVITY", "evt": null, "nonce": v["nonce"], "data": v["args"]["activity"] }),
+    )
+    .await;
     v["args"]["activity"].clone()
 }
 

@@ -37,19 +37,26 @@ pub(crate) struct LrclibRecord {
 /// /api/get prefers sync only among records with the track's exact signature, and the same song
 /// is published under many. A plain or missing answer gets a title search instead.
 pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
-    let exact: Option<LrclibRecord> =
-        match http.get_json(LRCLIB_GET_URL, &req.query("track_name", "artist_name", "album_name", "duration"), Duration::from_secs(8)).await {
-            Ok(record) => record,
-            Err(e) if e.is_not_found() => None,
-            Err(e) => return Err(e),
-        };
+    let exact: Option<LrclibRecord> = match http
+        .get_json(
+            LRCLIB_GET_URL,
+            &req.query("track_name", "artist_name", "album_name", "duration"),
+            Duration::from_secs(8),
+        )
+        .await
+    {
+        Ok(record) => record,
+        Err(e) if e.is_not_found() => None,
+        Err(e) => return Err(e),
+    };
     if let Some(exact) = &exact
         && (exact.instrumental || exact.tier() > 0)
     {
         return decode_lrclib(exact.clone());
     }
     // A failed search is an error even with a plain record in hand, a cached plain answer never upgrades.
-    let records: Vec<LrclibRecord> = http.get_json(LRCLIB_SEARCH_URL, &q(&[("track_name", &req.title)]), Duration::from_secs(8)).await?;
+    let records: Vec<LrclibRecord> =
+        http.get_json(LRCLIB_SEARCH_URL, &q(&[("track_name", &req.title)]), Duration::from_secs(8)).await?;
     match (lrclib_best(&records, req), exact) {
         (Some(best), exact) if exact.is_none() || best.tier() > 0 => decode_lrclib(best.clone()),
         (_, Some(exact)) => decode_lrclib(exact),
@@ -144,10 +151,20 @@ mod tests {
     use std::sync::Arc;
 
     fn record(track: &str, artist: &str, duration: f64, synced: &str) -> LrclibRecord {
-        LrclibRecord { track_name: track.into(), artist_name: artist.into(), duration, synced_lyrics: synced.into(), ..Default::default() }
+        LrclibRecord {
+            track_name: track.into(),
+            artist_name: artist.into(),
+            duration,
+            synced_lyrics: synced.into(),
+            ..Default::default()
+        }
     }
 
-    async fn stub(exact: Option<LrclibRecord>, records: Vec<LrclibRecord>, search_status: u16) -> (Arc<Http>, Arc<Mutex<Vec<String>>>) {
+    async fn stub(
+        exact: Option<LrclibRecord>,
+        records: Vec<LrclibRecord>,
+        search_status: u16,
+    ) -> (Arc<Http>, Arc<Mutex<Vec<String>>>) {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let seen = calls.clone();
         let origin = serve(Arc::new(move |s| {
@@ -168,8 +185,20 @@ mod tests {
 
     #[tokio::test]
     async fn searches_when_the_exact_signature_is_plain() {
-        let req = Request { artist: "Anjan Dutta".into(), title: "2441139 (Bela Bose)".into(), album: "YouTube Music".into(), duration: Duration::from_secs(312), ..Default::default() };
-        let plain = LrclibRecord { track_name: "2441139 (bela Bose)".into(), artist_name: "Anjan Dutta, Neel Dutta, Sovan Mukherjee".into(), duration: 312.0, plain_lyrics: "Chakrita ami peye gechi".into(), ..Default::default() };
+        let req = Request {
+            artist: "Anjan Dutta".into(),
+            title: "2441139 (Bela Bose)".into(),
+            album: "YouTube Music".into(),
+            duration: Duration::from_secs(312),
+            ..Default::default()
+        };
+        let plain = LrclibRecord {
+            track_name: "2441139 (bela Bose)".into(),
+            artist_name: "Anjan Dutta, Neel Dutta, Sovan Mukherjee".into(),
+            duration: 312.0,
+            plain_lyrics: "Chakrita ami peye gechi".into(),
+            ..Default::default()
+        };
         let records = vec![
             plain.clone(),
             record("Bela Bose", "Someone Else", 311.0, "[00:22.20]Other song"),
@@ -201,14 +230,24 @@ mod tests {
 
     #[test]
     fn best_ignores_topic_channel_suffix() {
-        let req = Request { artist: "Alexandria".into(), title: "The Fool".into(), duration: Duration::from_secs(175), ..Default::default() };
+        let req = Request {
+            artist: "Alexandria".into(),
+            title: "The Fool".into(),
+            duration: Duration::from_secs(175),
+            ..Default::default()
+        };
         let records = vec![record("The Fool", "Alexandria - Topic", 175.0, "[00:00.81]line")];
         assert!(lrclib_best(&records, &req).is_some(), "topic channel upload was rejected");
     }
 
     #[test]
     fn best_prefers_word_sync_then_duration() {
-        let mut req = Request { artist: "Artist".into(), title: "Track".into(), duration: Duration::from_secs(200), ..Default::default() };
+        let mut req = Request {
+            artist: "Artist".into(),
+            title: "Track".into(),
+            duration: Duration::from_secs(200),
+            ..Default::default()
+        };
         let records = vec![
             record("Track", "Artist", 200.0, "[00:01.00]line"),
             LrclibRecord { has_word_sync: true, ..record("Track", "Artist", 206.0, "[00:01.00]line") },
@@ -221,7 +260,8 @@ mod tests {
 
     #[test]
     fn plain_lyrics_line_limit() {
-        let err = decode_lrclib(LrclibRecord { plain_lyrics: "line\n".repeat(MAX_LINES + 1), ..Default::default() }).unwrap_err();
+        let err = decode_lrclib(LrclibRecord { plain_lyrics: "line\n".repeat(MAX_LINES + 1), ..Default::default() })
+            .unwrap_err();
         assert_eq!(err, Error::TooLarge);
     }
 }

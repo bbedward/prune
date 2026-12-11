@@ -3,7 +3,9 @@
 use super::*;
 use crate::plugins::util::testing::{MockHost, cx};
 use futures_util::{SinkExt, StreamExt};
-use prune_core::{AlbumRef, ArtistRef, Command, LikeStatus, PlaybackStatus, PlayerEvent, PositionClock, RepeatMode, Thumbnail, Track};
+use prune_core::{
+    AlbumRef, ArtistRef, Command, LikeStatus, PlaybackStatus, PlayerEvent, PositionClock, RepeatMode, Thumbnail, Track,
+};
 use reqwest::StatusCode;
 use serde_json::json;
 use tokio_tungstenite::tungstenite::Message as WsMsg;
@@ -13,14 +15,16 @@ fn track(id: &str, title: &str, secs: f64) -> Track {
     t.artists = vec![ArtistRef { id: Some("UCartist".into()), name: "Artist".into() }];
     t.album = Some(AlbumRef { id: "MPREb_x".into(), name: "Album".into() });
     t.duration = Some(secs);
-    t.thumbnails = vec![Thumbnail { url: "https://lh3.googleusercontent.com/abc=w60-h60".into(), width: 60, height: 60 }];
+    t.thumbnails =
+        vec![Thumbnail { url: "https://lh3.googleusercontent.com/abc=w60-h60".into(), width: 60, height: 60 }];
     t.like = LikeStatus::Like;
     t.view_count = Some(1234);
     t
 }
 
 fn set_playing(hub: &Hub) {
-    let q: Vec<Arc<prune_core::Track>> = vec![Arc::new(track("aaaaaaaaaaa", "First", 61.0)), Arc::new(track("bbbbbbbbbbb", "Second", 3725.0))];
+    let q: Vec<Arc<prune_core::Track>> =
+        vec![Arc::new(track("aaaaaaaaaaa", "First", 61.0)), Arc::new(track("bbbbbbbbbbb", "Second", 3725.0))];
     hub.update(|s| {
         s.track = Some(q[0].clone());
         s.status = PlaybackStatus::Playing;
@@ -175,7 +179,10 @@ async fn every_route() {
     assert_eq!(get("/api/v1/like-state").await.unwrap().json::<Value>().await.unwrap(), json!({ "state": "LIKE" }));
     assert_eq!(get("/api/v1/shuffle").await.unwrap().json::<Value>().await.unwrap(), json!({ "state": true }));
     assert_eq!(get("/api/v1/repeat-mode").await.unwrap().json::<Value>().await.unwrap(), json!({ "mode": "ALL" }));
-    assert_eq!(get("/api/v1/volume").await.unwrap().json::<Value>().await.unwrap(), json!({ "state": 39, "isMuted": false }));
+    assert_eq!(
+        get("/api/v1/volume").await.unwrap().json::<Value>().await.unwrap(),
+        json!({ "state": 39, "isMuted": false })
+    );
     assert_eq!(get("/api/v1/fullscreen").await.unwrap().json::<Value>().await.unwrap(), json!({ "state": false }));
 
     let q: Value = get("/api/v1/queue").await.unwrap().json().await.unwrap();
@@ -209,7 +216,12 @@ async fn every_route() {
         (M::POST, "/api/v1/go-back", Some(json!({ "seconds": 10 })), vec![Command::SeekBy(-10.0)]),
         (M::POST, "/api/v1/go-forward", Some(json!({ "seconds": 5 })), vec![Command::SeekBy(5.0)]),
         (M::POST, "/api/v1/shuffle", None, vec![Command::ToggleShuffle]),
-        (M::POST, "/api/v1/switch-repeat", Some(json!({ "iteration": 2 })), vec![Command::CycleRepeat, Command::CycleRepeat]),
+        (
+            M::POST,
+            "/api/v1/switch-repeat",
+            Some(json!({ "iteration": 2 })),
+            vec![Command::CycleRepeat, Command::CycleRepeat],
+        ),
         (M::POST, "/api/v1/switch-repeat", Some(json!({ "iteration": 3 })), vec![]),
         (M::POST, "/api/v1/volume", Some(json!({ "volume": 39 })), vec![Command::SetVolume(0.39)]),
         (M::POST, "/api/v1/volume", Some(json!({ "volume": 150 })), vec![Command::SetVolume(1.0)]),
@@ -239,12 +251,20 @@ async fn every_route() {
         [Command::Enqueue(t)] => assert_eq!(&*t[0].id, "ccccccccccc"),
         other => panic!("{other:?}"),
     }
-    send(M::POST, "/api/v1/queue", Some(json!({ "videoId": "ddddddddddd", "insertPosition": "INSERT_AFTER_CURRENT_VIDEO" }))).await.unwrap();
+    send(
+        M::POST,
+        "/api/v1/queue",
+        Some(json!({ "videoId": "ddddddddddd", "insertPosition": "INSERT_AFTER_CURRENT_VIDEO" })),
+    )
+    .await
+    .unwrap();
     assert!(matches!(f.drain().as_slice(), [Command::PlayNext(t)] if &*t[0].id == "ddddddddddd"));
 
     // Search passes the host's raw response through.
-    *f.host.search_fn.lock() = Some(Arc::new(|q: &str| Ok(json!({ "contents": { "tabbedSearchResultsRenderer": { "q": q } } }))));
-    let res: Value = send(M::POST, "/api/v1/search", Some(json!({ "query": "daft punk" }))).await.unwrap().json().await.unwrap();
+    *f.host.search_fn.lock() =
+        Some(Arc::new(|q: &str| Ok(json!({ "contents": { "tabbedSearchResultsRenderer": { "q": q } } }))));
+    let res: Value =
+        send(M::POST, "/api/v1/search", Some(json!({ "query": "daft punk" }))).await.unwrap().json().await.unwrap();
     assert_eq!(res["contents"]["tabbedSearchResultsRenderer"]["q"], "daft punk");
 
     // Validation failures are 400s, as zod's.
@@ -371,7 +391,10 @@ async fn websocket() {
         s.clock = PositionClock::new(3.5, 0.0);
     });
     f.hub.publish(PlayerEvent::StatusChanged(PlaybackStatus::Paused));
-    assert_eq!(next_json(&mut ws).await, json!({ "type": "PLAYER_STATE_CHANGED", "isPlaying": false, "position": 3.5 }));
+    assert_eq!(
+        next_json(&mut ws).await,
+        json!({ "type": "PLAYER_STATE_CHANGED", "isPlaying": false, "position": 3.5 })
+    );
 
     f.hub.publish(PlayerEvent::Seeked(30.25));
     assert_eq!(next_json(&mut ws).await, json!({ "type": "POSITION_CHANGED", "position": 30.25 }));
@@ -435,7 +458,14 @@ async fn https_with_pem_files() {
     plugin.start(pcx.clone()).unwrap();
     assert!(pcx.settings.str("status").starts_with("Listening on https://"));
     let http = reqwest::Client::builder().danger_accept_invalid_certs(true).build().unwrap();
-    let v: Value = http.get(format!("https://{}/api/v1/song", plugin.local_addr().unwrap())).send().await.unwrap().json().await.unwrap();
+    let v: Value = http
+        .get(format!("https://{}/api/v1/song", plugin.local_addr().unwrap()))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
     assert_eq!(v["title"], "First");
 
     // A missing key file is reported, not a crash.

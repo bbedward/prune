@@ -113,8 +113,13 @@ impl Accents {
             None => (palette.primary_container, palette.on_primary_container),
             Some(accent) => {
                 let light = palette.light;
-                let seed = Hsv::new(accent.h.max(0.0), accent.s.min(if light { 0.3 } else { 0.55 }), if light { 0.9 } else { 0.42 });
-                let container = contrast_to(seed.rgb(), to_srgb(palette.on_surface), to_srgb(palette.chip_surface), 1.25);
+                let seed = Hsv::new(
+                    accent.h.max(0.0),
+                    accent.s.min(if light { 0.3 } else { 0.55 }),
+                    if light { 0.9 } else { 0.42 },
+                );
+                let container =
+                    contrast_to(seed.rgb(), to_srgb(palette.on_surface), to_srgb(palette.chip_surface), 1.25);
                 let seed = Hsv::new(accent.h.max(0.0), accent.s.min(0.3), if light { 0.25 } else { 0.95 });
                 let toward = if light { [0.0; 3] } else { [1.0; 3] };
                 let text = contrast_to(seed.rgb(), toward, container, 4.5);
@@ -259,7 +264,11 @@ fn readable_lyric_color(color: Rgb, background: Rgb, light: bool) -> Rgb {
     let h = hct::to_hct(color);
     let chroma = h.chroma.max(LYRICS_CHROMA_MIN);
     let background_tone = hct::to_hct(background).tone;
-    let limit = if light { hct::darker_tone(background_tone, LYRICS_CONTRAST) } else { hct::lighter_tone(background_tone, LYRICS_CONTRAST) };
+    let limit = if light {
+        hct::darker_tone(background_tone, LYRICS_CONTRAST)
+    } else {
+        hct::lighter_tone(background_tone, LYRICS_CONTRAST)
+    };
     let mut tone = if limit < 0.0 {
         h.tone
     } else if light {

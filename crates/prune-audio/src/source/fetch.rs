@@ -56,13 +56,7 @@ pub(crate) fn run(shared: Arc<Shared>, opts: SourceOptions, cache_key: Option<St
                 end = end.min(next);
             }
             st.dl_pos = Some(start);
-            (
-                start,
-                end,
-                st.url.clone(),
-                st.headers.clone(),
-                st.url_version,
-            )
+            (start, end, st.url.clone(), st.headers.clone(), st.url_version)
         };
 
         match fetch_chunk(&shared, &opts, &url, &headers, start, end) {
@@ -157,11 +151,7 @@ fn fetch_chunk(
     // A server that ignores `range=` sends the whole file from byte 0.
     let ignored_range = resp.status() == 200 && body_len.is_some_and(|l| l > requested);
     let mut at = if ignored_range { 0 } else { start };
-    let limit = if ignored_range {
-        body_len.unwrap_or(u64::MAX)
-    } else {
-        start + requested
-    };
+    let limit = if ignored_range { body_len.unwrap_or(u64::MAX) } else { start + requested };
     if ignored_range {
         let mut st = shared.state.lock();
         st.total = body_len;

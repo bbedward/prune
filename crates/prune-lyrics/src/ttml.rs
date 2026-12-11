@@ -327,7 +327,13 @@ impl Parser {
 
 impl TtmlLine {
     fn finish(self) -> Line {
-        let mut line = Line { start: self.start, end: self.end, voice: self.voice, background: self.background, ..Default::default() };
+        let mut line = Line {
+            start: self.start,
+            end: self.end,
+            voice: self.voice,
+            background: self.background,
+            ..Default::default()
+        };
         let mut words = Vec::with_capacity(self.words.len());
         for source in self.words {
             let start = source.start.max(self.start);
@@ -395,11 +401,39 @@ mod tests {
 <p begin="3" end="6" ttm:agent="b"><span begin="3" end="6">Reply</span><span ttm:role="x-translation">Ignored translation</span></p>
 </div></body></tt>"#;
         stub(&client, Arc::new(move |_, _| Box::pin(async move { parse_ttml(document.as_bytes()) })));
-        let req = Request { title: "Track".into(), artist: "Artist".into(), providers: Some(vec![Provider::BETTER_LYRICS]), ..Default::default() };
+        let req = Request {
+            title: "Track".into(),
+            artist: "Artist".into(),
+            providers: Some(vec![Provider::BETTER_LYRICS]),
+            ..Default::default()
+        };
         let want = vec![
-            Line { start: 1.0, end: 4.0, text: "Lead".into(), voice: "a".into(), group: 1, words: vec![w(1.0, 4.0, "Lead")], ..Default::default() },
-            Line { start: 2.0, end: 5.0, text: "Echo".into(), voice: "a".into(), background: true, group: 1, words: vec![w(2.0, 5.0, "Echo")] },
-            Line { start: 3.0, end: 6.0, text: "Reply".into(), voice: "b".into(), words: vec![w(3.0, 6.0, "Reply")], ..Default::default() },
+            Line {
+                start: 1.0,
+                end: 4.0,
+                text: "Lead".into(),
+                voice: "a".into(),
+                group: 1,
+                words: vec![w(1.0, 4.0, "Lead")],
+                ..Default::default()
+            },
+            Line {
+                start: 2.0,
+                end: 5.0,
+                text: "Echo".into(),
+                voice: "a".into(),
+                background: true,
+                group: 1,
+                words: vec![w(2.0, 5.0, "Echo")],
+            },
+            Line {
+                start: 3.0,
+                end: 6.0,
+                text: "Reply".into(),
+                voice: "b".into(),
+                words: vec![w(3.0, 6.0, "Reply")],
+                ..Default::default()
+            },
         ];
         for cached in [false, true] {
             let result = client.lookup(&req).await.unwrap();
@@ -439,7 +473,10 @@ mod tests {
     #[test]
     fn indented_words_and_fragmented_text() {
         let result = parse_ttml(b"<tt><body><p>\n <span begin=\"6\">word</span>\n</p></body></tt>").unwrap();
-        assert_eq!(result.synced[0], Line { start: 6.0, text: "word".into(), words: vec![w(6.0, 0.0, "word")], ..Default::default() });
+        assert_eq!(
+            result.synced[0],
+            Line { start: 6.0, text: "word".into(), words: vec![w(6.0, 0.0, "word")], ..Default::default() }
+        );
         let doc = format!("<tt><body><p begin=\"1\">{}</p></body></tt>", "a<!-- split -->".repeat(20000));
         let result = parse_ttml(doc.as_bytes()).unwrap();
         assert_eq!(result.plain.len(), 20000);
@@ -465,7 +502,13 @@ mod tests {
     #[test]
     fn oversized_voice_falls_back_to_unlabelled_lyrics() {
         let id = "a".repeat(200000);
-        let result = parse_ttml(format!(r#"<tt><body agent="{id}"><p begin="1" end="2">Text</p><p begin="2" end="3">More text</p></body></tt>"#).as_bytes()).unwrap();
+        let result = parse_ttml(
+            format!(
+                r#"<tt><body agent="{id}"><p begin="1" end="2">Text</p><p begin="2" end="3">More text</p></body></tt>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
         assert_eq!(result.synced.len(), 2);
         assert!(result.synced[0].voice.is_empty() && result.synced[1].voice.is_empty());
     }
@@ -475,7 +518,8 @@ mod tests {
         let client = isolate();
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("track.ttml"), r#"<tt><body><p begin="2">From TTML</p></body></tt>"#).unwrap();
-        let req = Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
+        let req =
+            Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
         let result = client.lookup(&req).await.unwrap();
         assert_eq!(result.source, Provider::SIDECAR);
         assert_eq!(result.synced.len(), 1);

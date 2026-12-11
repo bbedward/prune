@@ -37,16 +37,26 @@ pub type LoadId = u64;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum AudioEvent {
-    Ready { id: LoadId, duration: Option<f64> },
+    Ready {
+        id: LoadId,
+        duration: Option<f64>,
+    },
     Playing,
     Paused,
     Buffering(bool),
     Seeked(f64),
-    NearEnd { id: LoadId, remaining: f64 },
+    NearEnd {
+        id: LoadId,
+        remaining: f64,
+    },
     Ended(LoadId),
     SwitchedToPreloaded(LoadId),
     /// `expired` when the URL stopped working mid-play (re-resolve and resume).
-    Error { id: LoadId, message: String, expired: bool },
+    Error {
+        id: LoadId,
+        message: String,
+        expired: bool,
+    },
 }
 
 /// The audio engine, as the player drives it.

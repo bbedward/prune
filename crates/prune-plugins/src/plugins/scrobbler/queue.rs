@@ -140,11 +140,22 @@ mod tests {
     use parking_lot::Mutex;
 
     fn l(ts: u64) -> Listen {
-        Listen { track: format!("T{ts}"), artist: "A".into(), album: None, duration: Some(200), timestamp: ts, url: String::new() }
+        Listen {
+            track: format!("T{ts}"),
+            artist: "A".into(),
+            album: None,
+            duration: Some(200),
+            timestamp: ts,
+            url: String::new(),
+        }
     }
 
     fn tmp() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("prune-scrobbler-q-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let d = std::env::temp_dir().join(format!(
+            "prune-scrobbler-q-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

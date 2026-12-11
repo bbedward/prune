@@ -46,12 +46,8 @@ impl Ytm {
             Ok(v) => {
                 for item in pages::feed(&v).shelves.into_iter().flat_map(|s| s.items) {
                     match item {
-                        Item::Album(a) if !out.new_albums.iter().any(|x| x.id == a.id) => {
-                            out.new_albums.push(a)
-                        }
-                        Item::Track(t) if !out.new_videos.iter().any(|x| x.id == t.id) => {
-                            out.new_videos.push(t)
-                        }
+                        Item::Album(a) if !out.new_albums.iter().any(|x| x.id == a.id) => out.new_albums.push(a),
+                        Item::Track(t) if !out.new_videos.iter().any(|x| x.id == t.id) => out.new_videos.push(t),
                         _ => {}
                     }
                 }
@@ -81,15 +77,7 @@ impl Ytm {
     /// A mood/genre page: titled shelves of playlists.
     pub async fn mood(&self, id: &str) -> Result<Vec<Shelf>> {
         let body = json!({ "browseId": "FEmusic_moods_and_genres_category", "params": id });
-        let v = self
-            .it()
-            .post(
-                crate::innertube::ClientKind::WebRemix,
-                "browse",
-                body,
-                Auth::Never,
-            )
-            .await?;
+        let v = self.it().post(crate::innertube::ClientKind::WebRemix, "browse", body, Auth::Never).await?;
         Ok(pages::feed(&v).shelves)
     }
 }

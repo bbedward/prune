@@ -48,10 +48,7 @@ impl ArtCache {
         let (jobs, rx) = crossbeam_channel::unbounded::<(VideoId, String)>();
         let inner = Arc::new(Inner { dir, state: Mutex::new(State::default()), jobs, fetch, on_ready });
         let weak = Arc::downgrade(&inner);
-        std::thread::Builder::new()
-            .name("prune-session-art".into())
-            .spawn(move || worker(weak, rx))
-            .ok();
+        std::thread::Builder::new().name("prune-session-art".into()).spawn(move || worker(weak, rx)).ok();
         Self { inner }
     }
 
@@ -140,10 +137,8 @@ fn store(dir: &Path, id: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
 /// Keeps the newest `MAX_FILES` images.
 fn prune_dir(dir: &Path) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
-    let mut files: Vec<(std::time::SystemTime, PathBuf)> = rd
-        .filter_map(|e| e.ok())
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .collect();
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> =
+        rd.filter_map(|e| e.ok()).filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).collect();
     if files.len() <= MAX_FILES {
         return;
     }

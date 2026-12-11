@@ -119,7 +119,8 @@ impl Client {
                         inner.flights.lock().remove(&flight_key);
                         result
                     });
-                    let flight: Flight = async move { handle.await.unwrap_or_else(|e| Err(Error::Io(e.to_string()))) }.boxed().shared();
+                    let flight: Flight =
+                        async move { handle.await.unwrap_or_else(|e| Err(Error::Io(e.to_string()))) }.boxed().shared();
                     flights.insert(key, flight.clone());
                     flight
                 }
@@ -294,13 +295,24 @@ impl Inner {
         Err(lookup_err)
     }
 
-    async fn lookup_chosen(self: Arc<Self>, providers: &[Named], chosen: &Provider, req: &Request) -> Option<LyricsResult> {
+    async fn lookup_chosen(
+        self: Arc<Self>,
+        providers: &[Named],
+        chosen: &Provider,
+        req: &Request,
+    ) -> Option<LyricsResult> {
         let (id, source) = providers.iter().find(|(id, _)| id == chosen)?.clone();
-        let result = tokio::time::timeout(LOOKUP_TIMEOUT, self.lookup_provider(id, source, req.clone())).await.ok()?.ok()?;
+        let result =
+            tokio::time::timeout(LOOKUP_TIMEOUT, self.lookup_provider(id, source, req.clone())).await.ok()?.ok()?;
         result.found.then_some(result)
     }
 
-    async fn lookup_provider(self: Arc<Self>, id: Provider, source: Source, req: Request) -> Result<LyricsResult, Error> {
+    async fn lookup_provider(
+        self: Arc<Self>,
+        id: Provider,
+        source: Source,
+        req: Request,
+    ) -> Result<LyricsResult, Error> {
         let key = provider_cache_key(&id, &req);
         let dir = self.cache_dir.as_deref();
         if let Some(mut entry) = load_cache(dir, &key) {
@@ -319,8 +331,18 @@ impl Inner {
             Err(Error::Uncached) => Ok(LyricsResult::default()),
             Err(e) if !e.is_not_found() => Err(e),
             Ok(found) if !found.is_empty() => {
-                store_cache(dir, &key, &mut CacheEntry { source: id.clone(), lyrics: found.clone(), ..Default::default() });
-                Ok(LyricsResult { found: true, source: id, cached: false, attribution: source.attribution.with(&found.credit), lyrics: found })
+                store_cache(
+                    dir,
+                    &key,
+                    &mut CacheEntry { source: id.clone(), lyrics: found.clone(), ..Default::default() },
+                );
+                Ok(LyricsResult {
+                    found: true,
+                    source: id,
+                    cached: false,
+                    attribution: source.attribution.with(&found.credit),
+                    lyrics: found,
+                })
             }
             _ => {
                 store_cache(dir, &key, &mut CacheEntry { miss: true, ..Default::default() });
@@ -365,7 +387,13 @@ fn from_cache(entry: CacheEntry, attribution: &Attribution) -> LyricsResult {
     if entry.miss {
         return LyricsResult { cached: true, ..Default::default() };
     }
-    LyricsResult { found: true, source: entry.source, cached: true, attribution: attribution.with(&entry.lyrics.credit), lyrics: entry.lyrics }
+    LyricsResult {
+        found: true,
+        source: entry.source,
+        cached: true,
+        attribution: attribution.with(&entry.lyrics.credit),
+        lyrics: entry.lyrics,
+    }
 }
 
 #[cfg(test)]
@@ -413,7 +441,12 @@ pub(crate) mod tests {
     }
 
     fn req(providers: &[Provider]) -> Request {
-        Request { artist: "Artist".into(), title: "Track".into(), providers: Some(providers.to_vec()), ..Default::default() }
+        Request {
+            artist: "Artist".into(),
+            title: "Track".into(),
+            providers: Some(providers.to_vec()),
+            ..Default::default()
+        }
     }
 
     fn plain(text: &str) -> Lyrics {
@@ -425,7 +458,13 @@ pub(crate) mod tests {
         let client = isolate();
         deny_network(&client);
         let result = client
-            .lookup(&Request { artist: "Cynthia Harrell".into(), title: "Snake Eater".into(), cache_only: true, providers: Some(vec![Provider::LRCLIB]), ..Default::default() })
+            .lookup(&Request {
+                artist: "Cynthia Harrell".into(),
+                title: "Snake Eater".into(),
+                cache_only: true,
+                providers: Some(vec![Provider::LRCLIB]),
+                ..Default::default()
+            })
             .await
             .unwrap();
         assert!(!result.found);
@@ -436,11 +475,19 @@ pub(crate) mod tests {
         let client = isolate();
         let calls = Arc::new(AtomicUsize::new(0));
         let counter = calls.clone();
-        stub(&client, Arc::new(move |_, _| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Err(Error::NotFound) })
-        }));
-        let req = Request { artist: "Nobody".into(), title: "Unknown Song".into(), providers: Some(vec![Provider::LRCLIB]), ..Default::default() };
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Err(Error::NotFound) })
+            }),
+        );
+        let req = Request {
+            artist: "Nobody".into(),
+            title: "Unknown Song".into(),
+            providers: Some(vec![Provider::LRCLIB]),
+            ..Default::default()
+        };
         for _ in 0..2 {
             client.lookup(&req).await.unwrap();
         }
@@ -452,11 +499,19 @@ pub(crate) mod tests {
         let client = isolate();
         let calls = Arc::new(AtomicUsize::new(0));
         let counter = calls.clone();
-        stub(&client, Arc::new(move |_, _| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Err(classify_status(401)) })
-        }));
-        let req = Request { artist: "Cynthia Harrell".into(), title: "Snake Eater".into(), providers: Some(vec![Provider::BETTER_LYRICS]), ..Default::default() };
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Err(classify_status(401)) })
+            }),
+        );
+        let req = Request {
+            artist: "Cynthia Harrell".into(),
+            title: "Snake Eater".into(),
+            providers: Some(vec![Provider::BETTER_LYRICS]),
+            ..Default::default()
+        };
         for _ in 0..2 {
             let result = client.lookup(&req).await.unwrap();
             assert!(!result.found);
@@ -469,11 +524,27 @@ pub(crate) mod tests {
         let client = isolate();
         let calls = Arc::new(AtomicUsize::new(0));
         let counter = calls.clone();
-        stub(&client, Arc::new(move |_, req| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async move { if req.duration == Duration::from_secs(180) { Err(Error::NotFound) } else { Ok(plain("long recording")) } })
-        }));
-        let mut r = Request { artist: "Artist".into(), title: "Track".into(), album: "Album".into(), duration: Duration::from_secs(180), providers: Some(vec![Provider::LRCLIB]), ..Default::default() };
+        stub(
+            &client,
+            Arc::new(move |_, req| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async move {
+                    if req.duration == Duration::from_secs(180) {
+                        Err(Error::NotFound)
+                    } else {
+                        Ok(plain("long recording"))
+                    }
+                })
+            }),
+        );
+        let mut r = Request {
+            artist: "Artist".into(),
+            title: "Track".into(),
+            album: "Album".into(),
+            duration: Duration::from_secs(180),
+            providers: Some(vec![Provider::LRCLIB]),
+            ..Default::default()
+        };
         client.lookup(&r).await.unwrap();
         r.duration = Duration::from_secs(240);
         let result = client.lookup(&r).await.unwrap();
@@ -487,14 +558,17 @@ pub(crate) mod tests {
         let started = Arc::new(tokio::sync::Notify::new());
         let release = Arc::new(tokio::sync::Semaphore::new(0));
         let (s, r) = (started.clone(), release.clone());
-        stub(&client, Arc::new(move |_, _| {
-            let (s, r) = (s.clone(), r.clone());
-            Box::pin(async move {
-                s.notify_one();
-                let _ = r.acquire().await;
-                Ok(plain("line"))
-            })
-        }));
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                let (s, r) = (s.clone(), r.clone());
+                Box::pin(async move {
+                    s.notify_one();
+                    let _ = r.acquire().await;
+                    Ok(plain("line"))
+                })
+            }),
+        );
         let request = req(&[Provider::LRCLIB]);
         let mut tasks = Vec::new();
         let first = {
@@ -516,7 +590,11 @@ pub(crate) mod tests {
 
     #[test]
     fn lrclib_plain_lyrics_line_limit() {
-        let err = crate::lrclib::decode_lrclib(crate::lrclib::LrclibRecord { plain_lyrics: "line\n".repeat(MAX_LINES + 1), ..Default::default() }).unwrap_err();
+        let err = crate::lrclib::decode_lrclib(crate::lrclib::LrclibRecord {
+            plain_lyrics: "line\n".repeat(MAX_LINES + 1),
+            ..Default::default()
+        })
+        .unwrap_err();
         assert_eq!(err, Error::TooLarge);
     }
 
@@ -540,30 +618,35 @@ pub(crate) mod tests {
             let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
             let cancel_tx = Arc::new(Mutex::new(Some(cancel_tx)));
             let (rh, lr, ls, ct) = (release_high.clone(), lower_ready.clone(), last_started.clone(), cancel_tx.clone());
-            stub(&client, Arc::new(move |provider, _| {
-                let (rh, lr, ls, ct) = (rh.clone(), lr.clone(), ls.clone(), ct.clone());
-                Box::pin(async move {
-                    match provider.as_str() {
-                        "betterlyrics" => {
-                            let _ = rh.acquire().await;
-                            if high_found { Ok(plain("highest priority")) } else { Err(Error::NotFound) }
+            stub(
+                &client,
+                Arc::new(move |provider, _| {
+                    let (rh, lr, ls, ct) = (rh.clone(), lr.clone(), ls.clone(), ct.clone());
+                    Box::pin(async move {
+                        match provider.as_str() {
+                            "betterlyrics" => {
+                                let _ = rh.acquire().await;
+                                if high_found { Ok(plain("highest priority")) } else { Err(Error::NotFound) }
+                            }
+                            "lrclib" => {
+                                lr.add_permits(1);
+                                Ok(plain("second priority"))
+                            }
+                            _ => {
+                                let _guard = DropSignal(ct.lock().take());
+                                ls.add_permits(1);
+                                std::future::pending::<()>().await;
+                                unreachable!()
+                            }
                         }
-                        "lrclib" => {
-                            lr.add_permits(1);
-                            Ok(plain("second priority"))
-                        }
-                        _ => {
-                            let _guard = DropSignal(ct.lock().take());
-                            ls.add_permits(1);
-                            std::future::pending::<()>().await;
-                            unreachable!()
-                        }
-                    }
-                })
-            }));
+                    })
+                }),
+            );
             let lookup = {
                 let client = client.clone();
-                tokio::spawn(async move { client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB, Provider::LYRICS_PLUS])).await })
+                tokio::spawn(async move {
+                    client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB, Provider::LYRICS_PLUS])).await
+                })
             };
             let _ = lower_ready.acquire().await.unwrap();
             let _ = last_started.acquire().await.unwrap();
@@ -572,7 +655,10 @@ pub(crate) mod tests {
             let result = lookup.await.unwrap().unwrap();
             let want = if high_found { Provider::BETTER_LYRICS } else { Provider::LRCLIB };
             assert_eq!(result.source, want);
-            tokio::time::timeout(Duration::from_secs(1), cancel_rx).await.expect("unused provider was not canceled").unwrap();
+            tokio::time::timeout(Duration::from_secs(1), cancel_rx)
+                .await
+                .expect("unused provider was not canceled")
+                .unwrap();
         }
     }
 
@@ -582,17 +668,27 @@ pub(crate) mod tests {
         client.set_sync_grace(Duration::from_secs(60));
         let plain_ready = Arc::new(tokio::sync::Semaphore::new(0));
         let ready = plain_ready.clone();
-        stub(&client, Arc::new(move |provider, _| {
-            let ready = ready.clone();
-            Box::pin(async move {
-                if provider == Provider::BETTER_LYRICS {
-                    ready.add_permits(10);
-                    return Ok(plain("plain"));
-                }
-                let _ = ready.acquire().await;
-                Ok(Lyrics { synced: vec![crate::types::Line { start: 1.0, text: "line synced".into(), ..Default::default() }], ..Default::default() })
-            })
-        }));
+        stub(
+            &client,
+            Arc::new(move |provider, _| {
+                let ready = ready.clone();
+                Box::pin(async move {
+                    if provider == Provider::BETTER_LYRICS {
+                        ready.add_permits(10);
+                        return Ok(plain("plain"));
+                    }
+                    let _ = ready.acquire().await;
+                    Ok(Lyrics {
+                        synced: vec![crate::types::Line {
+                            start: 1.0,
+                            text: "line synced".into(),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    })
+                })
+            }),
+        );
         let result = client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB])).await.unwrap();
         assert_eq!(result.source, Provider::LRCLIB);
     }
@@ -602,10 +698,15 @@ pub(crate) mod tests {
         let client = isolate();
         let calls = Arc::new(Mutex::new(HashMap::<Provider, usize>::new()));
         let seen = calls.clone();
-        stub(&client, Arc::new(move |provider, _| {
-            *seen.lock().entry(provider.clone()).or_default() += 1;
-            Box::pin(async move { if provider == Provider::BETTER_LYRICS { Err(Error::NotFound) } else { Ok(plain("cached line")) } })
-        }));
+        stub(
+            &client,
+            Arc::new(move |provider, _| {
+                *seen.lock().entry(provider.clone()).or_default() += 1;
+                Box::pin(async move {
+                    if provider == Provider::BETTER_LYRICS { Err(Error::NotFound) } else { Ok(plain("cached line")) }
+                })
+            }),
+        );
         let mut r = req(&[Provider::BETTER_LYRICS, Provider::LYRICS_PLUS]);
         for _ in 0..2 {
             let result = client.lookup(&r).await.unwrap();
@@ -623,9 +724,18 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn provider_failure_falls_back() {
         let client = isolate();
-        stub(&client, Arc::new(|provider, _| {
-            Box::pin(async move { if provider == Provider::BETTER_LYRICS { Err(Error::Http("provider unavailable".into())) } else { Ok(plain("usable lyrics")) } })
-        }));
+        stub(
+            &client,
+            Arc::new(|provider, _| {
+                Box::pin(async move {
+                    if provider == Provider::BETTER_LYRICS {
+                        Err(Error::Http("provider unavailable".into()))
+                    } else {
+                        Ok(plain("usable lyrics"))
+                    }
+                })
+            }),
+        );
         let result = client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LYRICS_PLUS])).await.unwrap();
         assert!(result.found && result.plain == "usable lyrics");
     }
@@ -635,10 +745,13 @@ pub(crate) mod tests {
         let client = isolate();
         let calls = Arc::new(AtomicUsize::new(0));
         let counter = calls.clone();
-        stub(&client, Arc::new(move |_, _| {
-            counter.fetch_add(1, Ordering::SeqCst);
-            Box::pin(async { Err(Error::Status(503)) })
-        }));
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                counter.fetch_add(1, Ordering::SeqCst);
+                Box::pin(async { Err(Error::Status(503)) })
+            }),
+        );
         for _ in 0..2 {
             assert!(client.lookup(&req(&[Provider::BETTER_LYRICS])).await.is_err(), "provider error was hidden");
         }
@@ -648,9 +761,14 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn definite_miss_outranks_provider_failure() {
         let client = isolate();
-        stub(&client, Arc::new(|provider, _| {
-            Box::pin(async move { if provider == Provider::BETTER_LYRICS { Err(Error::Status(429)) } else { Ok(Lyrics::default()) } })
-        }));
+        stub(
+            &client,
+            Arc::new(|provider, _| {
+                Box::pin(async move {
+                    if provider == Provider::BETTER_LYRICS { Err(Error::Status(429)) } else { Ok(Lyrics::default()) }
+                })
+            }),
+        );
         let result = client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB])).await.unwrap();
         assert!(!result.found, "a failing provider hid a real miss");
     }
@@ -659,7 +777,10 @@ pub(crate) mod tests {
     async fn every_provider_failing_stays_an_error() {
         let client = isolate();
         stub(&client, Arc::new(|_, _| Box::pin(async { Err(Error::Status(429)) })));
-        assert!(client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB])).await.is_err(), "a total provider outage was reported as missing lyrics");
+        assert!(
+            client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB])).await.is_err(),
+            "a total provider outage was reported as missing lyrics"
+        );
     }
 
     #[tokio::test]
@@ -667,10 +788,13 @@ pub(crate) mod tests {
         let client = isolate();
         let asked = Arc::new(Mutex::new(Vec::new()));
         let seen = asked.clone();
-        stub(&client, Arc::new(move |provider, _| {
-            seen.lock().push(provider);
-            Box::pin(async { Err(Error::NotFound) })
-        }));
+        stub(
+            &client,
+            Arc::new(move |provider, _| {
+                seen.lock().push(provider);
+                Box::pin(async { Err(Error::NotFound) })
+            }),
+        );
         client.lookup(&Request::new("Artist", "Track")).await.unwrap();
         assert_eq!(asked.lock().len(), default_providers().len());
     }
@@ -678,20 +802,27 @@ pub(crate) mod tests {
     #[tokio::test]
     async fn unknown_provider_is_an_error() {
         let client = isolate();
-        assert_eq!(client.lookup(&req(&[Provider::new("nope")])).await.unwrap_err(), Error::UnknownProvider("nope".into()));
+        assert_eq!(
+            client.lookup(&req(&[Provider::new("nope")])).await.unwrap_err(),
+            Error::UnknownProvider("nope".into())
+        );
     }
 
     #[tokio::test]
     async fn cache_entries_round_trip_the_json_shape() {
         let client = isolate();
         let r = req(&[Provider::LRCLIB]);
-        write_entry(&client, &cache_key(&r), &CacheEntry {
-            version: CACHE_VERSION,
-            fetched: unix_now(),
-            source: Provider::LRCLIB,
-            lyrics: plain("from disk"),
-            ..Default::default()
-        });
+        write_entry(
+            &client,
+            &cache_key(&r),
+            &CacheEntry {
+                version: CACHE_VERSION,
+                fetched: unix_now(),
+                source: Provider::LRCLIB,
+                lyrics: plain("from disk"),
+                ..Default::default()
+            },
+        );
         deny_network(&client);
         let result = client.lookup(&r).await.unwrap();
         assert!(result.found && result.cached && result.plain == "from disk");

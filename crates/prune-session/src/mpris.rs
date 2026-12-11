@@ -197,7 +197,8 @@ impl Player {
         }
     }
     fn open_uri(&self, uri: &str) -> fdo::Result<()> {
-        let cmd = logic::open_uri_command(uri).ok_or_else(|| fdo::Error::InvalidArgs(format!("not a YouTube link: {uri}")))?;
+        let cmd = logic::open_uri_command(uri)
+            .ok_or_else(|| fdo::Error::InvalidArgs(format!("not a YouTube link: {uri}")))?;
         self.send(cmd);
         Ok(())
     }
@@ -349,7 +350,8 @@ pub(crate) fn start(hub: Hub, opts: SessionOptions) -> Result<SessionHandle, Ses
 
 /// Bus name elements: `[A-Za-z0-9_-]`, not starting with a digit.
 fn sanitize_bus_element(s: &str) -> String {
-    let mut out: String = s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
+    let mut out: String =
+        s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
     if out.is_empty() || out.starts_with(|c: char| c.is_ascii_digit()) {
         out.insert(0, '_');
     }
@@ -419,9 +421,13 @@ impl Emitter {
             return;
         }
         let body = (PLAYER_IFACE, changed, Vec::<&str>::new());
-        if let Err(e) =
-            self.conn.emit_signal(None::<BusName<'_>>, PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", &body)
-        {
+        if let Err(e) = self.conn.emit_signal(
+            None::<BusName<'_>>,
+            PATH,
+            "org.freedesktop.DBus.Properties",
+            "PropertiesChanged",
+            &body,
+        ) {
             tracing::debug!(target: "prune_session", "PropertiesChanged: {e}");
         }
     }

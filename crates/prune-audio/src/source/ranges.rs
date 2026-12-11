@@ -34,10 +34,7 @@ impl RangeSet {
     /// End of the range containing `pos`, if `pos` has arrived.
     pub fn covered_end(&self, pos: u64) -> Option<u64> {
         let i = self.ranges.partition_point(|&(_, e)| e <= pos);
-        self.ranges
-            .get(i)
-            .filter(|&&(s, _)| s <= pos)
-            .map(|&(_, e)| e)
+        self.ranges.get(i).filter(|&&(s, _)| s <= pos).map(|&(_, e)| e)
     }
 
     /// First byte at or after `pos` that hasn't arrived.
@@ -57,11 +54,7 @@ impl RangeSet {
 
     /// Whether `0..total` has fully arrived.
     pub fn is_complete(&self, total: u64) -> bool {
-        total == 0
-            || self
-                .ranges
-                .first()
-                .is_some_and(|&(s, e)| s == 0 && e >= total)
+        total == 0 || self.ranges.first().is_some_and(|&(s, e)| s == 0 && e >= total)
     }
 }
 

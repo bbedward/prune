@@ -137,7 +137,9 @@ mod tests {
     use axum::Router;
     use axum::routing::any;
     use parking_lot::Mutex;
-    use prune_core::{AlbumRef, ArtistRef, Hub, PlaybackStatus, PlayerEvent, PlayerSnapshot, PositionClock, Thumbnail, Track};
+    use prune_core::{
+        AlbumRef, ArtistRef, Hub, PlaybackStatus, PlayerEvent, PlayerSnapshot, PositionClock, Thumbnail, Track,
+    };
     use std::sync::Arc;
 
     fn snapshot(paused: bool) -> PlayerSnapshot {

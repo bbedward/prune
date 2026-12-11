@@ -20,7 +20,13 @@ pub fn content_length(url: &str) -> Option<u64> {
 }
 
 /// The whole file. `progress(done, total)` after every chunk.
-pub async fn fetch_all(http: &reqwest::Client, url: &str, headers: &[(String, String)], chunk: u64, progress: &(dyn Fn(u64, Option<u64>) + Send + Sync)) -> Result<Vec<u8>, String> {
+pub async fn fetch_all(
+    http: &reqwest::Client,
+    url: &str,
+    headers: &[(String, String)],
+    chunk: u64,
+    progress: &(dyn Fn(u64, Option<u64>) + Send + Sync),
+) -> Result<Vec<u8>, String> {
     let total = content_length(url);
     let mut out: Vec<u8> = Vec::with_capacity(total.unwrap_or(0).min(512 << 20) as usize);
     loop {

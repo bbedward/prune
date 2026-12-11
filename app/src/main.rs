@@ -1,15 +1,16 @@
 //! Prune: a native YouTube Music player.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![allow(clippy::too_many_arguments)]
 
 mod actions;
 mod api;
 mod art;
 mod audio;
 mod builtin;
-mod host;
 mod demo;
 mod extras;
 mod extras_cookies;
+mod host;
 mod icons;
 mod inbox;
 mod live;
@@ -57,10 +58,11 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
     let mut changed = false;
     while let Ok(e) = s.events.try_recv() {
         changed = true;
-        if let PlayerEvent::TrackChanged(Some(_)) = e {
-            if s.side == state::Side::Lyrics && s.inspector.is_open() {
-                // fetched below once the snapshot is fresh
-            }
+        if let PlayerEvent::TrackChanged(Some(_)) = e
+            && s.side == state::Side::Lyrics
+            && s.inspector.is_open()
+        {
+            // fetched below once the snapshot is fresh
         }
     }
     if changed {
@@ -72,10 +74,13 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
         changed = true;
         match m {
             Msg::Page(route, r) => {
-                s.pages.insert(route, match r {
-                    Ok(p) => Load::Ready(p),
-                    Err(e) => Load::Failed(e),
-                });
+                s.pages.insert(
+                    route,
+                    match r {
+                        Ok(p) => Load::Ready(p),
+                        Err(e) => Load::Failed(e),
+                    },
+                );
             }
             Msg::LyricsResult(key, r) => lyrics::landed(s, key, r),
             Msg::LyricsChoices(key, list, chosen) => {
@@ -89,10 +94,13 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
                 }
             }
             Msg::Lyrics(id, r) => {
-                s.lyrics.insert(id, match r {
-                    Ok(l) => Load::Ready(l),
-                    Err(e) => Load::Failed(e),
-                });
+                s.lyrics.insert(
+                    id,
+                    match r {
+                        Ok(l) => Load::Ready(l),
+                        Err(e) => Load::Failed(e),
+                    },
+                );
             }
             Msg::Suggestions(q, list) => {
                 if s.search.text.trim() == q {
@@ -112,14 +120,13 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
         }
     }
     // Lyric accents follow the cover once its pixels arrive.
-    if let Some(url) = s.snap.track.as_ref().and_then(|t| views::common::art_url(&t.thumbnails, 56.0, s.scale)) {
-        if s.accent_url.as_deref() != Some(url.as_str()) {
-            if let Some(th) = s.art.as_ref().and_then(|a| a.thumb(&url)) {
-                lyrics::accents(s, &th, 64, 64);
-                s.accent_url = Some(url);
-                changed = true;
-            }
-        }
+    if let Some(url) = s.snap.track.as_ref().and_then(|t| views::common::art_url(&t.thumbnails, 56.0, s.scale))
+        && s.accent_url.as_deref() != Some(url.as_str())
+        && let Some(th) = s.art.as_ref().and_then(|a| a.thumb(&url))
+    {
+        lyrics::accents(s, &th, 64, 64);
+        s.accent_url = Some(url);
+        changed = true;
     }
     let clock = s.snap.clock;
     changed |= s.lyrics_view.poll(&clock, tx);
@@ -179,11 +186,13 @@ fn on_key(s: &mut App, ev: &KeyEvent, _tx: &mut Tx) -> bool {
 }
 
 fn scene_playing(s: &mut App) {
-    let tracks: Vec<prune_core::Track> = (0..12).map(|i| {
-        let mut t = prune_core::Track::new(format!("demo{i:04}"), format!("Song {i}"));
-        t.duration = Some(200.0);
-        t
-    }).collect();
+    let tracks: Vec<prune_core::Track> = (0..12)
+        .map(|i| {
+            let mut t = prune_core::Track::new(format!("demo{i:04}"), format!("Song {i}"));
+            t.duration = Some(200.0);
+            t
+        })
+        .collect();
     s.send(Command::PlayTracks { tracks, start: 0, source: prune_core::QueueSource::None });
 }
 
@@ -202,47 +211,60 @@ fn main() {
     rune::prewarm_gpu();
     let demo = std::env::args().any(|a| a == "--demo")
         || (std::env::var_os("PRUNE_LIVE").is_none() && std::env::args().any(|a| a == "--snap" || a == "--tree"));
-    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().thread_name("prune-io").build().expect("tokio runtime");
-    let settings = if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .thread_name("prune-io")
+        .build()
+        .expect("tokio runtime");
+    let settings =
+        if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
     let hub = Hub::new();
     let data = prune_core::data_dir();
     let mut live_resolver = None;
     let mut live_ytm = None;
-    let (api, resolve, catalog): (Arc<dyn api::Api>, Arc<dyn prune_player::Resolve>, Arc<dyn prune_player::Catalog>) = if demo {
-        let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
-        (api.clone(), Arc::new(demo::DemoResolve), Arc::new(demo::ApiCatalog(api)))
-    } else {
-        let ytm = prune_ytm::Ytm::new(&data);
-        let mut cfg = prune_resolve::ResolverConfig::new(&data);
-        cfg.quality = match settings.get_value("audio.quality").and_then(|v| v.as_str().map(str::to_owned)).as_deref() {
-            Some("high") => prune_resolve::Quality::High,
-            Some("low") => prune_resolve::Quality::Low,
-            _ => prune_resolve::Quality::Best,
+    let (api, resolve, catalog): (Arc<dyn api::Api>, Arc<dyn prune_player::Resolve>, Arc<dyn prune_player::Catalog>) =
+        if demo {
+            let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
+            (api.clone(), Arc::new(demo::DemoResolve), Arc::new(demo::ApiCatalog(api)))
+        } else {
+            let ytm = prune_ytm::Ytm::new(&data);
+            let mut cfg = prune_resolve::ResolverConfig::new(&data);
+            cfg.quality =
+                match settings.get_value("audio.quality").and_then(|v| v.as_str().map(str::to_owned)).as_deref() {
+                    Some("high") => prune_resolve::Quality::High,
+                    Some("low") => prune_resolve::Quality::Low,
+                    _ => prune_resolve::Quality::Best,
+                };
+            let cookies = data.join("cookies.txt");
+            if cookies.exists() {
+                cfg.cookies_file = Some(cookies);
+            }
+            let resolver = {
+                let _g = rt.enter();
+                prune_resolve::Resolver::new(cfg)
+            };
+            let r2 = resolver.clone();
+            rt.spawn(async move {
+                let _ = r2.ensure_ytdlp().await;
+            });
+            live::set_resolver(resolver.clone());
+            live_resolver = Some(resolver.clone());
+            live_ytm = Some(ytm.clone());
+            (
+                Arc::new(live::YtmApi(ytm.clone())),
+                Arc::new(live::ResolveAdapter(resolver)),
+                Arc::new(live::YtmCatalog(ytm)),
+            )
         };
-        let cookies = data.join("cookies.txt");
-        if cookies.exists() {
-            cfg.cookies_file = Some(cookies);
-        }
-        let resolver = {
-            let _g = rt.enter();
-            prune_resolve::Resolver::new(cfg)
-        };
-        let r2 = resolver.clone();
-        rt.spawn(async move {
-            let _ = r2.ensure_ytdlp().await;
-        });
-        live::set_resolver(resolver.clone());
-        live_resolver = Some(resolver.clone());
-        live_ytm = Some(ytm.clone());
-        (Arc::new(live::YtmApi(ytm.clone())), Arc::new(live::ResolveAdapter(resolver)), Arc::new(live::YtmCatalog(ytm)))
-    };
     let pitch = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let engine = if demo { None } else { prune_audio::Engine::new(prune_audio::EngineConfig::default()).ok() };
     let audio_box: Box<dyn prune_player::Audio> = match &engine {
         Some(e) => Box::new(audio::EngineAudio::new(e.clone(), pitch.clone())),
         None => Box::new(demo::SilentAudio::new()),
     };
-    let audio_host: Option<Arc<dyn prune_plugins::AudioHost>> = engine.clone().map(|e| Arc::new(audio::EngineHost::new(e, pitch.clone())) as Arc<dyn prune_plugins::AudioHost>);
+    let audio_host: Option<Arc<dyn prune_plugins::AudioHost>> =
+        engine.clone().map(|e| Arc::new(audio::EngineHost::new(e, pitch.clone())) as Arc<dyn prune_plugins::AudioHost>);
     let player = prune_player::Player::spawn(prune_player::PlayerDeps {
         hub: hub.clone(),
         audio: audio_box,
@@ -251,7 +273,8 @@ fn main() {
         runtime: rt.handle().clone(),
         settings: settings.clone(),
     });
-    let _session = if demo { None } else { prune_session::start(hub.clone(), prune_session::SessionOptions::default()).ok() };
+    let _session =
+        if demo { None } else { prune_session::start(hub.clone(), prune_session::SessionOptions::default()).ok() };
     let host = Arc::new(host::AppHost {
         rt: rt.handle().clone(),
         http: reqwest::Client::builder().user_agent(format!("Prune/{VERSION}")).build().unwrap_or_default(),
@@ -264,7 +287,8 @@ fn main() {
     });
     let mut plugins = builtin::all();
     plugins.extend(prune_plugins::all());
-    let mut registry = prune_plugins::Registry::new(hub.clone(), settings.clone(), rt.handle().clone(), host.clone(), plugins);
+    let mut registry =
+        prune_plugins::Registry::new(hub.clone(), settings.clone(), rt.handle().clone(), host.clone(), plugins);
     if !demo {
         registry.start_enabled();
     }
@@ -277,11 +301,11 @@ fn main() {
 
     // `--play <video id or URL>` starts that track's radio at launch.
     let args: Vec<String> = std::env::args().collect();
-    if let Some(i) = args.iter().position(|a| a == "--play") {
-        if let Some(id) = args.get(i + 1).and_then(|a| video_id_from(a)) {
-            let hub = SERVICES.get().unwrap().hub.clone();
-            hub.send(Command::PlayRadio(prune_core::Track::new(id, "")));
-        }
+    if let Some(i) = args.iter().position(|a| a == "--play")
+        && let Some(id) = args.get(i + 1).and_then(|a| video_id_from(a))
+    {
+        let hub = SERVICES.get().unwrap().hub.clone();
+        hub.send(Command::PlayRadio(prune_core::Track::new(id, "")));
     }
     if std::env::var_os("PRUNE_LOG_EVENTS").is_some() {
         let rx = SERVICES.get().unwrap().hub.subscribe();

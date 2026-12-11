@@ -168,9 +168,22 @@ mod tests {
         let client = isolate();
         let key = cache_key(&Request { artist: "Nobody".into(), title: "Unknown Song".into(), ..Default::default() });
         let dir = client.cache_dir();
-        write_entry(&client, &key, &CacheEntry { version: CACHE_VERSION, miss: true, fetched: unix_now() - NEGATIVE_TTL.as_secs() as i64 - 3600, ..Default::default() });
+        write_entry(
+            &client,
+            &key,
+            &CacheEntry {
+                version: CACHE_VERSION,
+                miss: true,
+                fetched: unix_now() - NEGATIVE_TTL.as_secs() as i64 - 3600,
+                ..Default::default()
+            },
+        );
         assert!(load_cache(dir, &key).is_none(), "expired negative entry was served");
-        write_entry(&client, &key, &CacheEntry { version: CACHE_VERSION, miss: true, fetched: unix_now(), ..Default::default() });
+        write_entry(
+            &client,
+            &key,
+            &CacheEntry { version: CACHE_VERSION, miss: true, fetched: unix_now(), ..Default::default() },
+        );
         assert!(load_cache(dir, &key).is_some(), "fresh negative entry was not served");
     }
 
@@ -178,26 +191,41 @@ mod tests {
     async fn stale_line_synced_entry_upgrades_to_word_sync() {
         for upgraded in [true, false] {
             let client = isolate();
-            let req = Request { artist: "Cynthia Harrell".into(), title: "Snake Eater".into(), providers: Some(vec![Provider::LRCLIB]), ..Default::default() };
-            write_entry(&client, &provider_cache_key(&Provider::LRCLIB, &req), &CacheEntry {
-                version: CACHE_VERSION,
-                fetched: unix_now() - UPGRADE_TTL.as_secs() as i64 - 3600,
-                source: Provider::LRCLIB,
-                lyrics: Lyrics { synced: vec![Line { text: "cached".into(), ..Default::default() }], ..Default::default() },
+            let req = Request {
+                artist: "Cynthia Harrell".into(),
+                title: "Snake Eater".into(),
+                providers: Some(vec![Provider::LRCLIB]),
                 ..Default::default()
-            });
+            };
+            write_entry(
+                &client,
+                &provider_cache_key(&Provider::LRCLIB, &req),
+                &CacheEntry {
+                    version: CACHE_VERSION,
+                    fetched: unix_now() - UPGRADE_TTL.as_secs() as i64 - 3600,
+                    source: Provider::LRCLIB,
+                    lyrics: Lyrics {
+                        synced: vec![Line { text: "cached".into(), ..Default::default() }],
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                },
+            );
             let calls = Arc::new(AtomicUsize::new(0));
             let counter = calls.clone();
-            stub(&client, Arc::new(move |_, _| {
-                counter.fetch_add(1, Ordering::SeqCst);
-                Box::pin(async move {
-                    let mut line = Line { text: "refetched".into(), ..Default::default() };
-                    if upgraded {
-                        line.words = vec![crate::types::Word { text: "refetched".into(), ..Default::default() }];
-                    }
-                    Ok(Lyrics { synced: vec![line], ..Default::default() })
-                })
-            }));
+            stub(
+                &client,
+                Arc::new(move |_, _| {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                    Box::pin(async move {
+                        let mut line = Line { text: "refetched".into(), ..Default::default() };
+                        if upgraded {
+                            line.words = vec![crate::types::Word { text: "refetched".into(), ..Default::default() }];
+                        }
+                        Ok(Lyrics { synced: vec![line], ..Default::default() })
+                    })
+                }),
+            );
             let mut result = None;
             for _ in 0..2 {
                 result = Some(client.lookup(&req).await.unwrap());
@@ -219,7 +247,11 @@ mod tests {
             ..Default::default()
         };
         let base = cache_key(&req("Cynthia Harrell", "Snake Eater", "MGS3"));
-        assert_eq!(cache_key(&req("  CYNTHIA   Harrell ", "snake eater", "mgs3")), base, "key changed under case and whitespace folding");
+        assert_eq!(
+            cache_key(&req("  CYNTHIA   Harrell ", "snake eater", "mgs3")),
+            base,
+            "key changed under case and whitespace folding"
+        );
         assert_ne!(cache_key(&req("Cynthia Harrell", "Way to Fall", "MGS3")), base, "different tracks share a key");
     }
 

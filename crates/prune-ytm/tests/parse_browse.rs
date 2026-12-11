@@ -17,19 +17,9 @@ fn album_in_rainbows() {
     assert_eq!(a.summary.kind, "Album");
     assert_eq!(a.summary.year, Some(2007));
     assert_eq!(a.summary.artists[0].name, "Radiohead");
-    assert_eq!(
-        a.summary.artists[0].id.as_deref(),
-        Some("UCr_iyUANcn9OX_yy9piYoLw")
-    );
-    assert_eq!(
-        a.playlist_id.as_deref(),
-        Some("OLAK5uy_m59x-hBFsC789l1_qWwFXwH3gjntwy_CA")
-    );
-    assert!(
-        a.description
-            .unwrap()
-            .starts_with("In Rainbows is the seventh studio album")
-    );
+    assert_eq!(a.summary.artists[0].id.as_deref(), Some("UCr_iyUANcn9OX_yy9piYoLw"));
+    assert_eq!(a.playlist_id.as_deref(), Some("OLAK5uy_m59x-hBFsC789l1_qWwFXwH3gjntwy_CA"));
+    assert!(a.description.unwrap().starts_with("In Rainbows is the seventh studio album"));
     assert_eq!(a.tracks.len(), 10);
     let t = &a.tracks[3];
     assert_eq!(t.title, "Weird Fishes / Arpeggi");
@@ -45,33 +35,20 @@ fn artist_radiohead() {
     let a = browse::artist(&fixture("artist.json"), "UCr_iyUANcn9OX_yy9piYoLw").unwrap();
     assert_eq!(a.summary.name, "Radiohead");
     assert_eq!(a.summary.subscribers.as_deref(), Some("5.5M subscribers"));
-    assert!(
-        a.description
-            .unwrap()
-            .starts_with("Radiohead are an English rock band")
-    );
+    assert!(a.description.unwrap().starts_with("Radiohead are an English rock band"));
     assert_eq!(
-        a.top_tracks
-            .iter()
-            .map(|t| t.title.as_str())
-            .collect::<Vec<_>>(),
+        a.top_tracks.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(),
         ["Creep", "No Surprises", "Let Down"]
     );
     assert_eq!(a.top_tracks[0].album.as_ref().unwrap().name, "Pablo Honey");
     assert_eq!(a.albums.len(), 3);
     assert_eq!(a.albums[0].name, "KID A MNESIA");
     assert_eq!(a.albums[0].year, Some(2021));
-    assert_eq!(
-        a.albums[0].artists[0].id.as_deref(),
-        Some("UCr_iyUANcn9OX_yy9piYoLw")
-    );
+    assert_eq!(a.albums[0].artists[0].id.as_deref(), Some("UCr_iyUANcn9OX_yy9piYoLw"));
     assert_eq!(a.singles.len(), 3);
     assert_eq!(a.singles[0].kind, "Single");
     assert_eq!(
-        a.related
-            .iter()
-            .map(|r| r.name.as_str())
-            .collect::<Vec<_>>(),
+        a.related.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
         ["PJ Harvey", "Thom Yorke", "Joy Division"]
     );
     assert_eq!(a.radio_id.as_deref(), Some("RDEMk8jEIzOyB2trfXZrSEVz_Q"));
@@ -80,43 +57,22 @@ fn artist_radiohead() {
 
 #[test]
 fn playlist_first_page() {
-    let p = browse::playlist(
-        &fixture("playlist_long.json"),
-        "PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj",
-    )
-    .unwrap();
+    let p = browse::playlist(&fixture("playlist_long.json"), "PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj").unwrap();
     assert!(p.summary.name.starts_with("Pop Music Playlist"));
     assert_eq!(p.summary.track_count, Some(200));
     assert!(p.summary.author.is_some());
     assert_eq!(p.tracks.len(), 4);
-    assert!(
-        p.tracks
-            .iter()
-            .all(|t| !t.artists.is_empty() && t.duration.is_some())
-    );
-    assert!(
-        p.continuation
-            .as_deref()
-            .is_some_and(|c| c.starts_with("4qmF"))
-    );
+    assert!(p.tracks.iter().all(|t| !t.artists.is_empty() && t.duration.is_some()));
+    assert!(p.continuation.as_deref().is_some_and(|c| c.starts_with("4qmF")));
 
-    let small = browse::playlist(
-        &fixture("playlist_page.json"),
-        "RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs",
-    )
-    .unwrap();
+    let small =
+        browse::playlist(&fixture("playlist_page.json"), "RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs").unwrap();
     assert_eq!(small.summary.name, "The Hit List");
     assert_eq!(small.summary.author.as_deref(), Some("YouTube Music"));
     assert_eq!(small.summary.track_count, Some(52));
     let t = &small.tracks[1];
     assert_eq!(t.title, "Solar Eclipse");
-    assert_eq!(
-        t.artists
-            .iter()
-            .map(|a| a.name.as_str())
-            .collect::<Vec<_>>(),
-        ["Drake", "Don Toliver"]
-    );
+    assert_eq!(t.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Drake", "Don Toliver"]);
     // No continuation for the list itself (the page's only token is for related playlists).
     assert!(small.continuation.is_none());
 }
@@ -132,9 +88,7 @@ fn playlist_continuation_page() {
 #[test]
 fn search_main_page() {
     let p = browse::search(&fixture("search_main.json"));
-    let Some(Item::Track(top)) = &p.top else {
-        panic!("{:?}", p.top)
-    };
+    let Some(Item::Track(top)) = &p.top else { panic!("{:?}", p.top) };
     assert_eq!(&*top.id, "LUjGtyYEi90");
     assert_eq!(top.duration, Some(319.0));
     assert_eq!(top.artists[0].name, "Radiohead");
@@ -142,17 +96,7 @@ fn search_main_page() {
     assert!(kinds(|i| matches!(i, Item::Artist(_))) >= 1);
     assert!(kinds(|i| matches!(i, Item::Album(_))) >= 1);
     assert!(kinds(|i| matches!(i, Item::Track(t) if t.kind == TrackKind::Video)) >= 1);
-    let artist = p
-        .items
-        .iter()
-        .find_map(|i| {
-            if let Item::Artist(a) = i {
-                Some(a)
-            } else {
-                None
-            }
-        })
-        .unwrap();
+    let artist = p.items.iter().find_map(|i| if let Item::Artist(a) = i { Some(a) } else { None }).unwrap();
     assert_eq!(artist.id, "UCr_iyUANcn9OX_yy9piYoLw");
 }
 
@@ -171,9 +115,7 @@ fn search_filtered_tracks() {
 #[test]
 fn search_community_playlists() {
     let (items, _) = browse::list(&fixture("search_community_playlists.json"));
-    let Item::Playlist(p) = &items[0] else {
-        panic!()
-    };
+    let Item::Playlist(p) = &items[0] else { panic!() };
     assert_eq!(p.id, "PLUwsfagaCki8ibIU--3oKGVXqhKhl3_SW");
     assert_eq!(p.author.as_deref(), Some("Ali Aideel Ismail"));
 }
@@ -200,18 +142,8 @@ fn moods_and_genres() {
 #[test]
 fn new_releases() {
     let feed = pages::feed(&fixture("new_releases.json"));
-    let albums = feed
-        .shelves
-        .iter()
-        .flat_map(|s| &s.items)
-        .filter(|i| matches!(i, Item::Album(_)))
-        .count();
-    let videos = feed
-        .shelves
-        .iter()
-        .flat_map(|s| &s.items)
-        .filter(|i| matches!(i, Item::Track(_)))
-        .count();
+    let albums = feed.shelves.iter().flat_map(|s| &s.items).filter(|i| matches!(i, Item::Album(_))).count();
+    let videos = feed.shelves.iter().flat_map(|s| &s.items).filter(|i| matches!(i, Item::Track(_))).count();
     assert!(albums >= 3, "{feed:?}");
     assert!(videos >= 3);
 }

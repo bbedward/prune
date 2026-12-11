@@ -19,7 +19,9 @@ async fn main() {
     if ids.is_empty() {
         ids = ["LUjGtyYEi90", "dQw4w9WgXcQ", "kXYiU_JCYtU", "fJ9rUzIMcZQ"].into_iter().map(Arc::from).collect();
     }
-    let dir = std::env::var_os("PRUNE_RESOLVE_LIVE_DIR").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("prune-resolve-live"));
+    let dir = std::env::var_os("PRUNE_RESOLVE_LIVE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("prune-resolve-live"));
     let cfg = ResolverConfig::new(dir);
     let backend = YtDlpBackend::new();
     let exe = backend.ensure_ytdlp(&cfg).await.expect("yt-dlp");
@@ -61,15 +63,31 @@ async fn main() {
             if status == 200 || status == 206 {
                 ok += 1;
             }
-            println!("  {:<14} {id}: {:>6.2}s itag {} tail HTTP {status}", strategy.name(), elapsed.as_secs_f64(), f.itag);
+            println!(
+                "  {:<14} {id}: {:>6.2}s itag {} tail HTTP {status}",
+                strategy.name(),
+                elapsed.as_secs_f64(),
+                f.itag
+            );
         }
         times.sort();
         let med = times.get(times.len() / 2).copied().unwrap_or_default();
-        println!("{:<14} median {:.2}s  min {:.2}s  max {:.2}s  playable {ok}/{total}\n", strategy.name(), med.as_secs_f64(), times.first().copied().unwrap_or_default().as_secs_f64(), times.last().copied().unwrap_or_default().as_secs_f64());
+        println!(
+            "{:<14} median {:.2}s  min {:.2}s  max {:.2}s  playable {ok}/{total}\n",
+            strategy.name(),
+            med.as_secs_f64(),
+            times.first().copied().unwrap_or_default().as_secs_f64(),
+            times.last().copied().unwrap_or_default().as_secs_f64()
+        );
     }
 
     // One process for several ids (what prefetch does).
     let t = Instant::now();
     let rs = backend.extract_with(&ids, &cfg, &[Strategy::VisionosFast]).await;
-    println!("batch of {} (visionos-fast, one process): {:.2}s, {} ok", ids.len(), t.elapsed().as_secs_f64(), rs.iter().filter(|r| r.is_ok()).count());
+    println!(
+        "batch of {} (visionos-fast, one process): {:.2}s, {} ok",
+        ids.len(),
+        t.elapsed().as_secs_f64(),
+        rs.iter().filter(|r| r.is_ok()).count()
+    );
 }

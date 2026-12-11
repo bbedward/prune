@@ -69,7 +69,12 @@ impl Plugin for Notifications {
     }
 
     fn settings(&self) -> Vec<SettingSpec> {
-        vec![SettingSpec::toggle("unpauseNotification", "Show notification on unpause", "Also notify when playback resumes, not only on a new song", false)]
+        vec![SettingSpec::toggle(
+            "unpauseNotification",
+            "Show notification on unpause",
+            "Also notify when playback resumes, not only on a new song",
+            false,
+        )]
     }
 
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
@@ -147,7 +152,8 @@ mod tests {
     fn note_text() {
         let mut t = Track::new("a", "");
         t.artists = vec![ArtistRef { id: None, name: "X".into() }, ArtistRef { id: None, name: "Y".into() }];
-        t.thumbnails = vec![Thumbnail { url: "https://lh3.googleusercontent.com/abc=w60-h60".into(), width: 60, height: 60 }];
+        t.thumbnails =
+            vec![Thumbnail { url: "https://lh3.googleusercontent.com/abc=w60-h60".into(), width: 60, height: 60 }];
         let s = PlayerSnapshot { track: Some(Arc::new(t)), ..Default::default() };
         let n = note_for(&s).unwrap();
         assert_eq!(n.title, "Playing");

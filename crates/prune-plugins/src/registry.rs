@@ -34,7 +34,13 @@ pub struct PluginInfo {
 }
 
 impl Registry {
-    pub fn new(hub: Hub, settings: Settings, rt: tokio::runtime::Handle, host: Arc<dyn Host>, plugins: Vec<Box<dyn Plugin>>) -> Self {
+    pub fn new(
+        hub: Hub,
+        settings: Settings,
+        rt: tokio::runtime::Handle,
+        host: Arc<dyn Host>,
+        plugins: Vec<Box<dyn Plugin>>,
+    ) -> Self {
         let http = reqwest::Client::builder()
             .user_agent(format!("Prune/{} (+https://prune.eat)", host.app_version()))
             .build()
@@ -110,7 +116,10 @@ impl Registry {
     }
 
     pub fn settings_for(&self, id: &str) -> Option<PluginSettings> {
-        self.entries.iter().find(|e| e.meta.id == id).map(|e| PluginSettings::new(self.settings.clone(), id, e.specs.clone()))
+        self.entries
+            .iter()
+            .find(|e| e.meta.id == id)
+            .map(|e| PluginSettings::new(self.settings.clone(), id, e.specs.clone()))
     }
 
     /// Store a setting and tell the plugin if it's running.
@@ -134,7 +143,13 @@ impl Registry {
     pub fn list(&self) -> Vec<PluginInfo> {
         self.entries
             .iter()
-            .map(|e| PluginInfo { meta: e.meta, enabled: self.is_enabled(e.meta.id), running: e.running, error: e.error.clone(), specs: e.specs.clone() })
+            .map(|e| PluginInfo {
+                meta: e.meta,
+                enabled: self.is_enabled(e.meta.id),
+                running: e.running,
+                error: e.error.clone(),
+                specs: e.specs.clone(),
+            })
             .collect()
     }
 

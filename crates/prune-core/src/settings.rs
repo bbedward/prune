@@ -38,7 +38,9 @@ impl Settings {
                 _ => None,
             })
             .unwrap_or_default();
-        let s = Self { inner: Arc::new(Inner { path: Some(path), data: RwLock::new(data), dirty: AtomicBool::new(false) }) };
+        let s = Self {
+            inner: Arc::new(Inner { path: Some(path), data: RwLock::new(data), dirty: AtomicBool::new(false) }),
+        };
         let weak = Arc::downgrade(&s.inner);
         std::thread::Builder::new()
             .name("prune-settings".into())

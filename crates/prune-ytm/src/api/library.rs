@@ -16,57 +16,24 @@ impl Ytm {
 
     /// Playlists saved to or made in the library.
     pub async fn library_playlists(&self) -> Result<Vec<PlaylistSummary>> {
-        let items = self
-            .library("FEmusic_liked_playlists", LIBRARY_LIMIT)
-            .await?;
-        Ok(items
-            .into_iter()
-            .filter_map(|i| {
-                if let Item::Playlist(p) = i {
-                    Some(p)
-                } else {
-                    None
-                }
-            })
-            .collect())
+        let items = self.library("FEmusic_liked_playlists", LIBRARY_LIMIT).await?;
+        Ok(items.into_iter().filter_map(|i| if let Item::Playlist(p) = i { Some(p) } else { None }).collect())
     }
 
     pub async fn library_albums(&self) -> Result<Vec<AlbumSummary>> {
         let items = self.library("FEmusic_liked_albums", LIBRARY_LIMIT).await?;
-        Ok(items
-            .into_iter()
-            .filter_map(|i| {
-                if let Item::Album(a) = i {
-                    Some(a)
-                } else {
-                    None
-                }
-            })
-            .collect())
+        Ok(items.into_iter().filter_map(|i| if let Item::Album(a) = i { Some(a) } else { None }).collect())
     }
 
     /// Artists the user saved songs of.
     pub async fn library_artists(&self) -> Result<Vec<ArtistSummary>> {
-        let items = self
-            .library("FEmusic_library_corpus_track_artists", LIBRARY_LIMIT)
-            .await?;
-        Ok(items
-            .into_iter()
-            .filter_map(|i| {
-                if let Item::Artist(a) = i {
-                    Some(a)
-                } else {
-                    None
-                }
-            })
-            .collect())
+        let items = self.library("FEmusic_library_corpus_track_artists", LIBRARY_LIMIT).await?;
+        Ok(items.into_iter().filter_map(|i| if let Item::Artist(a) = i { Some(a) } else { None }).collect())
     }
 
     /// Songs saved to the library.
     pub async fn library_songs(&self) -> Result<Vec<Track>> {
-        Ok(tracks_of(
-            self.library("FEmusic_liked_videos", LIBRARY_LIMIT).await?,
-        ))
+        Ok(tracks_of(self.library("FEmusic_liked_videos", LIBRARY_LIMIT).await?))
     }
 
     /// The "Liked music" playlist (`LM`); more with [`Ytm::playlist_more`].
@@ -79,8 +46,6 @@ impl Ytm {
 
     /// Recently played, newest first.
     pub async fn history(&self) -> Result<Vec<Track>> {
-        Ok(tracks_of(
-            self.library("FEmusic_history", HISTORY_LIMIT).await?,
-        ))
+        Ok(tracks_of(self.library("FEmusic_history", HISTORY_LIMIT).await?))
     }
 }

@@ -51,7 +51,10 @@ pub fn verify(token: &str, secret: &str, now: u64) -> Result<Value, JwtError> {
     m.verify_slice(&sig).map_err(|_| JwtError::Signature)?;
     let payload: Value = B64.decode(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).ok_or(JwtError::Malformed)?;
     let num = |k: &str| payload.get(k).and_then(Value::as_f64);
-    if num("nbf").is_some_and(|v| v > now as f64) || num("iat").is_some_and(|v| v > now as f64) || num("exp").is_some_and(|v| v <= now as f64) {
+    if num("nbf").is_some_and(|v| v > now as f64)
+        || num("iat").is_some_and(|v| v > now as f64)
+        || num("exp").is_some_and(|v| v <= now as f64)
+    {
         return Err(JwtError::Time);
     }
     Ok(payload)

@@ -35,10 +35,7 @@ pub struct YtmOptions {
 
 impl Default for YtmOptions {
     fn default() -> Self {
-        Self {
-            lang: "en".into(),
-            country: "US".into(),
-        }
+        Self { lang: "en".into(), country: "US".into() }
     }
 }
 
@@ -67,10 +64,7 @@ pub struct Page<T> {
 
 impl<T> Default for Page<T> {
     fn default() -> Self {
-        Self {
-            items: Vec::new(),
-            continuation: None,
-        }
+        Self { items: Vec::new(), continuation: None }
     }
 }
 
@@ -103,12 +97,7 @@ impl Ytm {
             .expect("reqwest client");
         let it = InnerTube::new(http, &opts.lang, &opts.country.to_uppercase(), cookies);
         Ytm {
-            inner: Arc::new(Inner {
-                it,
-                store,
-                data_dir: data_dir.to_owned(),
-                auth_lock: tokio::sync::Mutex::new(()),
-            }),
+            inner: Arc::new(Inner { it, store, data_dir: data_dir.to_owned(), auth_lock: tokio::sync::Mutex::new(()) }),
         }
     }
 
@@ -132,13 +121,7 @@ mod tests {
     #[test]
     fn builds_outside_a_runtime() {
         let dir = tempfile::tempdir().unwrap();
-        let y = Ytm::with_options(
-            dir.path(),
-            YtmOptions {
-                lang: "de".into(),
-                country: "de".into(),
-            },
-        );
+        let y = Ytm::with_options(dir.path(), YtmOptions { lang: "de".into(), country: "de".into() });
         assert!(y.cookies().is_none());
         let _ = y.clone();
     }
@@ -146,9 +129,7 @@ mod tests {
     #[test]
     fn loads_saved_cookies() {
         let dir = tempfile::tempdir().unwrap();
-        CookieStore::new(dir.path())
-            .save(&Cookies::from_header("SAPISID=a; SID=b").unwrap())
-            .unwrap();
+        CookieStore::new(dir.path()).save(&Cookies::from_header("SAPISID=a; SID=b").unwrap()).unwrap();
         let y = Ytm::new(dir.path());
         assert_eq!(y.cookies().unwrap().get("SID"), Some("b"));
     }

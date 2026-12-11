@@ -87,7 +87,12 @@ impl YtDlpTool {
         if let Some(meta) = read_meta(bin_dir) {
             let exe = bin_dir.join(&meta.exe);
             if exe.is_file() {
-                return Some(Installed { exe, version: Some(meta.version), managed: true, checked_at: Some(from_unix_secs(meta.checked_at)) });
+                return Some(Installed {
+                    exe,
+                    version: Some(meta.version),
+                    managed: true,
+                    checked_at: Some(from_unix_secs(meta.checked_at)),
+                });
             }
         }
         None
@@ -95,9 +100,16 @@ impl YtDlpTool {
 
     /// The yt-dlp to run for a resolve: the installed one (kicking off a daily update check in the
     /// background), else install now, else one on PATH.
-    pub async fn exe_for_resolve(self: &Arc<Self>, bin_dir: &Path, proxy: &Option<String>) -> Result<PathBuf, ResolveError> {
+    pub async fn exe_for_resolve(
+        self: &Arc<Self>,
+        bin_dir: &Path,
+        proxy: &Option<String>,
+    ) -> Result<PathBuf, ResolveError> {
         if let Some(inst) = self.current(bin_dir) {
-            if inst.managed && check_due(inst.checked_at) && !self.checking.swap(true, std::sync::atomic::Ordering::AcqRel) {
+            if inst.managed
+                && check_due(inst.checked_at)
+                && !self.checking.swap(true, std::sync::atomic::Ordering::AcqRel)
+            {
                 let me = self.clone();
                 let (bin_dir, proxy) = (bin_dir.to_path_buf(), proxy.clone());
                 tokio::spawn(async move {
@@ -120,9 +132,10 @@ impl YtDlpTool {
         }
         let installed = self.current(bin_dir);
         if let Some(inst) = &installed
-            && !check_due(inst.checked_at) {
-                return Ok(inst.exe.clone());
-            }
+            && !check_due(inst.checked_at)
+        {
+            return Ok(inst.exe.clone());
+        }
         let http = self.client(proxy);
         let latest = match latest_tag(&http).await {
             Ok(t) => t,
@@ -188,7 +201,8 @@ fn write_meta(bin_dir: &Path, meta: &Meta) -> Result<(), ResolveError> {
 /// A `yt-dlp` on PATH, as a last resort.
 fn which_ytdlp() -> Option<PathBuf> {
     let name = if cfg!(windows) { "yt-dlp.exe" } else { "yt-dlp" };
-    let mut dirs: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    let mut dirs: Vec<PathBuf> =
+        std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     if cfg!(unix) {
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"].map(PathBuf::from));
     }
@@ -207,13 +221,20 @@ async fn latest_tag(http: &reqwest::Client) -> Result<String, ResolveError> {
             .error_for_status()?
             .json()
             .await?;
-        v.get("tag_name").and_then(|t| t.as_str()).map(str::to_owned).ok_or_else(|| ResolveError::Network("release without tag_name".into()))
+        v.get("tag_name")
+            .and_then(|t| t.as_str())
+            .map(str::to_owned)
+            .ok_or_else(|| ResolveError::Network("release without tag_name".into()))
     };
     match api.await {
         Ok(t) => Ok(t),
         Err(e) => {
             tracing::debug!("GitHub API failed ({e}), trying the releases/latest redirect");
-            let resp = http.get(format!("https://github.com/{REPO}/releases/latest")).timeout(Duration::from_secs(20)).send().await?;
+            let resp = http
+                .get(format!("https://github.com/{REPO}/releases/latest"))
+                .timeout(Duration::from_secs(20))
+                .send()
+                .await?;
             let path = resp.url().path().to_owned();
             path.rsplit_once("/tag/").map(|(_, t)| t.to_owned()).filter(|t| !t.is_empty()).ok_or(e)
         }
@@ -233,10 +254,19 @@ pub fn parse_sums(text: &str) -> Vec<(String, String)> {
 }
 
 async fn install(http: &reqwest::Client, bin_dir: &Path, tag: &str) -> Result<PathBuf, ResolveError> {
-    let (zip_asset, bin_asset) = platform_assets().ok_or_else(|| ResolveError::NotInstalled(format!("no yt-dlp build for {}-{}", std::env::consts::OS, std::env::consts::ARCH)))?;
+    let (zip_asset, bin_asset) = platform_assets().ok_or_else(|| {
+        ResolveError::NotInstalled(format!("no yt-dlp build for {}-{}", std::env::consts::OS, std::env::consts::ARCH))
+    })?;
     std::fs::create_dir_all(bin_dir)?;
     let base = format!("https://github.com/{REPO}/releases/download/{tag}");
-    let sums = http.get(format!("{base}/SHA2-256SUMS")).timeout(Duration::from_secs(30)).send().await?.error_for_status()?.text().await?;
+    let sums = http
+        .get(format!("{base}/SHA2-256SUMS"))
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?
+        .error_for_status()?
+        .text()
+        .await?;
     let sums = parse_sums(&sums);
     let digest_of = |asset: &str| sums.iter().find(|(n, _)| n == asset).map(|(_, h)| h.clone());
 
@@ -244,13 +274,17 @@ async fn install(http: &reqwest::Client, bin_dir: &Path, tag: &str) -> Result<Pa
     let final_dir = bin_dir.join(&dir_name);
     let mut result = Err(ResolveError::NotInstalled("nothing tried".into()));
     if let Some(zip_asset) = zip_asset {
-        result = install_zip(http, bin_dir, &base, zip_asset, digest_of(zip_asset), &final_dir).await.map(|exe| (exe, zip_asset));
+        result = install_zip(http, bin_dir, &base, zip_asset, digest_of(zip_asset), &final_dir)
+            .await
+            .map(|exe| (exe, zip_asset));
         if let Err(e) = &result {
             tracing::warn!("installing {zip_asset} failed ({e}); trying {bin_asset}");
         }
     }
     if result.is_err() {
-        result = install_binary(http, bin_dir, &base, bin_asset, digest_of(bin_asset), &final_dir).await.map(|exe| (exe, bin_asset));
+        result = install_binary(http, bin_dir, &base, bin_asset, digest_of(bin_asset), &final_dir)
+            .await
+            .map(|exe| (exe, bin_asset));
     }
     let (exe, asset) = result?;
 
@@ -260,7 +294,10 @@ async fn install(http: &reqwest::Client, bin_dir: &Path, tag: &str) -> Result<Pa
         tracing::warn!("yt-dlp {tag} reports version {version}");
     }
     let rel = exe.strip_prefix(bin_dir).unwrap_or(&exe).to_string_lossy().into_owned();
-    write_meta(bin_dir, &Meta { version: tag.to_owned(), exe: rel, asset: asset.to_owned(), checked_at: unix_secs(SystemTime::now()) })?;
+    write_meta(
+        bin_dir,
+        &Meta { version: tag.to_owned(), exe: rel, asset: asset.to_owned(), checked_at: unix_secs(SystemTime::now()) },
+    )?;
     // Old versions go once nothing points at them (best effort; Windows keeps running ones locked).
     if let Ok(rd) = std::fs::read_dir(bin_dir) {
         for e in rd.flatten() {
@@ -300,7 +337,14 @@ fn verify(asset: &str, got: &str, want: Option<String>) -> Result<(), ResolveErr
     }
 }
 
-async fn install_zip(http: &reqwest::Client, bin_dir: &Path, base: &str, asset: &str, want: Option<String>, final_dir: &Path) -> Result<PathBuf, ResolveError> {
+async fn install_zip(
+    http: &reqwest::Client,
+    bin_dir: &Path,
+    base: &str,
+    asset: &str,
+    want: Option<String>,
+    final_dir: &Path,
+) -> Result<PathBuf, ResolveError> {
     let zip_path = bin_dir.join(format!(".{asset}.download"));
     let got = download(http, &format!("{base}/{asset}"), &zip_path).await;
     let got = match got {
@@ -316,16 +360,26 @@ async fn install_zip(http: &reqwest::Client, bin_dir: &Path, base: &str, asset: 
     }
     let partial = bin_dir.join(format!(".{}.partial", final_dir.file_name().unwrap_or_default().to_string_lossy()));
     let (zp, pp) = (zip_path.clone(), partial.clone());
-    let res = tokio::task::spawn_blocking(move || extract_zip(&zp, &pp)).await.map_err(|e| ResolveError::Io(e.to_string()))?;
+    let res = tokio::task::spawn_blocking(move || extract_zip(&zp, &pp))
+        .await
+        .map_err(|e| ResolveError::Io(e.to_string()))?;
     let _ = std::fs::remove_file(&zip_path);
     res?;
-    let exe_name = find_exe_in(&partial).ok_or_else(|| ResolveError::NotInstalled(format!("{asset} has no yt-dlp executable")))?;
+    let exe_name =
+        find_exe_in(&partial).ok_or_else(|| ResolveError::NotInstalled(format!("{asset} has no yt-dlp executable")))?;
     let _ = std::fs::remove_dir_all(final_dir);
     std::fs::rename(&partial, final_dir)?;
     Ok(final_dir.join(exe_name))
 }
 
-async fn install_binary(http: &reqwest::Client, bin_dir: &Path, base: &str, asset: &str, want: Option<String>, final_dir: &Path) -> Result<PathBuf, ResolveError> {
+async fn install_binary(
+    http: &reqwest::Client,
+    bin_dir: &Path,
+    base: &str,
+    asset: &str,
+    want: Option<String>,
+    final_dir: &Path,
+) -> Result<PathBuf, ResolveError> {
     let partial = bin_dir.join(format!(".{asset}.download"));
     let got = download(http, &format!("{base}/{asset}"), &partial).await;
     let res = got.and_then(|g| verify(asset, &g, want));
@@ -406,7 +460,11 @@ pub async fn run_version(exe: &Path) -> Result<String, ResolveError> {
         .map_err(|_| ResolveError::Timeout(Duration::from_secs(60)))?
         .map_err(|e| ResolveError::NotInstalled(format!("{}: {e}", exe.display())))?;
     if !out.status.success() {
-        return Err(ResolveError::NotInstalled(format!("{} --version: {}", exe.display(), String::from_utf8_lossy(&out.stderr).trim())));
+        return Err(ResolveError::NotInstalled(format!(
+            "{} --version: {}",
+            exe.display(),
+            String::from_utf8_lossy(&out.stderr).trim()
+        )));
     }
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
 }
@@ -420,7 +478,10 @@ mod tests {
         let text = "72dc239eb5d7706361f166198753981d5353ef2d44672d0a5034a57ce595b26d  yt-dlp\nc3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a  yt-dlp_macos.zip\nbad line\n";
         let s = parse_sums(text);
         assert_eq!(s.len(), 2);
-        assert_eq!(s[1], ("yt-dlp_macos.zip".into(), "c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a".into()));
+        assert_eq!(
+            s[1],
+            ("yt-dlp_macos.zip".into(), "c3cbf6c48e3bfcee55a645b4d801b3840641ba49e1223afc2c2db42e7d91f58a".into())
+        );
         assert!(verify("x", "ab", Some("ab".into())).is_ok());
         assert!(verify("x", "ab", Some("cd".into())).is_err());
         assert!(verify("x", "ab", None).is_err());

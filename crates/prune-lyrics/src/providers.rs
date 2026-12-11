@@ -28,7 +28,10 @@ pub struct Source {
 
 impl std::fmt::Debug for Source {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Source").field("attribution", &self.attribution).field("word_sync", &self.word_sync).finish_non_exhaustive()
+        f.debug_struct("Source")
+            .field("attribution", &self.attribution)
+            .field("word_sync", &self.word_sync)
+            .finish_non_exhaustive()
     }
 }
 
@@ -129,7 +132,8 @@ impl Http {
     pub(crate) fn new(user_agent: &str) -> Self {
         let policy = reqwest::redirect::Policy::custom(|attempt| {
             let previous = attempt.previous();
-            let refuse = previous.len() >= 5 || previous.first().is_none_or(|origin| !same_origin(origin, attempt.url()));
+            let refuse =
+                previous.len() >= 5 || previous.first().is_none_or(|origin| !same_origin(origin, attempt.url()));
             if refuse { attempt.error("refusing lyrics redirect") } else { attempt.follow() }
         });
         let client = reqwest::Client::builder()
@@ -158,7 +162,12 @@ impl Http {
     }
 
     /// GET `endpoint?query` with a timeout covering the whole exchange.
-    pub(crate) async fn get(&self, endpoint: &str, query: &[(String, String)], timeout: Duration) -> Result<Vec<u8>, Error> {
+    pub(crate) async fn get(
+        &self,
+        endpoint: &str,
+        query: &[(String, String)],
+        timeout: Duration,
+    ) -> Result<Vec<u8>, Error> {
         let url = format!("{}?{}", self.url(endpoint), encode_query(query));
         let request = self.client.get(url);
         self.send(request, timeout).await
@@ -201,7 +210,12 @@ impl Http {
         }
     }
 
-    pub(crate) async fn get_json<T: DeserializeOwned>(&self, endpoint: &str, query: &[(String, String)], timeout: Duration) -> Result<T, Error> {
+    pub(crate) async fn get_json<T: DeserializeOwned>(
+        &self,
+        endpoint: &str,
+        query: &[(String, String)],
+        timeout: Duration,
+    ) -> Result<T, Error> {
         let body = self.get(endpoint, query, timeout).await?;
         decode_json(&body)
     }
@@ -233,38 +247,61 @@ where
 
 /// A new built-in is a fetch function plus a row here. LRCLIB has word sync too rarely.
 pub(crate) fn builtins(http: &Arc<Http>) -> HashMap<Provider, Source> {
-    let attribution = |name: &str, url: &str, text: &str| Attribution { name: name.into(), url: url.into(), text: text.into(), ..Default::default() };
+    let attribution = |name: &str, url: &str, text: &str| Attribution {
+        name: name.into(),
+        url: url.into(),
+        text: text.into(),
+        ..Default::default()
+    };
     HashMap::from([
-        (Provider::BETTER_LYRICS, Source {
-            attribution: attribution("Better Lyrics", "https://betterlyrics.org", ""),
-            word_sync: true,
-            fetch: fetcher(http, |http, req| async move { crate::betterlyrics::fetch(&http, &req).await }),
-        }),
-        (Provider::UNISON, Source {
-            attribution: attribution("Unison", crate::unison::UNISON_SITE, "Lyrics from Unison"),
-            word_sync: true,
-            fetch: fetcher(http, |http, req| async move { crate::unison::fetch(&http, &req).await }),
-        }),
-        (Provider::LYRICS_PLUS, Source {
-            attribution: attribution("LyricsPlus", "https://github.com/ibratabian17/lyricsplus", ""),
-            word_sync: true,
-            fetch: fetcher(http, |http, req| async move { crate::lyricsplus::fetch(&http, &req).await }),
-        }),
-        (Provider::KUGOU, Source {
-            attribution: attribution("KuGou", "https://www.kugou.com", ""),
-            word_sync: true,
-            fetch: fetcher(http, |http, req| async move { crate::kugou::fetch(&http, &req).await }),
-        }),
-        (Provider::LRCLIB, Source {
-            attribution: attribution("LRCLIB", "https://lrclib.net", ""),
-            word_sync: false,
-            fetch: fetcher(http, |http, req| async move { crate::lrclib::fetch(&http, &req).await }),
-        }),
-        (Provider::YOUTUBE_MUSIC, Source {
-            attribution: attribution("YouTube Music", "https://music.youtube.com", ""),
-            word_sync: false,
-            fetch: fetcher(http, |http, req| async move { crate::youtubemusic::fetch(&http, &req).await }),
-        }),
+        (
+            Provider::BETTER_LYRICS,
+            Source {
+                attribution: attribution("Better Lyrics", "https://betterlyrics.org", ""),
+                word_sync: true,
+                fetch: fetcher(http, |http, req| async move { crate::betterlyrics::fetch(&http, &req).await }),
+            },
+        ),
+        (
+            Provider::UNISON,
+            Source {
+                attribution: attribution("Unison", crate::unison::UNISON_SITE, "Lyrics from Unison"),
+                word_sync: true,
+                fetch: fetcher(http, |http, req| async move { crate::unison::fetch(&http, &req).await }),
+            },
+        ),
+        (
+            Provider::LYRICS_PLUS,
+            Source {
+                attribution: attribution("LyricsPlus", "https://github.com/ibratabian17/lyricsplus", ""),
+                word_sync: true,
+                fetch: fetcher(http, |http, req| async move { crate::lyricsplus::fetch(&http, &req).await }),
+            },
+        ),
+        (
+            Provider::KUGOU,
+            Source {
+                attribution: attribution("KuGou", "https://www.kugou.com", ""),
+                word_sync: true,
+                fetch: fetcher(http, |http, req| async move { crate::kugou::fetch(&http, &req).await }),
+            },
+        ),
+        (
+            Provider::LRCLIB,
+            Source {
+                attribution: attribution("LRCLIB", "https://lrclib.net", ""),
+                word_sync: false,
+                fetch: fetcher(http, |http, req| async move { crate::lrclib::fetch(&http, &req).await }),
+            },
+        ),
+        (
+            Provider::YOUTUBE_MUSIC,
+            Source {
+                attribution: attribution("YouTube Music", "https://music.youtube.com", ""),
+                word_sync: false,
+                fetch: fetcher(http, |http, req| async move { crate::youtubemusic::fetch(&http, &req).await }),
+            },
+        ),
     ])
 }
 
@@ -313,14 +350,19 @@ pub(crate) mod tests {
                     }
                     let head = String::from_utf8_lossy(&data).into_owned();
                     let target = head.split_whitespace().nth(1).unwrap_or("/").to_string();
-                    let (path, query) = target.split_once('?').map_or((target.clone(), String::new()), |(p, q)| (p.into(), q.into()));
+                    let (path, query) =
+                        target.split_once('?').map_or((target.clone(), String::new()), |(p, q)| (p.into(), q.into()));
                     let user_agent = head
                         .lines()
                         .find_map(|l| l.strip_prefix("user-agent: ").or_else(|| l.strip_prefix("User-Agent: ")))
                         .unwrap_or("")
                         .to_string();
                     let reply = handler(&Seen { path, query, user_agent });
-                    let mut response = format!("HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n", reply.status, reply.body.len());
+                    let mut response = format!(
+                        "HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n",
+                        reply.status,
+                        reply.body.len()
+                    );
                     for (k, v) in &reply.headers {
                         response += &format!("{k}: {v}\r\n");
                     }

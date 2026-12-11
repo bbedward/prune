@@ -16,7 +16,10 @@ pub fn page(s: &App, k: &Kit) -> El {
         Route::Plugins => super::settings::plugins(s, k),
         _ => match s.pages.get(route) {
             None | Some(Load::Loading) => spinner_page(k),
-            Some(Load::Failed(e)) => col().w_full().gap(12.0).items_center()
+            Some(Load::Failed(e)) => col()
+                .w_full()
+                .gap(12.0)
+                .items_center()
                 .child(centered_message(k, &format!("Couldn't load this page: {e}")))
                 .child(Button::new("Try again").on_press(|s: &mut App| s.reload()).build(k).key("retry")),
             Some(Load::Ready(p)) => match p {
@@ -48,9 +51,7 @@ fn search_page(s: &App, k: &Kit, r: &SearchPage) -> El {
     let mut c = col().w_full().gap(32.0).child(text(format!("Results for “{q}”")).font(TITLE_L).color(k.c.text_base));
     if let Some(top) = &r.top {
         c = c.child(
-            col().gap(12.0)
-                .child(text("Top result").font(TITLE_M).color(k.c.text_base))
-                .child(top_result(s, k, top)),
+            col().gap(12.0).child(text("Top result").font(TITLE_M).color(k.c.text_base)).child(top_result(s, k, top)),
         );
     }
     for (i, sh) in r.shelves.iter().enumerate() {
@@ -58,12 +59,23 @@ fn search_page(s: &App, k: &Kit, r: &SearchPage) -> El {
             continue;
         }
         if sh.items.iter().all(|it| matches!(it, Item::Track(_))) {
-            let tracks: Vec<Track> = sh.items.iter().filter_map(|it| if let Item::Track(t) = it { Some(t.clone()) } else { None }).collect();
+            let tracks: Vec<Track> =
+                sh.items.iter().filter_map(|it| if let Item::Track(t) = it { Some(t.clone()) } else { None }).collect();
             let mut list = col().w_full().gap(2.0);
             for ti in 0..tracks.len().min(8) {
-                list = list.child(track_row(s, k, format!("sr{i}-{ti}"), &tracks, ti, QueueSource::Search(q.clone()), true));
+                list = list.child(track_row(
+                    s,
+                    k,
+                    format!("sr{i}-{ti}"),
+                    &tracks,
+                    ti,
+                    QueueSource::Search(q.clone()),
+                    true,
+                ));
             }
-            c = c.child(col().w_full().gap(10.0).child(text(sh.title.clone()).font(TITLE_M).color(k.c.text_base)).child(list));
+            c = c.child(
+                col().w_full().gap(10.0).child(text(sh.title.clone()).font(TITLE_M).color(k.c.text_base)).child(list),
+            );
         } else {
             c = c.child(shelf(s, k, &format!("ss{i}"), &sh.title, &sh.items));
         }
@@ -83,28 +95,55 @@ fn top_result(s: &App, k: &Kit, it: &Item) -> El {
     let round = matches!(it, Item::Artist(_));
     let kind = match it {
         Item::Track(t) => format!("Song • {}", t.artist_line()),
-        Item::Album(a) => format!("Album • {}", a.artists.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", ")),
+        Item::Album(a) => {
+            format!("Album • {}", a.artists.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join(", "))
+        }
         Item::Artist(_) => "Artist".into(),
         Item::Playlist(p) => format!("Playlist • {}", p.author.clone().unwrap_or_default()),
     };
-    row().key("top-result").w(560.0).padding(18.0).gap(20.0).center_y().radius(14.0).fill(c.layer_01).hover_fill(c.layer_02)
-        .role("button").label(it.title().to_owned())
+    row()
+        .key("top-result")
+        .w(560.0)
+        .padding(18.0)
+        .gap(20.0)
+        .center_y()
+        .radius(14.0)
+        .fill(c.layer_01)
+        .hover_fill(c.layer_02)
+        .role("button")
+        .label(it.title().to_owned())
         .child(artwork(s, it.thumbnails(), &id, 112.0, if round { 56.0 } else { 8.0 }))
         .child(
-            col().gap(6.0).grow(1.0).shrink()
+            col()
+                .gap(6.0)
+                .grow(1.0)
+                .shrink()
                 .child(text(it.title().to_owned()).font(TITLE_L).color(c.text_base).truncate())
                 .child(text(kind).font(k.ty.body).color(c.text_muted).truncate()),
         )
         .on_press(move |s: &mut App| open_item(s, &owned))
 }
 
-fn header(s: &App, k: &Kit, thumbs: &[prune_core::Thumbnail], id: &str, round: bool, title: &str, lines: Vec<String>, actions: El) -> El {
+fn header(
+    s: &App,
+    k: &Kit,
+    thumbs: &[prune_core::Thumbnail],
+    id: &str,
+    round: bool,
+    title: &str,
+    lines: Vec<String>,
+    actions: El,
+) -> El {
     let c = &k.c;
-    let mut info = col().gap(8.0).grow(1.0).shrink().child(text(title.to_owned()).font(TITLE_XL).color(c.text_base).wrap());
+    let mut info =
+        col().gap(8.0).grow(1.0).shrink().child(text(title.to_owned()).font(TITLE_XL).color(c.text_base).wrap());
     for l in lines {
         info = info.child(text(l).font(k.ty.body).color(c.text_muted).wrap());
     }
-    row().w_full().gap(28.0).items_end()
+    row()
+        .w_full()
+        .gap(28.0)
+        .items_end()
         .child(artwork(s, thumbs, id, 220.0, if round { 110.0 } else { 10.0 }))
         .child(info.child(actions.mt(12.0)))
 }
@@ -112,22 +151,28 @@ fn header(s: &App, k: &Kit, thumbs: &[prune_core::Thumbnail], id: &str, round: b
 fn play_buttons(k: &Kit, key: &str, tracks: Vec<Track>, source: QueueSource) -> El {
     let shuffled = tracks.clone();
     let src2 = source.clone();
-    row().gap(10.0)
+    row()
+        .gap(10.0)
         .child(
-            Button::new("Play").variant(ButtonVariant::Contrast).control_size(ControlSize::Large)
+            Button::new("Play")
+                .variant(ButtonVariant::Contrast)
+                .control_size(ControlSize::Large)
                 .on_press(move |s: &mut App| {
                     s.send(Command::SetShuffle(false));
                     s.play_tracks(&tracks, 0, source.clone());
                 })
-                .build(k).key(format!("{key}-play")),
+                .build(k)
+                .key(format!("{key}-play")),
         )
         .child(
-            Button::new("Shuffle").control_size(ControlSize::Large)
+            Button::new("Shuffle")
+                .control_size(ControlSize::Large)
                 .on_press(move |s: &mut App| {
                     s.send(Command::SetShuffle(true));
                     s.play_tracks(&shuffled, 0, src2.clone());
                 })
-                .build(k).key(format!("{key}-shuffle")),
+                .build(k)
+                .key(format!("{key}-shuffle")),
         )
 }
 
@@ -144,8 +189,19 @@ fn album_page(s: &App, k: &Kit, a: &Album) -> El {
     for i in 0..a.tracks.len() {
         list = list.child(track_row(s, k, format!("al-{i}"), &a.tracks, i, src.clone(), false));
     }
-    col().w_full().gap(28.0)
-        .child(header(s, k, &a.summary.thumbnails, &a.summary.id, false, &a.summary.name, lines, play_buttons(k, "album", a.tracks.clone(), src.clone())))
+    col()
+        .w_full()
+        .gap(28.0)
+        .child(header(
+            s,
+            k,
+            &a.summary.thumbnails,
+            &a.summary.id,
+            false,
+            &a.summary.name,
+            lines,
+            play_buttons(k, "album", a.tracks.clone(), src.clone()),
+        ))
         .child(list)
 }
 
@@ -162,8 +218,19 @@ fn playlist_page(s: &App, k: &Kit, p: &Playlist) -> El {
     for i in 0..p.tracks.len() {
         list = list.child(track_row(s, k, format!("pl-{i}"), &p.tracks, i, src.clone(), true));
     }
-    col().w_full().gap(28.0)
-        .child(header(s, k, &p.summary.thumbnails, &p.summary.id, false, &p.summary.name, lines, play_buttons(k, "playlist", p.tracks.clone(), src.clone())))
+    col()
+        .w_full()
+        .gap(28.0)
+        .child(header(
+            s,
+            k,
+            &p.summary.thumbnails,
+            &p.summary.id,
+            false,
+            &p.summary.name,
+            lines,
+            play_buttons(k, "playlist", p.tracks.clone(), src.clone()),
+        ))
         .child(list)
 }
 
@@ -174,19 +241,27 @@ fn artist_page(s: &App, k: &Kit, a: &Artist) -> El {
     }
     let src = QueueSource::Artist(a.summary.id.clone());
     let first = a.top_tracks.first().cloned();
-    let actions = row().gap(10.0)
-        .child(play_buttons(k, "artist", a.top_tracks.clone(), src.clone()))
-        .child(
-            Button::new("Radio").control_size(ControlSize::Large)
-                .on_press(move |s: &mut App| {
-                    if let Some(t) = &first {
-                        s.send(Command::PlayRadio(t.clone()));
-                    }
-                })
-                .build(k).key("artist-radio"),
-        );
-    let mut c = col().w_full().gap(36.0)
-        .child(header(s, k, &a.summary.thumbnails, &a.summary.id, true, &a.summary.name, lines, actions));
+    let actions = row().gap(10.0).child(play_buttons(k, "artist", a.top_tracks.clone(), src.clone())).child(
+        Button::new("Radio")
+            .control_size(ControlSize::Large)
+            .on_press(move |s: &mut App| {
+                if let Some(t) = &first {
+                    s.send(Command::PlayRadio(t.clone()));
+                }
+            })
+            .build(k)
+            .key("artist-radio"),
+    );
+    let mut c = col().w_full().gap(36.0).child(header(
+        s,
+        k,
+        &a.summary.thumbnails,
+        &a.summary.id,
+        true,
+        &a.summary.name,
+        lines,
+        actions,
+    ));
     if !a.top_tracks.is_empty() {
         let mut list = col().w_full().gap(2.0);
         for i in 0..a.top_tracks.len().min(10) {
@@ -205,7 +280,13 @@ fn artist_page(s: &App, k: &Kit, a: &Artist) -> El {
         }
     }
     if let Some(d) = &a.description {
-        c = c.child(col().gap(8.0).max_w(760.0).child(text("About").font(TITLE_M).color(k.c.text_base)).child(text(d.clone()).font(k.ty.body).color(k.c.text_muted).wrap()));
+        c = c.child(
+            col()
+                .gap(8.0)
+                .max_w(760.0)
+                .child(text("About").font(TITLE_M).color(k.c.text_base))
+                .child(text(d.clone()).font(k.ty.body).color(k.c.text_muted).wrap()),
+        );
     }
     c
 }
@@ -214,19 +295,42 @@ fn library_page(s: &App, k: &Kit, l: &LibraryPage) -> El {
     let mut c = col().w_full().gap(36.0).child(text("Library").font(TITLE_XL).color(k.c.text_base));
     if s.account.is_none() {
         c = c.child(
-            col().gap(12.0).max_w(560.0)
-                .child(text("Sign in to see your playlists, albums, artists and liked songs.").font(k.ty.body).color(k.c.text_muted).wrap())
-                .child(Button::new("Sign in").variant(ButtonVariant::Contrast).on_press(|s: &mut App| s.go(Route::Settings)).build(k).key("lib-signin")),
+            col()
+                .gap(12.0)
+                .max_w(560.0)
+                .child(
+                    text("Sign in to see your playlists, albums, artists and liked songs.")
+                        .font(k.ty.body)
+                        .color(k.c.text_muted)
+                        .wrap(),
+                )
+                .child(
+                    Button::new("Sign in")
+                        .variant(ButtonVariant::Contrast)
+                        .on_press(|s: &mut App| s.go(Route::Settings))
+                        .build(k)
+                        .key("lib-signin"),
+                ),
         );
     }
     if !l.liked.is_empty() {
         let mut list = col().w_full().gap(2.0);
         for i in 0..l.liked.len().min(12) {
-            list = list.child(track_row(s, k, format!("liked-{i}"), &l.liked, i, QueueSource::Playlist("LM".into()), true));
+            list = list.child(track_row(
+                s,
+                k,
+                format!("liked-{i}"),
+                &l.liked,
+                i,
+                QueueSource::Playlist("LM".into()),
+                true,
+            ));
         }
         c = c.child(col().w_full().gap(10.0).child(text("Liked songs").font(TITLE_M).color(k.c.text_base)).child(list));
     }
-    for (i, (title, items)) in [("Playlists", &l.playlists), ("Albums", &l.albums), ("Artists", &l.artists)].iter().enumerate() {
+    for (i, (title, items)) in
+        [("Playlists", &l.playlists), ("Albums", &l.albums), ("Artists", &l.artists)].iter().enumerate()
+    {
         if !items.is_empty() {
             c = c.child(shelf(s, k, &format!("lib{i}"), title, items));
         }
@@ -236,7 +340,9 @@ fn library_page(s: &App, k: &Kit, l: &LibraryPage) -> El {
         for i in 0..l.history.len().min(20) {
             list = list.child(track_row(s, k, format!("hist-{i}"), &l.history, i, QueueSource::None, true));
         }
-        c = c.child(col().w_full().gap(10.0).child(text("Recently played").font(TITLE_M).color(k.c.text_base)).child(list));
+        c = c.child(
+            col().w_full().gap(10.0).child(text("Recently played").font(TITLE_M).color(k.c.text_base)).child(list),
+        );
     }
     c
 }

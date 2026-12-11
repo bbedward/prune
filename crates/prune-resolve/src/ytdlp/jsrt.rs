@@ -10,7 +10,9 @@ pub const RUNTIMES: &[(&str, &str)] = &[("deno", "deno"), ("bun", "bun"), ("node
 pub fn detect(override_: Option<&str>, bin_dir: &Path) -> Option<JsRuntime> {
     let dirs = search_dirs(bin_dir);
     match override_.map(str::trim).filter(|s| !s.is_empty()) {
-        None => RUNTIMES.iter().find_map(|(name, exe)| find_exe(exe, &dirs).map(|path| JsRuntime { name: (*name).into(), path })),
+        None => RUNTIMES
+            .iter()
+            .find_map(|(name, exe)| find_exe(exe, &dirs).map(|path| JsRuntime { name: (*name).into(), path })),
         Some(s) if s.eq_ignore_ascii_case("none") => None,
         Some(s) => parse_override(s, &dirs),
     }
@@ -19,9 +21,10 @@ pub fn detect(override_: Option<&str>, bin_dir: &Path) -> Option<JsRuntime> {
 fn parse_override(s: &str, dirs: &[PathBuf]) -> Option<JsRuntime> {
     // `name:path` (but not a Windows drive letter like `C:\…`).
     if let Some((name, path)) = s.split_once(':')
-        && let Some((n, _)) = RUNTIMES.iter().find(|(n, _)| *n == name) {
-            return Some(JsRuntime { name: (*n).into(), path: PathBuf::from(path) });
-        }
+        && let Some((n, _)) = RUNTIMES.iter().find(|(n, _)| *n == name)
+    {
+        return Some(JsRuntime { name: (*n).into(), path: PathBuf::from(path) });
+    }
     if let Some((name, exe)) = RUNTIMES.iter().find(|(n, e)| *n == s || *e == s) {
         return find_exe(exe, dirs).map(|path| JsRuntime { name: (*name).into(), path });
     }

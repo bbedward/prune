@@ -18,7 +18,7 @@ const PERSIST_KEY: &str = "player";
 
 enum Job {
     Resolved { token: u64, purpose: Purpose, result: Result<Playable, String> },
-    Radio { token: u64, result: Result<Vec<Track>, String>, start_after: bool },
+    Radio { result: Result<Vec<Track>, String>, start_after: bool },
     RateFailed { id: Arc<str>, previous: LikeStatus, message: String },
 }
 
@@ -143,7 +143,11 @@ impl Run {
             Command::Play => self.play(),
             Command::Pause => self.pause(),
             Command::PlayPause => {
-                if self.want_play && self.status != PlaybackStatus::Stopped { self.pause() } else { self.play() }
+                if self.want_play && self.status != PlaybackStatus::Stopped {
+                    self.pause()
+                } else {
+                    self.play()
+                }
             }
             Command::Stop => {
                 self.want_play = false;
@@ -181,9 +185,7 @@ impl Run {
                 let start_id = tracks.get(start).map(|t| t.id.clone());
                 self.source = source;
                 self.queue.set(tracks.into_iter().map(Arc::new).collect(), start);
-                let idx = start_id
-                    .and_then(|id| self.queue.items().iter().position(|t| t.id == id))
-                    .unwrap_or(0);
+                let idx = start_id.and_then(|id| self.queue.items().iter().position(|t| t.id == id)).unwrap_or(0);
                 self.want_play = !self.opts.read().start_paused;
                 self.queue_changed();
                 self.start_track(idx, 0.0);
@@ -401,10 +403,10 @@ impl Run {
                 return;
             }
         }
-        if let Some(prev) = &self.current {
-            if prev.load.is_some() {
-                self.audio.stop();
-            }
+        if let Some(prev) = &self.current
+            && prev.load.is_some()
+        {
+            self.audio.stop();
         }
         self.preloaded = None;
         self.preload_requested = None;
@@ -478,7 +480,9 @@ impl Run {
         if !self.opts.read().autoplay_radio || self.repeat != RepeatMode::None || self.radio_pending {
             return;
         }
-        if self.queue.upcoming(2).count() < 2 && !matches!(self.source, QueueSource::Album(_) | QueueSource::Playlist(_)) {
+        if self.queue.upcoming(2).count() < 2
+            && !matches!(self.source, QueueSource::Album(_) | QueueSource::Playlist(_))
+        {
             self.fetch_radio(false);
         }
     }
@@ -487,16 +491,16 @@ impl Run {
         if self.radio_pending {
             return;
         }
-        let Some(seed) = self.queue.items().last().cloned().or_else(|| self.current.as_ref().map(|c| c.track.clone())) else {
+        let Some(seed) = self.queue.items().last().cloned().or_else(|| self.current.as_ref().map(|c| c.track.clone()))
+        else {
             return;
         };
         self.radio_pending = true;
-        let token = self.token;
         let catalog = self.catalog.clone();
         let tx = self.jobs_tx.clone();
         self.rt.spawn(async move {
             let result = catalog.radio(seed).await.map_err(|e| e.to_string());
-            let _ = tx.send(Job::Radio { token, result, start_after });
+            let _ = tx.send(Job::Radio { result, start_after });
         });
     }
 
@@ -586,7 +590,8 @@ impl Run {
                 if let Some(d) = duration {
                     self.hub.publish(PlayerEvent::DurationChanged(d));
                 }
-                let upcoming: Vec<Arc<str>> = self.queue.upcoming(self.opts.read().prefetch).map(|t| t.id.clone()).collect();
+                let upcoming: Vec<Arc<str>> =
+                    self.queue.upcoming(self.opts.read().prefetch).map(|t| t.id.clone()).collect();
                 self.resolve.prefetch(upcoming);
                 self.maybe_fill_radio();
             }
@@ -675,7 +680,7 @@ impl Run {
                     (Purpose::Preload { .. }, Err(_)) => self.preload_requested = None,
                 }
             }
-            Job::Radio { token: _, result, start_after } => {
+            Job::Radio { result, start_after } => {
                 self.radio_pending = false;
                 let Ok(tracks) = result else {
                     if start_after {
@@ -694,21 +699,22 @@ impl Run {
                             let like = q.like;
                             *q = full.clone();
                             q.like = like;
-                        }) {
-                            if self.current.as_ref().is_some_and(|c| c.track.id == nt.id) {
-                                self.current.as_mut().unwrap().track = nt.clone();
-                                let dur = self.hub.read(|s| s.duration).or(nt.duration);
-                                self.hub.update(|s| {
-                                    s.track = Some(nt.clone());
-                                    s.duration = dur;
-                                });
-                                self.hub.publish(PlayerEvent::TrackChanged(Some(nt)));
-                            }
+                        }) && self.current.as_ref().is_some_and(|c| c.track.id == nt.id)
+                        {
+                            self.current.as_mut().unwrap().track = nt.clone();
+                            let dur = self.hub.read(|s| s.duration).or(nt.duration);
+                            self.hub.update(|s| {
+                                s.track = Some(nt.clone());
+                                s.duration = dur;
+                            });
+                            self.hub.publish(PlayerEvent::TrackChanged(Some(nt)));
                         }
                     }
                 }
-                let have: std::collections::HashSet<Arc<str>> = self.queue.items().iter().map(|t| t.id.clone()).collect();
-                let fresh: Vec<Arc<Track>> = tracks.into_iter().filter(|t| !have.contains(&t.id)).map(Arc::new).collect();
+                let have: std::collections::HashSet<Arc<str>> =
+                    self.queue.items().iter().map(|t| t.id.clone()).collect();
+                let fresh: Vec<Arc<Track>> =
+                    tracks.into_iter().filter(|t| !have.contains(&t.id)).map(Arc::new).collect();
                 if fresh.is_empty() {
                     if start_after {
                         self.want_play = false;
@@ -718,19 +724,17 @@ impl Run {
                 }
                 self.queue.append(fresh);
                 self.queue_changed();
-                if start_after {
-                    if let Some(n) = self.queue.skip_index(RepeatMode::None) {
-                        self.start_track(n, 0.0);
-                    }
+                if start_after && let Some(n) = self.queue.skip_index(RepeatMode::None) {
+                    self.start_track(n, 0.0);
                 }
             }
             Job::RateFailed { id, previous, message } => {
-                if let Some(t) = self.queue.update_track(&id, |t| t.like = previous) {
-                    if self.current.as_ref().is_some_and(|c| c.track.id == id) {
-                        self.current.as_mut().unwrap().track = t.clone();
-                        self.hub.update(|s| s.track = Some(t));
-                        self.hub.publish(PlayerEvent::LikeChanged(previous));
-                    }
+                if let Some(t) = self.queue.update_track(&id, |t| t.like = previous)
+                    && self.current.as_ref().is_some_and(|c| c.track.id == id)
+                {
+                    self.current.as_mut().unwrap().track = t.clone();
+                    self.hub.update(|s| s.track = Some(t));
+                    self.hub.publish(PlayerEvent::LikeChanged(previous));
                 }
                 self.queue_changed();
                 self.hub.publish(PlayerEvent::Error(format!("Couldn't save rating: {message}")));

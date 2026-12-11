@@ -57,9 +57,7 @@ enum Mode {
 
 impl RateStage {
     pub(crate) fn new() -> Self {
-        let window = (0..W)
-            .map(|n| 0.5 - 0.5 * (std::f32::consts::TAU * n as f32 / W as f32).cos())
-            .collect();
+        let window = (0..W).map(|n| 0.5 - 0.5 * (std::f32::consts::TAU * n as f32 / W as f32).cos()).collect();
         Self {
             rate: 1.0,
             preserve_pitch: true,
@@ -109,12 +107,7 @@ impl RateStage {
     }
 
     /// Fills `out` (stereo) and `meta`, one entry per output frame.
-    pub(crate) fn render(
-        &mut self,
-        src: &mut impl FrameSource,
-        out: &mut [f32],
-        meta: &mut [FrameMeta],
-    ) {
+    pub(crate) fn render(&mut self, src: &mut impl FrameSource, out: &mut [f32], meta: &mut [FrameMeta]) {
         let want = self.wanted_mode();
         if want != self.mode {
             self.switch_mode(want);
@@ -195,9 +188,7 @@ impl RateStage {
         let mut f = self.drain_ready(out, meta, 0);
         while f < n {
             // Output frames we can make with the input buffer's room.
-            let room = ((IN_CAP as f64 - 4.0 - self.vpos) / self.rate)
-                .floor()
-                .max(1.0) as usize;
+            let room = ((IN_CAP as f64 - 4.0 - self.vpos) / self.rate).floor().max(1.0) as usize;
             let chunk = (n - f).min(room);
             let need = (self.vpos + chunk as f64 * self.rate).floor() as usize + 3;
             self.fill(src, need);
@@ -270,9 +261,7 @@ impl RateStage {
         self.next_natural = chosen + HS;
         self.ana += HS as f64 * self.rate;
         // Forget input nothing will look at again.
-        let keep_from = self
-            .next_natural
-            .min((self.ana.round() as usize).saturating_sub(TOL));
+        let keep_from = self.next_natural.min((self.ana.round() as usize).saturating_sub(TOL));
         self.consume(keep_from);
         self.next_natural -= keep_from;
         self.ana -= keep_from as f64;
@@ -343,11 +332,7 @@ mod tests {
                 let s = (t * 220.0 * std::f64::consts::TAU).sin() as f32 * 0.5;
                 f[0] = s;
                 f[1] = s;
-                *m = FrameMeta {
-                    pos: t,
-                    tag: 1,
-                    live: true,
-                };
+                *m = FrameMeta { pos: t, tag: 1, live: true };
                 self.i += 1;
             }
         }
@@ -377,13 +362,7 @@ mod tests {
 
     #[test]
     fn positions_follow_rate() {
-        for (rate, pitch) in [
-            (1.0, true),
-            (1.5, true),
-            (0.75, true),
-            (2.0, false),
-            (0.5, false),
-        ] {
+        for (rate, pitch) in [(1.0, true), (1.5, true), (0.75, true), (2.0, false), (0.5, false)] {
             let (out, meta, _) = run(rate, pitch);
             let n = meta.len();
             // Over 2 s of output, track time advances 2·rate s.
@@ -392,10 +371,7 @@ mod tests {
             assert!((dt - expect).abs() < 0.02, "rate {rate}: {dt} vs {expect}");
             let f = freq(&out);
             let expect_f = if pitch { 220.0 } else { 220.0 * rate };
-            assert!(
-                (f - expect_f).abs() < expect_f * 0.03,
-                "rate {rate} pitch {pitch}: {f} Hz"
-            );
+            assert!((f - expect_f).abs() < expect_f * 0.03, "rate {rate} pitch {pitch}: {f} Hz");
         }
     }
 
@@ -404,10 +380,7 @@ mod tests {
         let (out, _, _) = run(1.25, true);
         let l: Vec<f32> = out.chunks(2).map(|f| f[0]).skip(4800).collect();
         // A 220 Hz sine at 0.5 changes by at most ~0.0144 per sample; allow a little slack.
-        let max_step = l
-            .windows(2)
-            .map(|w| (w[1] - w[0]).abs())
-            .fold(0f32, f32::max);
+        let max_step = l.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
         assert!(max_step < 0.03, "discontinuity of {max_step}");
         let peak = l.iter().fold(0f32, |m, s| m.max(s.abs()));
         assert!((peak - 0.5).abs() < 0.05, "level {peak}");

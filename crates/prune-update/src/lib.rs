@@ -165,12 +165,7 @@ impl Updater {
         {
             releases = url.trim_end_matches('/').to_string();
         }
-        Self {
-            config,
-            client,
-            releases,
-            target: None,
-        }
+        Self { config, client, releases, target: None }
     }
 
     /// Reads releases from `url` instead of GitHub's: another `https://…/releases`, or a
@@ -226,10 +221,7 @@ impl Updater {
         let url = if releases.starts_with("file://") {
             format!("{releases}/{}", self.config.asset_name)
         } else {
-            format!(
-                "{releases}/download/v{}/{}",
-                manifest.version, self.config.asset_name
-            )
+            format!("{releases}/download/v{}/{}", manifest.version, self.config.asset_name)
         };
         Ok(Some(Update {
             version: manifest.version.clone(),
@@ -283,11 +275,7 @@ impl Updater {
             return Err(Error::Signature);
         }
         let path = install::unpack(&file, &work)?;
-        Ok(Staged {
-            version: update.version.clone(),
-            path,
-            target,
-        })
+        Ok(Staged { version: update.version.clone(), path, target })
     }
 
     /// Puts the staged version in this copy's place and starts it as soon as this process exits.
@@ -351,9 +339,7 @@ fn hex(bytes: &[u8]) -> String {
 
 fn base64_decode(text: &str) -> Option<Vec<u8>> {
     use base64::Engine as _;
-    base64::engine::general_purpose::STANDARD
-        .decode(text.trim())
-        .ok()
+    base64::engine::general_purpose::STANDARD.decode(text.trim()).ok()
 }
 
 #[cfg(test)]

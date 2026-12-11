@@ -74,10 +74,7 @@ impl ProcessorChain {
         let garbage = Arc::new(ArrayQueue::new(RT_CAPACITY * 2));
         let chain = ProcessorChain {
             inner: Arc::new(Inner {
-                state: Mutex::new(HandleState {
-                    entries: Vec::new(),
-                    next_key: 1,
-                }),
+                state: Mutex::new(HandleState { entries: Vec::new(), next_key: 1 }),
                 ops: ArrayQueue::new(256),
                 garbage: garbage.clone(),
                 sample_rate,
@@ -143,14 +140,7 @@ impl ProcessorChain {
         let key = st.next_key;
         st.next_key += 1;
         self.send(Op::Insert { after, key, proc })?;
-        st.entries.insert(
-            index,
-            Entry {
-                key,
-                id,
-                bypassed: false,
-            },
-        );
+        st.entries.insert(index, Entry { key, id, bypassed: false });
         Ok(())
     }
 
@@ -161,12 +151,7 @@ impl ProcessorChain {
         let Some(i) = st.entries.iter().position(|e| e.id == id) else {
             return false;
         };
-        if self
-            .send(Op::Remove {
-                key: st.entries[i].key,
-            })
-            .is_err()
-        {
+        if self.send(Op::Remove { key: st.entries[i].key }).is_err() {
             return false;
         }
         st.entries.remove(i);
@@ -179,11 +164,7 @@ impl ProcessorChain {
         self.collect_garbage();
         let proc = self.prepared(proc);
         let mut st = self.inner.state.lock();
-        let i = st
-            .entries
-            .iter()
-            .position(|e| e.id == id)
-            .ok_or_else(|| ChainError::NotFound(id.into()))?;
+        let i = st.entries.iter().position(|e| e.id == id).ok_or_else(|| ChainError::NotFound(id.into()))?;
         let new_id = proc.id().to_owned();
         if new_id != id && st.entries.iter().any(|e| e.id == new_id) {
             return Err(ChainError::DuplicateId(new_id));
@@ -191,17 +172,9 @@ impl ProcessorChain {
         let old = st.entries[i].key;
         let key = st.next_key;
         st.next_key += 1;
-        self.send(Op::Insert {
-            after: Some(old),
-            key,
-            proc,
-        })?;
+        self.send(Op::Insert { after: Some(old), key, proc })?;
         self.send(Op::Remove { key: old })?;
-        st.entries[i] = Entry {
-            key,
-            id: new_id,
-            bypassed: false,
-        };
+        st.entries[i] = Entry { key, id: new_id, bypassed: false };
         Ok(())
     }
 
@@ -211,27 +184,14 @@ impl ProcessorChain {
         let Some(e) = st.entries.iter_mut().find(|e| e.id == id) else {
             return false;
         };
-        if e.bypassed != bypassed
-            && self
-                .send(Op::Bypass {
-                    key: e.key,
-                    bypassed,
-                })
-                .is_ok()
-        {
+        if e.bypassed != bypassed && self.send(Op::Bypass { key: e.key, bypassed }).is_ok() {
             e.bypassed = bypassed;
         }
         true
     }
 
     pub fn is_bypassed(&self, id: &str) -> Option<bool> {
-        self.inner
-            .state
-            .lock()
-            .entries
-            .iter()
-            .find(|e| e.id == id)
-            .map(|e| e.bypassed)
+        self.inner.state.lock().entries.iter().find(|e| e.id == id).map(|e| e.bypassed)
     }
 
     pub fn contains(&self, id: &str) -> bool {
@@ -240,13 +200,7 @@ impl ProcessorChain {
 
     /// Processor ids in processing order.
     pub fn ids(&self) -> Vec<String> {
-        self.inner
-            .state
-            .lock()
-            .entries
-            .iter()
-            .map(|e| e.id.clone())
-            .collect()
+        self.inner.state.lock().entries.iter().map(|e| e.id.clone()).collect()
     }
 
     pub fn clear(&self) {
@@ -290,19 +244,9 @@ impl ChainRt {
                 Op::Insert { after, key, proc } => {
                     let at = match after {
                         None => 0,
-                        Some(k) => self
-                            .slots
-                            .iter()
-                            .position(|s| s.key == k)
-                            .map_or(self.slots.len(), |i| i + 1),
+                        Some(k) => self.slots.iter().position(|s| s.key == k).map_or(self.slots.len(), |i| i + 1),
                     };
-                    let slot = Slot {
-                        key,
-                        proc,
-                        mix: 0.0,
-                        target: 1.0,
-                        removing: false,
-                    };
+                    let slot = Slot { key, proc, mix: 0.0, target: 1.0, removing: false };
                     if self.slots.len() < self.slots.capacity() {
                         self.slots.insert(at, slot);
                     } else {
@@ -365,11 +309,7 @@ impl ChainRt {
                 let step = self.step;
                 for (f, frame) in buf.chunks_exact_mut(ch).enumerate() {
                     let d = slot.target - slot.mix;
-                    slot.mix = if d.abs() <= step {
-                        slot.target
-                    } else {
-                        slot.mix + step * d.signum()
-                    };
+                    slot.mix = if d.abs() <= step { slot.target } else { slot.mix + step * d.signum() };
                     let m = slot.mix;
                     for (c, s) in frame.iter_mut().enumerate() {
                         *s = self.dry[f * ch + c] * (1.0 - m) + *s * m;
@@ -421,10 +361,7 @@ mod tests {
     fn add_bypass_replace_remove() {
         let (chain, mut rt) = ProcessorChain::new(48_000, 2);
         chain.add(Box::new(Gain("half", 0.5))).unwrap();
-        assert_eq!(
-            chain.add(Box::new(Gain("half", 0.5))),
-            Err(ChainError::DuplicateId("half".into()))
-        );
+        assert_eq!(chain.add(Box::new(Gain("half", 0.5))), Err(ChainError::DuplicateId("half".into())));
         // Fades in over 20 ms, then fully wet.
         let mut buf = vec![1.0f32; 512];
         rt.process(&mut buf);
@@ -439,9 +376,7 @@ mod tests {
         assert!((run(&mut rt, 4800) - 0.5).abs() < 1e-6);
         chain.set_bypassed("quarter", false);
 
-        chain
-            .replace("half", Box::new(Gain("double", 2.0)))
-            .unwrap();
+        chain.replace("half", Box::new(Gain("double", 2.0))).unwrap();
         assert_eq!(chain.ids(), vec!["quarter", "double"]);
         assert!((run(&mut rt, 4800) - 0.5).abs() < 1e-6);
 

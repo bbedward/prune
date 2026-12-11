@@ -143,7 +143,9 @@ pub(crate) fn kugou_pick(req: &Request, candidates: &[KugouCandidate]) -> Option
     let mut best: Option<&KugouCandidate> = None;
     for candidate in candidates {
         let seconds = rounded_seconds(candidate.duration);
-        if !kugou_matches(req, &candidate.song, &candidate.singers) || (candidate.duration > 0 && !req.matches_duration(seconds)) {
+        if !kugou_matches(req, &candidate.song, &candidate.singers)
+            || (candidate.duration > 0 && !req.matches_duration(seconds))
+        {
             continue;
         }
         if best.is_none_or(|b| req.duration_gap(seconds) < req.duration_gap(rounded_seconds(b.duration))) {
@@ -336,7 +338,13 @@ mod tests {
     fn krc() {
         let parsed = decode_krc(&encode_krc("[ti:Song]\n[0,1000]<0,500,0>Song<500,500,0> - Artist\n[1000,1000]<0,1000,0>Lyrics by：Writer\n[2000,1500]<0,500,0>Hello <500,1000,0>world\n")).unwrap();
         let got = tidy_kugou(&Request::default(), parsed);
-        let want = vec![Line { start: 2.0, end: 3.5, text: "Hello world".into(), words: vec![w(2.0, 2.5, "Hello "), w(2.5, 3.5, "world")], ..Default::default() }];
+        let want = vec![Line {
+            start: 2.0,
+            end: 3.5,
+            text: "Hello world".into(),
+            words: vec![w(2.0, 2.5, "Hello "), w(2.5, 3.5, "world")],
+            ..Default::default()
+        }];
         assert_eq!(got.synced, want);
         assert_eq!(got.plain, "Hello world");
 
@@ -375,33 +383,78 @@ mod tests {
         let roman = Request::new("Alexandria", "The Fool");
         let lemon = Request::new("Kenshi Yonezu", "Lemon");
         assert_eq!(
-            english(&roman, "[0,1000]<0,1000,0>The fool jumps on in\n[1000,500]<0,500,0>愚者纵身跃入\n[2000,1000]<0,1000,0>They say he's a madman\n[3000,500]<0,500,0>世人皆言其疯狂\n"),
+            english(
+                &roman,
+                "[0,1000]<0,1000,0>The fool jumps on in\n[1000,500]<0,500,0>愚者纵身跃入\n[2000,1000]<0,1000,0>They say he's a madman\n[3000,500]<0,500,0>世人皆言其疯狂\n"
+            ),
             "The fool jumps on in\nThey say he's a madman"
         );
         assert_eq!(
-            english(&roman, "[0,1000]<0,1000,0>Hello baby\n[1000,500]<0,500,0>사랑해\n[2000,500]<0,500,0>영원히\n[3000,1000]<0,1000,0>Hello baby\n"),
+            english(
+                &roman,
+                "[0,1000]<0,1000,0>Hello baby\n[1000,500]<0,500,0>사랑해\n[2000,500]<0,500,0>영원히\n[3000,1000]<0,1000,0>Hello baby\n"
+            ),
             "Hello baby\n사랑해\n영원히\nHello baby"
         );
         assert_eq!(english(&lemon, "[0,1000]<0,1000,0>夢ならば\n[1000,500]<0,500,0>どれほど\n"), "夢ならば\nどれほど");
         assert_eq!(
-            english(&lemon, "[0,1000]<0,1000,0>yume naraba\n[1000,500]<0,500,0>夢ならば\n[2000,1000]<0,1000,0>dorehodo\n[3000,500]<0,500,0>どれほど\n"),
+            english(
+                &lemon,
+                "[0,1000]<0,1000,0>yume naraba\n[1000,500]<0,500,0>夢ならば\n[2000,1000]<0,1000,0>dorehodo\n[3000,500]<0,500,0>どれほど\n"
+            ),
             "yume naraba\n夢ならば\ndorehodo\nどれほど"
         );
         assert_eq!(
-            english(&roman, "[0,1000]<0,1000,0>saranghae\n[1000,500]<0,500,0>사랑해\n[2000,1000]<0,1000,0>yeongwonhi\n[3000,500]<0,500,0>영원히\n"),
+            english(
+                &roman,
+                "[0,1000]<0,1000,0>saranghae\n[1000,500]<0,500,0>사랑해\n[2000,1000]<0,1000,0>yeongwonhi\n[3000,500]<0,500,0>영원히\n"
+            ),
             "saranghae\n사랑해\nyeongwonhi\n영원히"
         );
     }
 
     #[test]
     fn prefers_the_studio_take_and_its_timing() {
-        let req = Request { artist: "DragonForce".into(), title: "Fields Of Despair".into(), duration: Duration::from_secs(325), ..Default::default() };
-        let song = |name: &str, hash: &str, duration| KugouSong { name: name.into(), singers: "DragonForce".into(), hash: hash.into(), duration };
-        let songs = kugou_songs_for(&req, &[song("Fields Of Despair (Live)", "live", 331), song("Fields Of Despair", "studio", 325), song("Fields of Despair", "long", 355)]);
+        let req = Request {
+            artist: "DragonForce".into(),
+            title: "Fields Of Despair".into(),
+            duration: Duration::from_secs(325),
+            ..Default::default()
+        };
+        let song = |name: &str, hash: &str, duration| KugouSong {
+            name: name.into(),
+            singers: "DragonForce".into(),
+            hash: hash.into(),
+            duration,
+        };
+        let songs = kugou_songs_for(
+            &req,
+            &[
+                song("Fields Of Despair (Live)", "live", 331),
+                song("Fields Of Despair", "studio", 325),
+                song("Fields of Despair", "long", 355),
+            ],
+        );
         assert!(songs.len() == 2 && songs[0].hash == "studio", "songs = {songs:?}");
-        let cand = |id: &str, name: &str, duration| KugouCandidate { id: id.into(), song: name.into(), singers: "DragonForce".into(), duration, ..Default::default() };
-        let candidate = kugou_pick(&req, &[cand("long", "Fields of Despair", 355000), cand("live", "Fields Of Despair", 331520), cand("studio", "Fields Of Despair", 325172)]);
+        let cand = |id: &str, name: &str, duration| KugouCandidate {
+            id: id.into(),
+            song: name.into(),
+            singers: "DragonForce".into(),
+            duration,
+            ..Default::default()
+        };
+        let candidate = kugou_pick(
+            &req,
+            &[
+                cand("long", "Fields of Despair", 355000),
+                cand("live", "Fields Of Despair", 331520),
+                cand("studio", "Fields Of Despair", 325172),
+            ],
+        );
         assert_eq!(candidate.unwrap().id, "studio");
-        assert!(kugou_pick(&req, &[cand("long", "Fields of Despair", 355000)]).is_none(), "picked lyrics timed for a 355s recording");
+        assert!(
+            kugou_pick(&req, &[cand("long", "Fields of Despair", 355000)]).is_none(),
+            "picked lyrics timed for a 355s recording"
+        );
     }
 }

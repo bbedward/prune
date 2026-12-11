@@ -80,8 +80,7 @@ impl Resampler {
                 self.input[1].drain(..have);
                 r
             } else {
-                self.inner
-                    .process_partial_into_buffer(None::<&[&[f32]]>, &mut self.output, None)
+                self.inner.process_partial_into_buffer(None::<&[&[f32]]>, &mut self.output, None)
             };
             let Ok((_, produced)) = res else { break };
             self.emit(produced, out, expected);
@@ -126,11 +125,7 @@ mod tests {
         for k in [4800usize, 24_000, 48_120] {
             let t = k as f32 / 48_000.0;
             let expect = (t * 100.0 * std::f32::consts::TAU).sin() * 0.5;
-            assert!(
-                (out[k * 2] - expect).abs() < 0.02,
-                "frame {k}: {} vs {expect}",
-                out[k * 2]
-            );
+            assert!((out[k * 2] - expect).abs() < 0.02, "frame {k}: {} vs {expect}", out[k * 2]);
         }
     }
 }

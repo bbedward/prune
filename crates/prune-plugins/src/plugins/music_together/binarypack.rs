@@ -82,11 +82,7 @@ impl Pack {
                     Pack::UInt(u)
                 } else {
                     let f = n.as_f64().unwrap_or(0.0);
-                    if f.fract() == 0.0 && f.abs() < 9.0e18 {
-                        Pack::Int(f as i64)
-                    } else {
-                        Pack::Float(f)
-                    }
+                    if f.fract() == 0.0 && f.abs() < 9.0e18 { Pack::Int(f as i64) } else { Pack::Float(f) }
                 }
             }
             Value::String(s) => Pack::Str(s.clone()),
@@ -364,7 +360,11 @@ impl Dechunker {
         let Some(peer_data) = v.get("__peerData") else { return Ok(Incoming::Data(v)) };
         match peer_data {
             Pack::Nil | Pack::Bool(false) | Pack::Int(0) => Ok(Incoming::Data(v)),
-            Pack::Map(_) => Ok(if matches!(peer_data.get("type"), Some(Pack::Str(t)) if t == "close") { Incoming::Close } else { Incoming::Pending }),
+            Pack::Map(_) => Ok(if matches!(peer_data.get("type"), Some(Pack::Str(t)) if t == "close") {
+                Incoming::Close
+            } else {
+                Incoming::Pending
+            }),
             id => {
                 let id = id.as_f64().ok_or(UnpackError)? as i64;
                 let n = v.get("n").and_then(Pack::as_f64).ok_or(UnpackError)? as usize;
@@ -459,6 +459,9 @@ mod tests {
             }
         }
         assert_eq!(out.unwrap().to_json(), big);
-        assert_eq!(d.handle(&pack(&Pack::from_json(&json!({"__peerData": {"type": "close"}})))).unwrap(), Incoming::Close);
+        assert_eq!(
+            d.handle(&pack(&Pack::from_json(&json!({"__peerData": {"type": "close"}})))).unwrap(),
+            Incoming::Close
+        );
     }
 }

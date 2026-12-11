@@ -34,7 +34,11 @@ pub fn nominal_bitrate(itag: u32) -> Option<u32> {
 /// Only audio-only formats are considered, progressive HTTPS before HLS, originals before DRC
 /// (dynamic-range-compressed) variants and the original language track before dubs. Among those
 /// the preferred codec wins when it is offered at all; then `quality` picks by bitrate.
-pub fn select_format<'a>(formats: &'a [AudioFormat], quality: &Quality, prefer: CodecPreference) -> Option<&'a AudioFormat> {
+pub fn select_format<'a>(
+    formats: &'a [AudioFormat],
+    quality: &Quality,
+    prefer: CodecPreference,
+) -> Option<&'a AudioFormat> {
     // Narrow down step by step, never to nothing.
     let mut pool: Vec<&AudioFormat> = formats.iter().collect();
     narrow(&mut pool, |f| f.protocol == Protocol::Https);
@@ -134,7 +138,10 @@ pub(crate) fn percent_decode(s: &str) -> String {
     while i < b.len() {
         match b[i] {
             b'%' => {
-                let hex = b.get(i + 1..i + 3).and_then(|h| std::str::from_utf8(h).ok()).and_then(|h| u8::from_str_radix(h, 16).ok());
+                let hex = b
+                    .get(i + 1..i + 3)
+                    .and_then(|h| std::str::from_utf8(h).ok())
+                    .and_then(|h| u8::from_str_radix(h, 16).ok());
                 match hex {
                     Some(v) => {
                         out.push(v);

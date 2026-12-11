@@ -12,9 +12,8 @@ fn takes_only_what_the_release_key_signed() {
     // Signed with the real release key by `openssl pkeyutl -sign -rawin`, as the release
     // workflow signs, over the statement of a made-up file.
     let sha = "2ca8fc2218ddba106348c483d3ce4835fbe6ef77cf0332048bf035fc11b9f4e8";
-    let signature = B64
-        .decode("9WjWRoi170xbpAL8bSpXrVLu/H7qyMZz3wxioBtkvron6gBrYxnxCVSsKbVtPgrHdlQXANSuT5sHGJ8Wj9/xAg==")
-        .unwrap();
+    let signature =
+        B64.decode("9WjWRoi170xbpAL8bSpXrVLu/H7qyMZz3wxioBtkvron6gBrYxnxCVSsKbVtPgrHdlQXANSuT5sHGJ8Wj9/xAg==").unwrap();
     let key = B64.decode(PUBLIC_KEY).unwrap();
     let message = statement("0.1.1", "Prune-linux-x86_64.AppImage", sha);
     assert!(verify_signature(message.as_bytes(), &signature, &key));
@@ -23,11 +22,7 @@ fn takes_only_what_the_release_key_signed() {
     for other in [
         statement("0.1.2", "Prune-linux-x86_64.AppImage", sha),
         statement("0.1.1", "Prune-linux-aarch64.AppImage", sha),
-        statement(
-            "0.1.1",
-            "Prune-linux-x86_64.AppImage",
-            &sha.replace('2', "3"),
-        ),
+        statement("0.1.1", "Prune-linux-x86_64.AppImage", &sha.replace('2', "3")),
     ] {
         assert!(!verify_signature(other.as_bytes(), &signature, &key));
     }
@@ -94,13 +89,10 @@ struct Release {
 
 impl Release {
     fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("prune-update-test-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("prune-update-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("release")).unwrap();
-        let pkcs8 =
-            ring::signature::Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new())
-                .unwrap();
+        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&ring::rand::SystemRandom::new()).unwrap();
         let key = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
         Self { dir, key }
     }
@@ -114,28 +106,13 @@ impl Release {
         let asset = default_asset_name().unwrap();
         std::fs::write(self.dir.join("release").join(asset), bytes).unwrap();
         let sha = hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref());
-        let signature = B64.encode(
-            self.key
-                .sign(statement(version, asset, &sha).as_bytes())
-                .as_ref(),
-        );
+        let signature = B64.encode(self.key.sign(statement(version, asset, &sha).as_bytes()).as_ref());
         let manifest = Manifest {
             version: version.into(),
             commit: None,
-            assets: [(
-                asset.to_string(),
-                Asset {
-                    sha256: sha,
-                    signature,
-                },
-            )]
-            .into(),
+            assets: [(asset.to_string(), Asset { sha256: sha, signature })].into(),
         };
-        std::fs::write(
-            self.dir.join("release").join(MANIFEST),
-            serde_json::to_string(&manifest).unwrap(),
-        )
-        .unwrap();
+        std::fs::write(self.dir.join("release").join(MANIFEST), serde_json::to_string(&manifest).unwrap()).unwrap();
     }
 
     fn updater(&self, current: &str, key: &str, target: &Path) -> Updater {
@@ -164,17 +141,10 @@ fn copy_of_prune(dir: &Path, marker: &str) -> (Vec<u8>, PathBuf) {
     std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     std::fs::write(app.join("Contents/MacOS/prune"), marker).unwrap();
     let zip = dir.join(format!("{marker}.zip"));
-    let status = std::process::Command::new("ditto")
-        .args(["-c", "-k", "--keepParent"])
-        .arg(&app)
-        .arg(&zip)
-        .status()
-        .unwrap();
+    let status =
+        std::process::Command::new("ditto").args(["-c", "-k", "--keepParent"]).arg(&app).arg(&zip).status().unwrap();
     assert!(status.success());
-    (
-        std::fs::read(zip).unwrap(),
-        dir.join("Applications/Prune.app"),
-    )
+    (std::fs::read(zip).unwrap(), dir.join("Applications/Prune.app"))
 }
 
 #[cfg(target_os = "macos")]
@@ -184,10 +154,7 @@ fn installed(target: &Path) -> String {
 
 #[cfg(target_os = "linux")]
 fn copy_of_prune(dir: &Path, marker: &str) -> (Vec<u8>, PathBuf) {
-    (
-        marker.as_bytes().to_vec(),
-        dir.join("Applications/prune.AppImage"),
-    )
+    (marker.as_bytes().to_vec(), dir.join("Applications/prune.AppImage"))
 }
 
 #[cfg(target_os = "linux")]
@@ -218,9 +185,7 @@ fn finds_downloads_verifies_and_installs_a_newer_release() {
     let update = updater.check().unwrap().expect("0.1.41 is newer");
     assert_eq!(update.version, "0.1.41");
     let mut fractions = Vec::new();
-    let staged = updater
-        .download(&update, |fraction| fractions.push(fraction))
-        .unwrap();
+    let staged = updater.download(&update, |fraction| fractions.push(fraction)).unwrap();
     assert_eq!(fractions.last().copied(), Some(1.0));
     assert_eq!(installed(&target), "old");
     install::replace(&staged).unwrap();
@@ -229,20 +194,8 @@ fn finds_downloads_verifies_and_installs_a_newer_release() {
     assert_eq!(leftovers, 1, "the staging folder is gone");
 
     // The same version again, or an older one, is no update.
-    assert_eq!(
-        release
-            .updater("0.1.41", &release.public_key(), &target)
-            .check()
-            .unwrap(),
-        None
-    );
-    assert_eq!(
-        release
-            .updater("0.2.0", &release.public_key(), &target)
-            .check()
-            .unwrap(),
-        None
-    );
+    assert_eq!(release.updater("0.1.41", &release.public_key(), &target).check().unwrap(), None);
+    assert_eq!(release.updater("0.2.0", &release.public_key(), &target).check().unwrap(), None);
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -256,17 +209,11 @@ fn refuses_a_download_signed_by_another_key_or_changed() {
     let other = Release::new("other");
     let updater = release.updater("0.1.40", &other.public_key(), &target);
     let update = updater.check().unwrap().unwrap();
-    assert!(matches!(
-        updater.download(&update, |_| {}),
-        Err(Error::Signature)
-    ));
+    assert!(matches!(updater.download(&update, |_| {}), Err(Error::Signature)));
 
     // The real release key didn't sign it either.
     let updater = release.updater("0.1.40", PUBLIC_KEY, &target);
-    assert!(matches!(
-        updater.download(&update, |_| {}),
-        Err(Error::Signature)
-    ));
+    assert!(matches!(updater.download(&update, |_| {}), Err(Error::Signature)));
 
     // The file changed after it was signed.
     let asset = default_asset_name().unwrap();
@@ -274,10 +221,7 @@ fn refuses_a_download_signed_by_another_key_or_changed() {
     changed.push(0);
     std::fs::write(release.dir.join("release").join(asset), changed).unwrap();
     let updater = release.updater("0.1.40", &release.public_key(), &target);
-    assert!(matches!(
-        updater.download(&update, |_| {}),
-        Err(Error::Hash)
-    ));
+    assert!(matches!(updater.download(&update, |_| {}), Err(Error::Hash)));
 
     assert_eq!(installed(&target), "old");
 }

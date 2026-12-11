@@ -17,7 +17,8 @@ struct Payload {
 
 pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
     let query = req.query("s", "a", "al", "d");
-    let payload: Payload = http.get_json("https://lyrics-api.boidu.dev/getLyrics", &query, Duration::from_secs(4)).await?;
+    let payload: Payload =
+        http.get_json("https://lyrics-api.boidu.dev/getLyrics", &query, Duration::from_secs(4)).await?;
     if payload.ttml.is_empty() {
         return Err(Error::NotFound);
     }

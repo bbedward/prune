@@ -28,15 +28,8 @@ impl Ytm {
 
     /// More tracks of a playlist, from a `Playlist::continuation` or a previous page.
     pub async fn playlist_more(&self, continuation: &str) -> Result<Page<Track>> {
-        let (items, continuation) = list(
-            &self
-                .browse_continuation(continuation, Auth::IfSignedIn)
-                .await?,
-        );
-        Ok(Page {
-            items: tracks_of(items),
-            continuation,
-        })
+        let (items, continuation) = list(&self.browse_continuation(continuation, Auth::IfSignedIn).await?);
+        Ok(Page { items: tracks_of(items), continuation })
     }
 
     /// All of a playlist's tracks, following continuations up to `limit` tracks.

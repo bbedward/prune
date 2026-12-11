@@ -3,9 +3,7 @@
 //! (run it under `dbus-run-session -- cargo test`).
 #![cfg(target_os = "linux")]
 
-use prune_core::{
-    ArtistRef, Command, Hub, PlaybackStatus, PlayerEvent, PositionClock, RepeatMode, Thumbnail, Track,
-};
+use prune_core::{ArtistRef, Command, Hub, PlaybackStatus, PlayerEvent, PositionClock, RepeatMode, Thumbnail, Track};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -32,7 +30,11 @@ fn art_server() -> (String, Arc<AtomicUsize>) {
             let _ = s.read(&mut buf);
             std::thread::sleep(Duration::from_millis(300)); // a slow CDN
             let body = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, b'J', b'F', b'I', b'F'];
-            let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let _ = write!(
+                s,
+                "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
             let _ = s.write_all(&body);
         }
     });
@@ -164,7 +166,8 @@ fn mpris_end_to_end() {
 
     let conn = Connection::session().unwrap();
     let sig = signals(&conn, &name);
-    let props = PropertiesProxy::builder(&conn).destination(name.as_str()).unwrap().path(PATH).unwrap().build().unwrap();
+    let props =
+        PropertiesProxy::builder(&conn).destination(name.as_str()).unwrap().path(PATH).unwrap().build().unwrap();
     let player = InterfaceName::from_static_str(PLAYER).unwrap();
     let get = |p: &str| -> OwnedValue { props.get(player.clone(), p).unwrap() };
     let get_i64 = |p: &str| -> i64 { i64::try_from(get(p)).unwrap() };
@@ -265,16 +268,20 @@ fn mpris_end_to_end() {
 
     // OpenUri plays a YouTube link.
     while log.try_recv().is_ok() {}
-    conn.call_method(Some(name.as_str()), PATH, Some(PLAYER), "OpenUri", &("https://music.youtube.com/watch?v=dQw4w9WgXcQ",))
-        .unwrap();
+    conn.call_method(
+        Some(name.as_str()),
+        PATH,
+        Some(PLAYER),
+        "OpenUri",
+        &("https://music.youtube.com/watch?v=dQw4w9WgXcQ",),
+    )
+    .unwrap();
     std::thread::sleep(Duration::from_millis(100));
     match log.try_recv() {
         Ok(Command::PlayTracks { tracks, start: 0, .. }) => assert_eq!(&*tracks[0].id, "dQw4w9WgXcQ"),
         other => panic!("OpenUri sent {other:?}"),
     }
-    assert!(
-        conn.call_method(Some(name.as_str()), PATH, Some(PLAYER), "OpenUri", &("https://example.com/",)).is_err()
-    );
+    assert!(conn.call_method(Some(name.as_str()), PATH, Some(PLAYER), "OpenUri", &("https://example.com/",)).is_err());
 
     assert!(bool::try_from(get("CanSeek")).unwrap());
     assert!(bool::try_from(get("CanGoNext")).unwrap());

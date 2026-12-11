@@ -43,14 +43,8 @@ pub fn target() -> std::result::Result<PathBuf, &'static str> {
     if exe.to_string_lossy().contains("/AppTranslocation/") {
         return Err("macOS runs this copy from a read-only place; move Prune to Applications");
     }
-    let bundle = exe
-        .ancestors()
-        .nth(3)
-        .ok_or("this copy isn't in an app bundle")?;
-    if bundle
-        .extension()
-        .is_none_or(|extension| extension != "app")
-    {
+    let bundle = exe.ancestors().nth(3).ok_or("this copy isn't in an app bundle")?;
+    if bundle.extension().is_none_or(|extension| extension != "app") {
         return Err("this copy isn't in an app bundle");
     }
     Ok(bundle.to_path_buf())
@@ -58,9 +52,7 @@ pub fn target() -> std::result::Result<PathBuf, &'static str> {
 
 /// A fresh staging folder beside `target`.
 pub(crate) fn work_dir(target: &Path) -> Result<PathBuf> {
-    let parent = target
-        .parent()
-        .ok_or(Error::Obstacle("the target has no folder"))?;
+    let parent = target.parent().ok_or(Error::Obstacle("the target has no folder"))?;
     let work = parent.join(format!("{WORK_PREFIX}{}", std::process::id()));
     if work.exists() {
         std::fs::remove_dir_all(&work)?;
@@ -95,12 +87,7 @@ pub(crate) fn unpack(file: &Path, work: &Path) -> Result<PathBuf> {
     #[cfg(target_os = "macos")]
     {
         let unzipped = work.join("unzipped");
-        let status = Command::new("/usr/bin/ditto")
-            .arg("-x")
-            .arg("-k")
-            .arg(file)
-            .arg(&unzipped)
-            .status()?;
+        let status = Command::new("/usr/bin/ditto").arg("-x").arg("-k").arg(file).arg(&unzipped).status()?;
         if !status.success() {
             return Err(Error::NotPrune("it can't be unzipped".into()));
         }
@@ -113,11 +100,9 @@ pub(crate) fn unpack(file: &Path, work: &Path) -> Result<PathBuf> {
     #[cfg(windows)]
     {
         use std::io::Read as _;
-        let mut zip = zip::ZipArchive::new(std::fs::File::open(file)?)
-            .map_err(|error| Error::NotPrune(error.to_string()))?;
-        let mut exe = zip
-            .by_name("prune.exe")
-            .map_err(|_| Error::NotPrune("there is no prune.exe in it".into()))?;
+        let mut zip =
+            zip::ZipArchive::new(std::fs::File::open(file)?).map_err(|error| Error::NotPrune(error.to_string()))?;
+        let mut exe = zip.by_name("prune.exe").map_err(|_| Error::NotPrune("there is no prune.exe in it".into()))?;
         let mut bytes = Vec::new();
         exe.read_to_end(&mut bytes)?;
         let fresh = work.join("prune.exe");
@@ -135,10 +120,10 @@ pub(crate) fn unpack(file: &Path, work: &Path) -> Result<PathBuf> {
 
 /// Puts the staged copy in the target's place, then removes the staging folder.
 pub(crate) fn replace(staged: &Staged) -> Result<()> {
-    let work = staged.path.ancestors().find(|path| {
-        path.file_name()
-            .is_some_and(|name| name.to_string_lossy().starts_with(WORK_PREFIX))
-    });
+    let work = staged
+        .path
+        .ancestors()
+        .find(|path| path.file_name().is_some_and(|name| name.to_string_lossy().starts_with(WORK_PREFIX)));
     let replaced = swap(&staged.path, &staged.target);
     if let Some(work) = work {
         let _ = std::fs::remove_dir_all(work);
@@ -151,20 +136,14 @@ fn swap(fresh: &Path, target: &Path) -> Result<()> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt as _;
     unsafe extern "C" {
-        fn renamex_np(
-            from: *const std::ffi::c_char,
-            to: *const std::ffi::c_char,
-            flags: std::ffi::c_uint,
-        ) -> i32;
+        fn renamex_np(from: *const std::ffi::c_char, to: *const std::ffi::c_char, flags: std::ffi::c_uint) -> i32;
     }
     const RENAME_SWAP: std::ffi::c_uint = 0x2;
     if !target.exists() {
         return Ok(std::fs::rename(fresh, target)?);
     }
-    let from = CString::new(fresh.as_os_str().as_bytes())
-        .map_err(|_| Error::Obstacle("a path has a nul in it"))?;
-    let to = CString::new(target.as_os_str().as_bytes())
-        .map_err(|_| Error::Obstacle("a path has a nul in it"))?;
+    let from = CString::new(fresh.as_os_str().as_bytes()).map_err(|_| Error::Obstacle("a path has a nul in it"))?;
+    let to = CString::new(target.as_os_str().as_bytes()).map_err(|_| Error::Obstacle("a path has a nul in it"))?;
     // SAFETY: both are valid C strings that live through the call.
     if unsafe { renamex_np(from.as_ptr(), to.as_ptr(), RENAME_SWAP) } != 0 {
         return Err(std::io::Error::last_os_error().into());
@@ -216,25 +195,15 @@ pub(crate) fn relaunch(target: &Path) -> Result<()> {
         }
         command
     } else {
-        let open = if cfg!(target_os = "macos") {
-            "exec /usr/bin/open \"$1\""
-        } else {
-            "exec \"$1\""
-        };
+        let open = if cfg!(target_os = "macos") { "exec /usr/bin/open \"$1\"" } else { "exec \"$1\"" };
         let mut command = Command::new("/bin/sh");
         command
             .arg("-c")
-            .arg(format!(
-                "while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; {open}"
-            ))
+            .arg(format!("while kill -0 \"$0\" 2>/dev/null; do sleep 0.2; done; {open}"))
             .arg(&pid)
             .arg(target);
         command
     };
-    command
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
     Ok(())
 }

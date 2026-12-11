@@ -78,12 +78,23 @@ impl Plugin for MusicTogether {
             SettingSpec::status("status", "Status"),
             SettingSpec::action("host", "Host a session", "Start a session; guests join it with your session ID"),
             SettingSpec::text("session_id", "Your session ID", "Share this with guests while you host", ""),
-            SettingSpec::choice("permission", "Guest permission", "What guests may control (Pear's \"Change Control Permission\")", "playlist", PERMISSIONS),
+            SettingSpec::choice(
+                "permission",
+                "Guest permission",
+                "What guests may control (Pear's \"Change Control Permission\")",
+                "playlist",
+                PERMISSIONS,
+            ),
             SettingSpec::text("host_id", "Host ID to join", "The session ID the host shared (Pear or Prune)", ""),
             SettingSpec::action("join", "Join session", "Join the host ID above"),
             SettingSpec::action("disconnect", "Disconnect", "Leave or close the current session"),
             SettingSpec::text("name", "Your name", "Shown to others; empty uses Pear's \"Guest NNNN\"", ""),
-            SettingSpec::text("server", "Signalling server", "PeerJS server (Pear uses PeerJS's cloud server)", signal::CLOUD_SERVER),
+            SettingSpec::text(
+                "server",
+                "Signalling server",
+                "PeerJS server (Pear uses PeerJS's cloud server)",
+                signal::CLOUD_SERVER,
+            ),
         ]
     }
 

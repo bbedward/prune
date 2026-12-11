@@ -13,11 +13,7 @@ pub struct DiskCache {
 
 impl DiskCache {
     pub fn new(dir: impl Into<PathBuf>, max_bytes: u64) -> Self {
-        Self {
-            dir: dir.into(),
-            max_bytes,
-            lock: Mutex::new(()),
-        }
+        Self { dir: dir.into(), max_bytes, lock: Mutex::new(()) }
     }
 
     pub fn dir(&self) -> &Path {
@@ -27,13 +23,7 @@ impl DiskCache {
     fn path(&self, key: &str) -> PathBuf {
         let safe: String = key
             .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
+            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
             .take(120)
             .collect();
         // Different keys that sanitize the same still get different files.
@@ -81,11 +71,7 @@ impl DiskCache {
             .filter(|e| e.path().extension().is_some_and(|x| x == "bin"))
             .filter_map(|e| {
                 let m = e.metadata().ok()?;
-                Some((
-                    m.modified().unwrap_or(SystemTime::UNIX_EPOCH),
-                    m.len(),
-                    e.path(),
-                ))
+                Some((m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len(), e.path()))
             })
             .collect();
         let mut total: u64 = files.iter().map(|f| f.1).sum();

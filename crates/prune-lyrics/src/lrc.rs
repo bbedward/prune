@@ -247,7 +247,14 @@ pub(crate) mod tests {
     pub(crate) fn assert_lines(got: &[Line], want: &[Line]) {
         assert_eq!(got.len(), want.len(), "got {} lines, want {}: {got:?}", got.len(), want.len());
         for (i, (g, w)) in got.iter().zip(want).enumerate() {
-            assert!(nearly(g.start, w.start) && g.text == w.text, "line {i} = {{{} {:?}}}, want {{{} {:?}}}", g.start, g.text, w.start, w.text);
+            assert!(
+                nearly(g.start, w.start) && g.text == w.text,
+                "line {i} = {{{} {:?}}}, want {{{} {:?}}}",
+                g.start,
+                g.text,
+                w.start,
+                w.text
+            );
             assert_eq!(g.words.len(), w.words.len(), "line {i} words = {:?}, want {:?}", g.words, w.words);
             for (j, (gw, ww)) in g.words.iter().zip(&w.words).enumerate() {
                 assert!(
@@ -271,23 +278,51 @@ pub(crate) mod tests {
                 "[00:11.82][01:05.30][02:00.00](Snake Eater)",
                 vec![line(11.82, "(Snake Eater)"), line(65.30, "(Snake Eater)"), line(120.0, "(Snake Eater)")],
             ),
-            ("empty text is an intentional blank", "[00:05.00]\n[00:07.00]After", vec![line(5.0, ""), line(7.0, "After")]),
-            ("unsorted input is sorted", "[00:20.00]Second\n[00:10.00]First", vec![line(10.0, "First"), line(20.0, "Second")]),
-            ("duplicate timestamps keep source order", "[00:10.00]Lead\n[00:10.00]Backing", vec![line(10.0, "Lead"), line(10.0, "Backing")]),
+            (
+                "empty text is an intentional blank",
+                "[00:05.00]\n[00:07.00]After",
+                vec![line(5.0, ""), line(7.0, "After")],
+            ),
+            (
+                "unsorted input is sorted",
+                "[00:20.00]Second\n[00:10.00]First",
+                vec![line(10.0, "First"), line(20.0, "Second")],
+            ),
+            (
+                "duplicate timestamps keep source order",
+                "[00:10.00]Lead\n[00:10.00]Backing",
+                vec![line(10.0, "Lead"), line(10.0, "Backing")],
+            ),
             (
                 "enhanced word timings are preserved",
                 "[00:11.82]<00:11.82>What <00:12.10>a <00:12.50>thrill",
-                vec![wline(11.82, "What a thrill", vec![word(11.82, 12.10, "What "), word(12.10, 12.50, "a "), word(12.50, 0.0, "thrill")])],
+                vec![wline(
+                    11.82,
+                    "What a thrill",
+                    vec![word(11.82, 12.10, "What "), word(12.10, 12.50, "a "), word(12.50, 0.0, "thrill")],
+                )],
             ),
             (
                 "word offsets and repetitions retain spacing and unicode",
                 "[offset:500]\n[00:10][00:20] <00:10>Hello <00:10.250>世<00:10.750>界<00:11> ",
                 vec![
-                    wline(9.5, "Hello 世界", vec![word(9.5, 9.75, "Hello "), word(9.75, 10.25, "世"), word(10.25, 10.5, "界")]),
-                    wline(19.5, "Hello 世界", vec![word(19.5, 19.75, "Hello "), word(19.75, 20.25, "世"), word(20.25, 20.5, "界")]),
+                    wline(
+                        9.5,
+                        "Hello 世界",
+                        vec![word(9.5, 9.75, "Hello "), word(9.75, 10.25, "世"), word(10.25, 10.5, "界")],
+                    ),
+                    wline(
+                        19.5,
+                        "Hello 世界",
+                        vec![word(19.5, 19.75, "Hello "), word(19.75, 20.25, "世"), word(20.25, 20.5, "界")],
+                    ),
                 ],
             ),
-            ("invalid word order falls back to line timing", "[00:10]<00:12>Hello <00:11>world", vec![line(10.0, "Hello world")]),
+            (
+                "invalid word order falls back to line timing",
+                "[00:10]<00:12>Hello <00:11>world",
+                vec![line(10.0, "Hello world")],
+            ),
             (
                 "metadata tags are skipped",
                 "[ar:Cynthia Harrell]\n[ti:Snake Eater]\n[length:03:24]\n[00:11.82]What a thrill",

@@ -189,13 +189,20 @@ mod tests {
             ("<ü>", "<ü>"),
         ] {
             let got = strip_markup(input);
-            assert!(got == want && !MARKUP_OPEN.is_match(got.as_bytes()), "strip_markup({input:?}) = {got:?}, want {want:?}");
+            assert!(
+                got == want && !MARKUP_OPEN.is_match(got.as_bytes()),
+                "strip_markup({input:?}) = {got:?}, want {want:?}"
+            );
         }
     }
 
     #[test]
     fn strip_line_across_words() {
-        let line = Line { text: "a <scr ipt>b <".into(), words: vec![w(1.0, "a <scr "), w(2.0, "ipt>"), w(3.0, "b <")], ..Default::default() };
+        let line = Line {
+            text: "a <scr ipt>b <".into(),
+            words: vec![w(1.0, "a <scr "), w(2.0, "ipt>"), w(3.0, "b <")],
+            ..Default::default()
+        };
         let got = strip_line(line);
         assert_eq!(got, Line { text: "a b <".into(), words: vec![w(1.0, "a "), w(3.0, "b <")], ..Default::default() });
 
@@ -209,20 +216,37 @@ mod tests {
         let client = isolate();
         let words = vec![w(1.0, "<b>hi</b> "), w(2.0, "<img src=x>")];
         let source = words.clone();
-        stub(&client, Arc::new(move |_, _| {
-            let words = source.clone();
-            Box::pin(async move {
-                Ok(Lyrics {
-                    synced: vec![Line { start: 1.0, text: join_words(&words), words, ..Default::default() }],
-                    plain: "<script>hi</script>".into(),
-                    voices: [("v1".to_string(), Voice { name: "<i>Lead</i>".into(), kind: None })].into(),
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                let words = source.clone();
+                Box::pin(async move {
+                    Ok(Lyrics {
+                        synced: vec![Line { start: 1.0, text: join_words(&words), words, ..Default::default() }],
+                        plain: "<script>hi</script>".into(),
+                        voices: [("v1".to_string(), Voice { name: "<i>Lead</i>".into(), kind: None })].into(),
+                        ..Default::default()
+                    })
+                })
+            }),
+        );
+        for _ in 0..2 {
+            let result = client
+                .lookup(&Request {
+                    artist: "a".into(),
+                    title: "b".into(),
+                    providers: Some(vec![Provider::LRCLIB]),
                     ..Default::default()
                 })
-            })
-        }));
-        for _ in 0..2 {
-            let result = client.lookup(&Request { artist: "a".into(), title: "b".into(), providers: Some(vec![Provider::LRCLIB]), ..Default::default() }).await.unwrap();
-            assert!(result.plain == "hi" && result.synced[0].text == "hi " && result.synced[0].words.len() == 1 && result.voices["v1"].name == "Lead", "result={result:?}");
+                .await
+                .unwrap();
+            assert!(
+                result.plain == "hi"
+                    && result.synced[0].text == "hi "
+                    && result.synced[0].words.len() == 1
+                    && result.voices["v1"].name == "Lead",
+                "result={result:?}"
+            );
         }
         assert_eq!(words[0].text, "<b>hi</b> ");
     }
@@ -252,7 +276,8 @@ mod tests {
 
     #[test]
     fn space_after_comma_drops_verbatim_lyricsfile() {
-        let parsed = parse_lyricsfile(b"version: '1.0'\nmetadata: {title: t, artist: a}\nplain: |\n  city,baby\n").unwrap();
+        let parsed =
+            parse_lyricsfile(b"version: '1.0'\nmetadata: {title: t, artist: a}\nplain: |\n  city,baby\n").unwrap();
         let clean = LyricsResult { lyrics: parsed, ..Default::default() }.without_markup();
         let out = String::from_utf8(clean.as_lyricsfile().unwrap()).unwrap();
         assert!(clean.plain == "city, baby\n" && out.contains("city, baby"), "plain={:?} out={out}", clean.plain);

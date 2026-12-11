@@ -10,14 +10,43 @@ use prune_player::{Audio, AudioEvent, BoxError, Catalog, LoadId, Playable, Resol
 use std::sync::Arc;
 use std::time::Instant;
 
-const ARTISTS: [&str; 8] = ["Juniper Coast", "The Quiet Hours", "Mara Vey", "Low Orchard", "Saint Ferro", "Pale Atlas", "Kite Season", "Nora Lune"];
-const WORDS: [&str; 16] = ["Paper", "Satellites", "Golden", "Hour", "Night", "Drive", "Velvet", "Static", "Summer", "Ghosts", "Neon", "Rivers", "Slow", "Motion", "Blue", "Hearts"];
+const ARTISTS: [&str; 8] = [
+    "Juniper Coast",
+    "The Quiet Hours",
+    "Mara Vey",
+    "Low Orchard",
+    "Saint Ferro",
+    "Pale Atlas",
+    "Kite Season",
+    "Nora Lune",
+];
+const WORDS: [&str; 16] = [
+    "Paper",
+    "Satellites",
+    "Golden",
+    "Hour",
+    "Night",
+    "Drive",
+    "Velvet",
+    "Static",
+    "Summer",
+    "Ghosts",
+    "Neon",
+    "Rivers",
+    "Slow",
+    "Motion",
+    "Blue",
+    "Hearts",
+];
 
 fn track(i: usize) -> Track {
     let mut t = Track::new(format!("demo{i:04}"), format!("{} {}", WORDS[i % 16], WORDS[(i * 7 + 3) % 16]));
     let a = ARTISTS[i % ARTISTS.len()];
     t.artists = vec![ArtistRef { id: Some(format!("artist{}", i % ARTISTS.len())), name: a.into() }];
-    t.album = Some(AlbumRef { id: format!("album{}", i % 12), name: format!("{} {}", WORDS[(i + 5) % 16], WORDS[(i + 9) % 16]) });
+    t.album = Some(AlbumRef {
+        id: format!("album{}", i % 12),
+        name: format!("{} {}", WORDS[(i + 5) % 16], WORDS[(i + 9) % 16]),
+    });
     t.duration = Some(150.0 + ((i * 37) % 160) as f64);
     t
 }
@@ -34,7 +63,12 @@ fn album(i: usize) -> AlbumSummary {
 }
 
 fn artist(i: usize) -> ArtistSummary {
-    ArtistSummary { id: format!("artist{i}"), name: ARTISTS[i % 8].into(), thumbnails: vec![], subscribers: Some(format!("{}.{}M subscribers", 1 + i % 4, i % 9)) }
+    ArtistSummary {
+        id: format!("artist{i}"),
+        name: ARTISTS[i % 8].into(),
+        thumbnails: vec![],
+        subscribers: Some(format!("{}.{}M subscribers", 1 + i % 4, i % 9)),
+    }
 }
 
 pub struct DemoApi;
@@ -45,11 +79,22 @@ impl Api for DemoApi {
             Ok(vec![
                 Shelf { title: "Quick picks".into(), items: (0..16).map(|i| Item::Track(track(i))).collect() },
                 Shelf { title: "Albums for you".into(), items: (0..10).map(|i| Item::Album(album(i))).collect() },
-                Shelf { title: "Artists you might like".into(), items: (0..8).map(|i| Item::Artist(artist(i))).collect() },
+                Shelf {
+                    title: "Artists you might like".into(),
+                    items: (0..8).map(|i| Item::Artist(artist(i))).collect(),
+                },
                 Shelf {
                     title: "Mixed for you".into(),
                     items: (0..8)
-                        .map(|i| Item::Playlist(PlaylistSummary { id: format!("RDmix{i}"), name: format!("My Mix {}", i + 1), author: Some("YouTube Music".into()), track_count: Some(50), thumbnails: vec![] }))
+                        .map(|i| {
+                            Item::Playlist(PlaylistSummary {
+                                id: format!("RDmix{i}"),
+                                name: format!("My Mix {}", i + 1),
+                                author: Some("YouTube Music".into()),
+                                track_count: Some(50),
+                                thumbnails: vec![],
+                            })
+                        })
                         .collect(),
                 },
             ])
@@ -57,7 +102,13 @@ impl Api for DemoApi {
         .boxed()
     }
     fn explore(&self) -> BoxFuture<'static, ApiResult<Vec<Shelf>>> {
-        async { Ok(vec![Shelf { title: "New albums & singles".into(), items: (3..13).map(|i| Item::Album(album(i))).collect() }]) }.boxed()
+        async {
+            Ok(vec![Shelf {
+                title: "New albums & singles".into(),
+                items: (3..13).map(|i| Item::Album(album(i))).collect(),
+            }])
+        }
+        .boxed()
     }
     fn search(&self, q: String) -> BoxFuture<'static, ApiResult<SearchPage>> {
         async move {
@@ -72,12 +123,20 @@ impl Api for DemoApi {
         .boxed()
     }
     fn suggestions(&self, q: String) -> BoxFuture<'static, ApiResult<Vec<String>>> {
-        async move { Ok(ARTISTS.iter().filter(|a| a.to_lowercase().contains(&q.to_lowercase())).map(|a| a.to_string()).collect()) }.boxed()
+        async move {
+            Ok(ARTISTS.iter().filter(|a| a.to_lowercase().contains(&q.to_lowercase())).map(|a| a.to_string()).collect())
+        }
+        .boxed()
     }
     fn album(&self, id: String) -> BoxFuture<'static, ApiResult<Album>> {
         async move {
             let n: usize = id.trim_start_matches("album").parse().unwrap_or(0);
-            Ok(Album { summary: album(n), description: None, tracks: (0..11).map(|i| track(n * 11 + i)).collect(), playlist_id: None })
+            Ok(Album {
+                summary: album(n),
+                description: None,
+                tracks: (0..11).map(|i| track(n * 11 + i)).collect(),
+                playlist_id: None,
+            })
         }
         .boxed()
     }
@@ -100,7 +159,13 @@ impl Api for DemoApi {
     fn playlist(&self, id: String) -> BoxFuture<'static, ApiResult<Playlist>> {
         async move {
             Ok(Playlist {
-                summary: PlaylistSummary { id: id.clone(), name: "My Mix".into(), author: Some("YouTube Music".into()), track_count: Some(25), thumbnails: vec![] },
+                summary: PlaylistSummary {
+                    id: id.clone(),
+                    name: "My Mix".into(),
+                    author: Some("YouTube Music".into()),
+                    track_count: Some(25),
+                    thumbnails: vec![],
+                },
                 description: None,
                 tracks: (40..65).map(track).collect(),
                 continuation: None,
@@ -113,8 +178,22 @@ impl Api for DemoApi {
     }
     fn lyrics(&self, _video_id: String) -> BoxFuture<'static, ApiResult<Option<Lyrics>>> {
         async {
-            let lines = ["Paper satellites over the bay", "We were golden in the slow motion", "Hold the static, let it play", "Every river finds the ocean", "", "Neon ghosts on the night drive home", "Velvet hours that we never owned"];
-            Ok(Some(Lyrics::Synced(lines.iter().enumerate().map(|(i, l)| LyricLine { start: 8.0 + i as f64 * 4.5, text: (*l).into() }).collect())))
+            let lines = [
+                "Paper satellites over the bay",
+                "We were golden in the slow motion",
+                "Hold the static, let it play",
+                "Every river finds the ocean",
+                "",
+                "Neon ghosts on the night drive home",
+                "Velvet hours that we never owned",
+            ];
+            Ok(Some(Lyrics::Synced(
+                lines
+                    .iter()
+                    .enumerate()
+                    .map(|(i, l)| LyricLine { start: 8.0 + i as f64 * 4.5, text: (*l).into() })
+                    .collect(),
+            )))
         }
         .boxed()
     }
@@ -154,7 +233,15 @@ pub struct DemoResolve;
 impl Resolve for DemoResolve {
     fn resolve(&self, video_id: Arc<str>) -> BoxFuture<'static, Result<Playable, BoxError>> {
         async move {
-            Ok(Playable { url: format!("demo://{video_id}"), video_id, headers: vec![], content_length: None, codec: "opus".into(), duration: None, loudness_db: None })
+            Ok(Playable {
+                url: format!("demo://{video_id}"),
+                video_id,
+                headers: vec![],
+                content_length: None,
+                codec: "opus".into(),
+                duration: None,
+                loudness_db: None,
+            })
         }
         .boxed()
     }
@@ -178,7 +265,17 @@ pub struct SilentAudio {
 impl SilentAudio {
     pub fn new() -> Self {
         let (tx, rx) = unbounded();
-        Self { tx, rx, next: 0, current: None, pos: 0.0, anchor: Instant::now(), playing: false, rate: 1.0, duration: 0.0 }
+        Self {
+            tx,
+            rx,
+            next: 0,
+            current: None,
+            pos: 0.0,
+            anchor: Instant::now(),
+            playing: false,
+            rate: 1.0,
+            duration: 0.0,
+        }
     }
 
     fn now(&self) -> f64 {

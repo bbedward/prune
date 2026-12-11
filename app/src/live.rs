@@ -105,10 +105,16 @@ impl Api for YtmApi {
             let e = y.explore().await.map_err(err)?;
             let mut shelves = Vec::new();
             if !e.new_albums.is_empty() {
-                shelves.push(Shelf { title: "New albums & singles".into(), items: e.new_albums.into_iter().map(Item::Album).collect() });
+                shelves.push(Shelf {
+                    title: "New albums & singles".into(),
+                    items: e.new_albums.into_iter().map(Item::Album).collect(),
+                });
             }
             if !e.new_videos.is_empty() {
-                shelves.push(Shelf { title: "New music videos".into(), items: e.new_videos.into_iter().map(Item::Track).collect() });
+                shelves.push(Shelf {
+                    title: "New music videos".into(),
+                    items: e.new_videos.into_iter().map(Item::Track).collect(),
+                });
             }
             shelves.extend(e.charts);
             Ok(shelves)
@@ -156,7 +162,13 @@ impl Api for YtmApi {
             if !y.is_signed_in().await {
                 return Ok(LibraryPage::default());
             }
-            let (pl, al, ar, liked, hist) = tokio::join!(y.library_playlists(), y.library_albums(), y.library_artists(), y.liked_songs(), y.history());
+            let (pl, al, ar, liked, hist) = tokio::join!(
+                y.library_playlists(),
+                y.library_albums(),
+                y.library_artists(),
+                y.liked_songs(),
+                y.history()
+            );
             Ok(LibraryPage {
                 playlists: pl.unwrap_or_default().into_iter().map(Item::Playlist).collect(),
                 albums: al.unwrap_or_default().into_iter().map(Item::Album).collect(),

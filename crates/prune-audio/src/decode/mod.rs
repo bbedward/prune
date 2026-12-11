@@ -45,11 +45,7 @@ impl From<SymError> for DecodeError {
                 if let Some(src) = io.get_ref().and_then(|r| r.downcast_ref::<SourceError>()) {
                     return DecodeError::Source(src.clone());
                 }
-                if io.to_string() == INTERRUPTED {
-                    DecodeError::Interrupted
-                } else {
-                    DecodeError::Io(io.to_string())
-                }
+                if io.to_string() == INTERRUPTED { DecodeError::Interrupted } else { DecodeError::Io(io.to_string()) }
             }
             SymError::Unsupported(m) => DecodeError::Unsupported(m.into()),
             other => DecodeError::Format(other.to_string()),
@@ -59,10 +55,7 @@ impl From<SymError> for DecodeError {
 
 enum Codec {
     Opus(Box<OpusDecoder>),
-    Sym {
-        dec: Box<dyn Decoder>,
-        buf: Option<SampleBuffer<f32>>,
-    },
+    Sym { dec: Box<dyn Decoder>, buf: Option<SampleBuffer<f32>> },
 }
 
 pub struct TrackDecoder {
@@ -138,25 +131,16 @@ fn probe(reader: &SourceReader, hint: CodecHint) -> Result<Box<dyn FormatReader>
     // See SourceReader::seekable_flag: fragmented MP4 probes as unseekable.
     seekable.store(!mp4, Ordering::Relaxed);
     let mss = MediaSourceStream::new(Box::new(fresh), MediaSourceStreamOptions::default());
-    let opts = FormatOptions {
-        enable_gapless: true,
-        ..Default::default()
-    };
-    let probed =
-        symphonia::default::get_probe().format(&h, mss, &opts, &MetadataOptions::default());
+    let opts = FormatOptions { enable_gapless: true, ..Default::default() };
+    let probed = symphonia::default::get_probe().format(&h, mss, &opts, &MetadataOptions::default());
     seekable.store(true, Ordering::Relaxed);
     match probed {
         Ok(p) => Ok(p.format),
         Err(e) if mp4 => {
             // A regular MP4 with its moov atom at the end needs a seekable probe.
             tracing::debug!("unseekable MP4 probe failed ({e}); retrying seekable");
-            let mss = MediaSourceStream::new(
-                Box::new(reader.clone()),
-                MediaSourceStreamOptions::default(),
-            );
-            Ok(symphonia::default::get_probe()
-                .format(&h, mss, &opts, &MetadataOptions::default())?
-                .format)
+            let mss = MediaSourceStream::new(Box::new(reader.clone()), MediaSourceStreamOptions::default());
+            Ok(symphonia::default::get_probe().format(&h, mss, &opts, &MetadataOptions::default())?.format)
         }
         Err(e) => Err(e.into()),
     }
@@ -169,12 +153,7 @@ impl TrackDecoder {
         let track = format
             .default_track()
             .filter(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-            .or_else(|| {
-                format
-                    .tracks()
-                    .iter()
-                    .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-            })
+            .or_else(|| format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL))
             .ok_or_else(|| DecodeError::Unsupported("no audio track".into()))?;
         let params = track.codec_params.clone();
         let track_id = track.id;
@@ -184,32 +163,23 @@ impl TrackDecoder {
             (Codec::Opus(Box::new(dec)), 48_000, delay)
         } else {
             let dec = symphonia::default::get_codecs().make(&params, &DecoderOptions::default())?;
-            let rate = params
-                .sample_rate
-                .ok_or_else(|| DecodeError::Format("stream has no sample rate".into()))?;
-            let priming = if is_mp4(&reader) {
-                mp4_priming(&reader).unwrap_or(0)
-            } else {
-                0
-            };
-            (
-                Codec::Sym { dec, buf: None },
-                rate,
-                priming as f64 / f64::from(rate),
-            )
+            let rate = params.sample_rate.ok_or_else(|| DecodeError::Format("stream has no sample rate".into()))?;
+            let priming = if is_mp4(&reader) { mp4_priming(&reader).unwrap_or(0) } else { 0 };
+            (Codec::Sym { dec, buf: None }, rate, priming as f64 / f64::from(rate))
         };
         let duration = match (params.n_frames, params.time_base) {
             (Some(n), Some(tb)) if n > 0 => Some(time_secs(tb.calc_time(n))),
             (Some(n), None) if n > 0 => Some(n as f64 / f64::from(src_rate)),
             _ => None,
         };
-        let resampler = if src_rate != out_rate {
-            Some(Resampler::new(src_rate, out_rate).ok_or_else(|| {
-                DecodeError::Unsupported(format!("can't resample {src_rate} Hz to {out_rate} Hz"))
-            })?)
-        } else {
-            None
-        };
+        let resampler =
+            if src_rate != out_rate {
+                Some(Resampler::new(src_rate, out_rate).ok_or_else(|| {
+                    DecodeError::Unsupported(format!("can't resample {src_rate} Hz to {out_rate} Hz"))
+                })?)
+            } else {
+                None
+            };
         Ok(Self {
             reader,
             hint,
@@ -257,16 +227,9 @@ impl TrackDecoder {
             // Seeking home: rebuild so we start exactly like a fresh open.
             return self.rebuild_at(0.0);
         }
-        let preroll = if matches!(self.codec, Codec::Opus(_)) {
-            0.08
-        } else {
-            0.0
-        };
+        let preroll = if matches!(self.codec, Codec::Opus(_)) { 0.08 } else { 0.0 };
         let to = (target - preroll).max(0.0);
-        match self
-            .format
-            .seek(SeekMode::Accurate, seek_to(to, self.track_id))
-        {
+        match self.format.seek(SeekMode::Accurate, seek_to(to, self.track_id)) {
             Ok(_) => Ok(()),
             Err(SymError::SeekError(_)) if self.duration.is_some_and(|d| target >= d) => {
                 self.eos = true;
@@ -282,10 +245,7 @@ impl TrackDecoder {
     fn rebuild_at(&mut self, to: f64) -> Result<(), DecodeError> {
         self.format = probe(&self.reader, self.hint)?;
         if to > 0.0 {
-            match self
-                .format
-                .seek(SeekMode::Accurate, seek_to(to, self.track_id))
-            {
+            match self.format.seek(SeekMode::Accurate, seek_to(to, self.track_id)) {
                 Ok(_) => {}
                 Err(SymError::SeekError(_)) => self.eos = true,
                 Err(e) => return Err(e.into()),
@@ -321,11 +281,7 @@ impl TrackDecoder {
                     r.flush(out);
                 }
                 self.advance(out.len() - start_len);
-                return Ok(if out.len() > start_len {
-                    Some(pos_before)
-                } else {
-                    None
-                });
+                return Ok(if out.len() > start_len { Some(pos_before) } else { None });
             }
             Err(SymError::ResetRequired) => {
                 self.reset_codec();
@@ -338,9 +294,7 @@ impl TrackDecoder {
         }
         let pkt_time = self
             .time_base
-            .map_or(packet.ts() as f64 / f64::from(self.src_rate), |tb| {
-                time_secs(tb.calc_time(packet.ts()))
-            });
+            .map_or(packet.ts() as f64 / f64::from(self.src_rate), |tb| time_secs(tb.calc_time(packet.ts())));
 
         self.scratch.clear();
         let mut first_time = pkt_time - self.codec_delay;
@@ -353,10 +307,7 @@ impl TrackDecoder {
                 Ok(audio) => {
                     let spec = *audio.spec();
                     let frames = audio.frames();
-                    if buf
-                        .as_ref()
-                        .is_none_or(|b| b.capacity() < frames * spec.channels.count())
-                    {
+                    if buf.as_ref().is_none_or(|b| b.capacity() < frames * spec.channels.count()) {
                         *buf = Some(SampleBuffer::new(audio.capacity() as u64, spec));
                     }
                     let b = buf.as_mut().expect("just set");
@@ -365,12 +316,7 @@ impl TrackDecoder {
                     let trim_start = (packet.trim_start() as usize).min(frames);
                     let trim_end = (packet.trim_end() as usize).min(frames - trim_start);
                     first_time += trim_start as f64 / f64::from(self.src_rate);
-                    for f in b
-                        .samples()
-                        .chunks_exact(ch)
-                        .skip(trim_start)
-                        .take(frames - trim_start - trim_end)
-                    {
+                    for f in b.samples().chunks_exact(ch).skip(trim_start).take(frames - trim_start - trim_end) {
                         let l = f[0];
                         let r = if ch > 1 { f[1] } else { l };
                         self.scratch.push(if l.is_finite() { l } else { 0.0 });
@@ -389,9 +335,7 @@ impl TrackDecoder {
         let mut skip = 0usize;
         if let Some(target) = self.discard_until {
             let frames = self.scratch.len() / 2;
-            let k = ((target - first_time) * f64::from(self.src_rate))
-                .ceil()
-                .max(0.0) as usize;
+            let k = ((target - first_time) * f64::from(self.src_rate)).ceil().max(0.0) as usize;
             if k >= frames {
                 return Ok(Some(pos_before));
             }
@@ -420,10 +364,7 @@ impl TrackDecoder {
 }
 
 fn seek_to(secs: f64, track_id: u32) -> SeekTo {
-    SeekTo::Time {
-        time: Time::from(secs),
-        track_id: Some(track_id),
-    }
+    SeekTo::Time { time: Time::from(secs), track_id: Some(track_id) }
 }
 
 fn time_secs(t: Time) -> f64 {

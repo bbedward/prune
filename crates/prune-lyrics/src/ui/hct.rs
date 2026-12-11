@@ -91,7 +91,11 @@ fn tone_from_y(y: f64) -> f64 {
 
 fn linearized(channel: f64) -> f64 {
     let normalized = channel / 255.0;
-    if normalized <= 0.040449936 { normalized / 12.92 * 100.0 } else { ((normalized + 0.055) / 1.055).powf(2.4) * 100.0 }
+    if normalized <= 0.040449936 {
+        normalized / 12.92 * 100.0
+    } else {
+        ((normalized + 0.055) / 1.055).powf(2.4) * 100.0
+    }
 }
 
 fn delinearized(channel: f64) -> f64 {
@@ -396,7 +400,12 @@ mod tests {
     fn matches_dcommon_hct_js() {
         // Reference values from DCommon's Hct.js run under node.
         let h = to_hct([0x42 as f64 / 255.0, 0x85 as f64 / 255.0, 0xF4 as f64 / 255.0]);
-        assert!((h.hue - 265.97939535792614).abs() < 1e-9 && (h.chroma - 62.26911127457102).abs() < 1e-9 && (h.tone - 56.55034873735502).abs() < 1e-9, "{h:?}");
+        assert!(
+            (h.hue - 265.97939535792614).abs() < 1e-9
+                && (h.chroma - 62.26911127457102).abs() < 1e-9
+                && (h.tone - 56.55034873735502).abs() < 1e-9,
+            "{h:?}"
+        );
         let c = from_hct(30.0, 60.0, 70.0);
         assert_eq!(c.map(|v| (v * 255.0).round()), [255.0, 138.0, 115.0]);
         assert!((lighter_tone(20.0, 4.5) - 62.86602448744208).abs() < 1e-9);

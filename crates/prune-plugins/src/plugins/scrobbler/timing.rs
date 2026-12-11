@@ -43,7 +43,11 @@ pub enum Output {
     NowPlaying(Arc<Track>, Option<f64>),
     /// `started_at`: unix seconds when this play started, which is what both Last.fm and
     /// ListenBrainz want as the listen timestamp.
-    Scrobble { track: Arc<Track>, duration: Option<f64>, started_at: u64 },
+    Scrobble {
+        track: Arc<Track>,
+        duration: Option<f64>,
+        started_at: u64,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -93,7 +97,8 @@ impl Timer {
     fn begin(&mut self, track: Arc<Track>, duration: Option<f64>, wall: u64, out: &mut Vec<Output>) {
         let started_at = self.playing.then_some(wall);
         let eligible = self.eligible(&track);
-        self.cur = Some(Play { track: track.clone(), duration, listened: 0.0, started_at, scrobbled: false, ended: false });
+        self.cur =
+            Some(Play { track: track.clone(), duration, listened: 0.0, started_at, scrobbled: false, ended: false });
         if self.playing && eligible {
             out.push(Output::NowPlaying(track, duration));
         }
@@ -157,7 +162,11 @@ impl Timer {
         let Some(th) = threshold(p.duration) else { return };
         if p.listened + 1e-6 >= th {
             p.scrobbled = true;
-            out.push(Output::Scrobble { track: p.track.clone(), duration: p.duration, started_at: p.started_at.unwrap_or(0) });
+            out.push(Output::Scrobble {
+                track: p.track.clone(),
+                duration: p.duration,
+                started_at: p.started_at.unwrap_or(0),
+            });
         }
     }
 }

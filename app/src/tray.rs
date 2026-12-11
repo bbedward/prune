@@ -67,10 +67,10 @@ pub fn install<S: 'static>(handle: AppHandle<S>) -> Option<Arc<Mutex<Option<Tray
         .name("prune-tray".into())
         .spawn(move || {
             for ev in rx {
-                if matches!(ev, PlayerEvent::TrackChanged(_) | PlayerEvent::StatusChanged(_)) {
-                    if let Some(t) = slot2.lock().as_ref() {
-                        t.set_menu(menu());
-                    }
+                if matches!(ev, PlayerEvent::TrackChanged(_) | PlayerEvent::StatusChanged(_))
+                    && let Some(t) = slot2.lock().as_ref()
+                {
+                    t.set_menu(menu());
                 }
             }
         })

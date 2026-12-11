@@ -18,8 +18,8 @@ pub mod output;
 pub mod source;
 
 pub use dsp::{
-    AudioProcessor, ChainError, Compressor, CompressorHandle, CompressorParams, EQ_BANDS,
-    EQ_FREQUENCIES, EqPreset, Equalizer, EqualizerHandle, Limiter, ProcessorChain,
+    AudioProcessor, ChainError, Compressor, CompressorHandle, CompressorParams, EQ_BANDS, EQ_FREQUENCIES, EqPreset,
+    Equalizer, EqualizerHandle, Limiter, ProcessorChain,
 };
 pub use engine::Engine;
 pub use output::analyser::Analyser;
@@ -57,11 +57,7 @@ impl StreamSource {
     pub fn new(url: impl Into<String>) -> Self {
         let url = url.into();
         let codec = guess_codec(&url);
-        Self {
-            url,
-            codec,
-            ..Default::default()
-        }
+        Self { url, codec, ..Default::default() }
     }
 }
 
@@ -70,8 +66,7 @@ fn guess_codec(url: &str) -> CodecHint {
     let path = lower.split('?').next().unwrap_or("");
     if path.ends_with(".webm") || path.ends_with(".opus") || lower.contains("mime=audio%2fwebm") {
         CodecHint::Opus
-    } else if path.ends_with(".m4a") || path.ends_with(".mp4") || lower.contains("mime=audio%2fmp4")
-    {
+    } else if path.ends_with(".m4a") || path.ends_with(".mp4") || lower.contains("mime=audio%2fmp4") {
         CodecHint::Aac
     } else {
         CodecHint::Unknown
@@ -163,10 +158,7 @@ pub struct CrossfadeConfig {
 
 impl Default for CrossfadeConfig {
     fn default() -> Self {
-        Self {
-            duration: 5.0,
-            curve: CrossfadeCurve::EqualPower,
-        }
+        Self { duration: 5.0, curve: CrossfadeCurve::EqualPower }
     }
 }
 
@@ -183,11 +175,7 @@ pub struct SkipSilenceConfig {
 
 impl Default for SkipSilenceConfig {
     fn default() -> Self {
-        Self {
-            threshold_db: -50.0,
-            min_duration: 0.3,
-            only_beginning: false,
-        }
+        Self { threshold_db: -50.0, min_duration: 0.3, only_beginning: false }
     }
 }
 
@@ -277,8 +265,7 @@ mod tests {
         assert_eq!(StreamSource::new("/tmp/a.webm").codec, CodecHint::Opus);
         assert_eq!(StreamSource::new("file:///tmp/a.m4a").codec, CodecHint::Aac);
         assert_eq!(
-            StreamSource::new("https://x.googlevideo.com/videoplayback?itag=251&mime=audio%2Fwebm")
-                .codec,
+            StreamSource::new("https://x.googlevideo.com/videoplayback?itag=251&mime=audio%2Fwebm").codec,
             CodecHint::Opus
         );
     }

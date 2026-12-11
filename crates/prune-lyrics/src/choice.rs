@@ -11,7 +11,13 @@ pub(crate) fn choice_of(result: &LyricsResult) -> Choice {
     attribution.name = strip_markup(&attribution.name);
     attribution.text = strip_markup(&attribution.text);
     attribution.contributor = strip_markup(&attribution.contributor);
-    Choice { source: result.source.clone(), attribution, sync: result.lyrics.sync(), instrumental: result.lyrics.instrumental, problem: None }
+    Choice {
+        source: result.source.clone(),
+        attribution,
+        sync: result.lyrics.sync(),
+        instrumental: result.lyrics.instrumental,
+        problem: None,
+    }
 }
 
 /// Not keyed by the cache version and not a .json file, so a cache format bump and pruning both
@@ -36,19 +42,34 @@ mod tests {
     async fn choices_list_every_source_with_lyrics() {
         let client = isolate();
         let grace = client.sync_grace();
-        stub(&client, Arc::new(move |provider, _| {
-            Box::pin(async move {
-                match provider.as_str() {
-                    "betterlyrics" => Ok(Lyrics { synced: vec![Line { start: 1.0, text: "word".into(), words: vec![Word { start: 1.0, end: 0.0, text: "word".into() }], ..Default::default() }], ..Default::default() }),
-                    "kugou" => Ok(Lyrics { synced: vec![Line { start: 1.0, text: "another cut".into(), ..Default::default() }], duration_ms: 190_000, ..Default::default() }),
-                    "lrclib" => {
-                        tokio::time::sleep(grace * 20).await;
-                        Ok(Lyrics { plain: "slower than the lookup grace".into(), ..Default::default() })
+        stub(
+            &client,
+            Arc::new(move |provider, _| {
+                Box::pin(async move {
+                    match provider.as_str() {
+                        "betterlyrics" => Ok(Lyrics {
+                            synced: vec![Line {
+                                start: 1.0,
+                                text: "word".into(),
+                                words: vec![Word { start: 1.0, end: 0.0, text: "word".into() }],
+                                ..Default::default()
+                            }],
+                            ..Default::default()
+                        }),
+                        "kugou" => Ok(Lyrics {
+                            synced: vec![Line { start: 1.0, text: "another cut".into(), ..Default::default() }],
+                            duration_ms: 190_000,
+                            ..Default::default()
+                        }),
+                        "lrclib" => {
+                            tokio::time::sleep(grace * 20).await;
+                            Ok(Lyrics { plain: "slower than the lookup grace".into(), ..Default::default() })
+                        }
+                        _ => Err(crate::Error::NotFound),
                     }
-                    _ => Err(crate::Error::NotFound),
-                }
-            })
-        }));
+                })
+            }),
+        );
         let dir = tempfile::tempdir().unwrap();
         let req = Request {
             artist: "Artist".into(),
@@ -61,10 +82,34 @@ mod tests {
         let choices = client.choices(&req).await.unwrap();
         let attribution = |p: &Provider| client.source_attribution(p);
         let want = vec![
-            Choice { source: Provider::SIDECAR, attribution: Default::default(), sync: Sync::Line, instrumental: false, problem: None },
-            Choice { source: Provider::BETTER_LYRICS, attribution: attribution(&Provider::BETTER_LYRICS), sync: Sync::Word, instrumental: false, problem: None },
-            Choice { source: Provider::KUGOU, attribution: attribution(&Provider::KUGOU), sync: Sync::Line, instrumental: false, problem: Some(Problem::Length) },
-            Choice { source: Provider::LRCLIB, attribution: attribution(&Provider::LRCLIB), sync: Sync::None, instrumental: false, problem: None },
+            Choice {
+                source: Provider::SIDECAR,
+                attribution: Default::default(),
+                sync: Sync::Line,
+                instrumental: false,
+                problem: None,
+            },
+            Choice {
+                source: Provider::BETTER_LYRICS,
+                attribution: attribution(&Provider::BETTER_LYRICS),
+                sync: Sync::Word,
+                instrumental: false,
+                problem: None,
+            },
+            Choice {
+                source: Provider::KUGOU,
+                attribution: attribution(&Provider::KUGOU),
+                sync: Sync::Line,
+                instrumental: false,
+                problem: Some(Problem::Length),
+            },
+            Choice {
+                source: Provider::LRCLIB,
+                attribution: attribution(&Provider::LRCLIB),
+                sync: Sync::None,
+                instrumental: false,
+                problem: None,
+            },
         ];
         assert_eq!(choices, want);
     }
@@ -72,15 +117,21 @@ mod tests {
     #[tokio::test]
     async fn chosen_source_outranks_sidecar_and_ranking() {
         let client = isolate();
-        stub(&client, Arc::new(|provider, _| {
-            Box::pin(async move {
-                match provider.as_str() {
-                    "betterlyrics" => Ok(Lyrics { synced: vec![Line { start: 1.0, text: "ranked first".into(), ..Default::default() }], ..Default::default() }),
-                    "lrclib" => Ok(Lyrics { plain: "ranked last".into(), ..Default::default() }),
-                    _ => Err(crate::Error::NotFound),
-                }
-            })
-        }));
+        stub(
+            &client,
+            Arc::new(|provider, _| {
+                Box::pin(async move {
+                    match provider.as_str() {
+                        "betterlyrics" => Ok(Lyrics {
+                            synced: vec![Line { start: 1.0, text: "ranked first".into(), ..Default::default() }],
+                            ..Default::default()
+                        }),
+                        "lrclib" => Ok(Lyrics { plain: "ranked last".into(), ..Default::default() }),
+                        _ => Err(crate::Error::NotFound),
+                    }
+                })
+            }),
+        );
         let dir = tempfile::tempdir().unwrap();
         let req = Request {
             artist: "Artist".into(),

@@ -7,14 +7,16 @@
 //! yt-dlp is installed into `$PRUNE_RESOLVE_LIVE_DIR` (default: `$TMPDIR/prune-resolve-live`) on
 //! first run and reused after that.
 
-use prune_resolve::{CodecPreference, Quality, Resolver, ResolverConfig, ResolvedStream};
+use prune_resolve::{CodecPreference, Quality, ResolvedStream, Resolver, ResolverConfig};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 const ID: &str = "LUjGtyYEi90";
 
 fn data_dir() -> PathBuf {
-    std::env::var_os("PRUNE_RESOLVE_LIVE_DIR").map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("prune-resolve-live"))
+    std::env::var_os("PRUNE_RESOLVE_LIVE_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("prune-resolve-live"))
 }
 
 /// GETs `url` with the stream's headers; returns (status, body length).

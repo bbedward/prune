@@ -65,11 +65,13 @@ fn parse_format(f: &Value, now: SystemTime) -> Option<AudioFormat> {
         Some(a) => format!("{base_mime}; codecs=\"{a}\""),
         None => base_mime,
     };
-    let kbps = f.get("abr").and_then(Value::as_f64).filter(|b| *b > 0.0).or_else(|| f.get("tbr").and_then(Value::as_f64).filter(|b| *b > 0.0));
-    let content_length = f
-        .get("filesize")
-        .and_then(Value::as_u64)
-        .or_else(|| url_param(&url, "clen").and_then(|s| s.parse().ok()));
+    let kbps = f
+        .get("abr")
+        .and_then(Value::as_f64)
+        .filter(|b| *b > 0.0)
+        .or_else(|| f.get("tbr").and_then(Value::as_f64).filter(|b| *b > 0.0));
+    let content_length =
+        f.get("filesize").and_then(Value::as_u64).or_else(|| url_param(&url, "clen").and_then(|s| s.parse().ok()));
     let duration = url_param(&url, "dur").and_then(|s| s.parse::<f64>().ok()).filter(|d| *d > 0.0);
     let expires_at = parse_expire(&url).unwrap_or(now + DEFAULT_LIFETIME);
     let available_at = f.get("available_at").and_then(Value::as_u64).map(from_unix_secs);
@@ -126,7 +128,15 @@ pub fn classify_error(msg: &str) -> ResolveError {
     let has = |s: &str| l.contains(s);
     if has("not a bot") || has("confirm you") && has("bot") {
         ResolveError::Blocked(msg.to_owned())
-    } else if has("confirm your age") || has("age-restricted") || has("age restricted") || has("members-only") || has("join this channel") || has("channel's members") || has("requires payment") || has("premium members") {
+    } else if has("confirm your age")
+        || has("age-restricted")
+        || has("age restricted")
+        || has("members-only")
+        || has("join this channel")
+        || has("channel's members")
+        || has("requires payment")
+        || has("premium members")
+    {
         ResolveError::LoginRequired(msg.to_owned())
     } else if has("video unavailable")
         || has("video is unavailable")
@@ -176,7 +186,9 @@ pub fn parse_player_dump(text: &str) -> Option<PlayerLoudness> {
     let mut per_itag = HashMap::new();
     for key in ["/streamingData/adaptiveFormats", "/streamingData/formats"] {
         for f in v.pointer(key).and_then(Value::as_array).into_iter().flatten() {
-            if let (Some(itag), Some(db)) = (f.get("itag").and_then(Value::as_u64), f.get("loudnessDb").and_then(Value::as_f64)) {
+            if let (Some(itag), Some(db)) =
+                (f.get("itag").and_then(Value::as_u64), f.get("loudnessDb").and_then(Value::as_f64))
+            {
                 per_itag.entry(itag as u32).or_insert(db as f32);
             }
         }

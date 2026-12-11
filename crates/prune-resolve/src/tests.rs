@@ -90,7 +90,13 @@ fn premium_drc_and_dubs() {
     // Premium's 256k Opus.
     i.formats.push(AudioFormat { itag: 774, format_id: "774".into(), bitrate: Some(256_000), ..base.clone() });
     // A DRC variant with a higher reported bitrate must not win.
-    i.formats.push(AudioFormat { itag: 251, format_id: "251-drc".into(), bitrate: Some(300_000), drc: true, ..base.clone() });
+    i.formats.push(AudioFormat {
+        itag: 251,
+        format_id: "251-drc".into(),
+        bitrate: Some(300_000),
+        drc: true,
+        ..base.clone()
+    });
     assert_eq!(pick(&i, Quality::Best, CodecPreference::Opus), 774);
     assert_eq!(pick(&i, Quality::High, CodecPreference::Opus), 251);
     let best = select_format(&i.formats, &Quality::High, CodecPreference::Opus).unwrap();
@@ -116,9 +122,17 @@ fn expiry_parsing() {
     assert_eq!(f.expires_at, from_unix_secs(1_797_036_641));
     assert_eq!(i.expires_at(), Some(from_unix_secs(1_797_036_641)));
 
-    assert_eq!(parse_expire("https://x.googlevideo.com/videoplayback?expire=1797036392&ei=a&itag=251"), Some(from_unix_secs(1_797_036_392)));
+    assert_eq!(
+        parse_expire("https://x.googlevideo.com/videoplayback?expire=1797036392&ei=a&itag=251"),
+        Some(from_unix_secs(1_797_036_392))
+    );
     assert_eq!(parse_expire("https://x/videoplayback?ei=a&expire=1797036392"), Some(from_unix_secs(1_797_036_392)));
-    assert_eq!(parse_expire("https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797036392/ei/x/file/index.m3u8"), Some(from_unix_secs(1_797_036_392)));
+    assert_eq!(
+        parse_expire(
+            "https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797036392/ei/x/file/index.m3u8"
+        ),
+        Some(from_unix_secs(1_797_036_392))
+    );
     assert_eq!(parse_expire("https://x/videoplayback?itag=251"), None);
     assert_eq!(parse_expire("https://x/videoplayback?expire=soon"), None);
     // "expired=" isn't "expire=".
@@ -166,8 +180,14 @@ fn yt_dlp_errors() {
     assert!(matches!(classify_error(&e["xxxxxxxxxxx"]), ResolveError::Unavailable(_)));
     assert!(matches!(classify_error(&e["LUjGtyYEi90"]), ResolveError::Blocked(_)));
     assert!(matches!(classify_error(&e[""]), ResolveError::Extractor(_)));
-    assert!(matches!(classify_error("Sign in to confirm your age. This video may be inappropriate"), ResolveError::LoginRequired(_)));
-    assert!(matches!(classify_error("[youtube] x: Requested format is not available. Use --list-formats"), ResolveError::NoAudioFormat));
+    assert!(matches!(
+        classify_error("Sign in to confirm your age. This video may be inappropriate"),
+        ResolveError::LoginRequired(_)
+    ));
+    assert!(matches!(
+        classify_error("[youtube] x: Requested format is not available. Use --list-formats"),
+        ResolveError::NoAudioFormat
+    ));
     assert!(matches!(classify_error("The page needs to be reloaded."), ResolveError::Extractor(_)));
     assert!(ResolveError::Unavailable(String::new()).is_permanent());
     assert!(!ResolveError::Blocked(String::new()).is_permanent());

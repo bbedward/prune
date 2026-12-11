@@ -102,12 +102,17 @@ struct Services {
 impl Services {
     fn read(s: &PluginSettings, http: &reqwest::Client) -> Self {
         let lastfm = (s.bool(LFM_ENABLED) && !s.str(LFM_SESSION).is_empty()).then(|| {
-            let lf = LastFm { http: http.clone(), root: s.str(LFM_ROOT), key: s.str(LFM_KEY), secret: s.str(LFM_SECRET) };
+            let lf =
+                LastFm { http: http.clone(), root: s.str(LFM_ROOT), key: s.str(LFM_KEY), secret: s.str(LFM_SECRET) };
             (lf, s.str(LFM_SESSION))
         });
         let token = s.str(LB_TOKEN);
         let root = s.str(LB_ROOT);
-        let listenbrainz = (s.bool(LB_ENABLED) && !token.is_empty() && !root.is_empty()).then(|| ListenBrainz { http: http.clone(), root, token });
+        let listenbrainz = (s.bool(LB_ENABLED) && !token.is_empty() && !root.is_empty()).then(|| ListenBrainz {
+            http: http.clone(),
+            root,
+            token,
+        });
         Self { lastfm, listenbrainz }
     }
 }
@@ -206,9 +211,7 @@ impl Ctx {
         if let Some((lf, sk)) = &sv.lastfm {
             let r = queue::flush(&self.queue, Service::LastFm, lastfm::MAX_BATCH, |chunk| {
                 let (lf, sk) = (lf.clone(), sk.clone());
-                async move {
-                    lf.scrobble(&sk, &chunk).await
-                }
+                async move { lf.scrobble(&sk, &chunk).await }
             })
             .await;
             if r == Flush::Stopped {
@@ -389,14 +392,38 @@ impl Plugin for Scrobbler {
 
     fn settings(&self) -> Vec<SettingSpec> {
         vec![
-            SettingSpec::toggle(OTHER_MEDIA, "Scrobble other media", "Also scrobble podcasts and other videos, not just songs and music videos.", true),
-            SettingSpec::toggle(ALT_TITLES, "Use alternative titles", "Use a track's alternative (e.g. original-script) title when YouTube Music has one.", true),
-            SettingSpec::toggle(ALT_ARTIST, "Use alternative artist", "Scrobble only the primary artist (\"DECO27 & PinocchioP\" → \"DECO27\").", true),
+            SettingSpec::toggle(
+                OTHER_MEDIA,
+                "Scrobble other media",
+                "Also scrobble podcasts and other videos, not just songs and music videos.",
+                true,
+            ),
+            SettingSpec::toggle(
+                ALT_TITLES,
+                "Use alternative titles",
+                "Use a track's alternative (e.g. original-script) title when YouTube Music has one.",
+                true,
+            ),
+            SettingSpec::toggle(
+                ALT_ARTIST,
+                "Use alternative artist",
+                "Scrobble only the primary artist (\"DECO27 & PinocchioP\" → \"DECO27\").",
+                true,
+            ),
             SettingSpec::toggle(LFM_ENABLED, "Last.fm", "Scrobble to Last.fm.", false),
             SettingSpec::status(LFM_STATUS, "Last.fm account"),
-            SettingSpec::action(LFM_CONNECT, "Connect Last.fm", "Opens Last.fm in your browser to allow Prune to scrobble."),
+            SettingSpec::action(
+                LFM_CONNECT,
+                "Connect Last.fm",
+                "Opens Last.fm in your browser to allow Prune to scrobble.",
+            ),
             SettingSpec::action(LFM_DISCONNECT, "Disconnect Last.fm", "Forget the Last.fm session."),
-            SettingSpec::text(LFM_KEY, "Last.fm API key", "Pear's key by default; use your own from last.fm/api/account/create.", lastfm::PEAR_API_KEY),
+            SettingSpec::text(
+                LFM_KEY,
+                "Last.fm API key",
+                "Pear's key by default; use your own from last.fm/api/account/create.",
+                lastfm::PEAR_API_KEY,
+            ),
             SettingSpec {
                 key: LFM_SECRET,
                 label: "Last.fm API secret",
@@ -415,7 +442,13 @@ impl Plugin for Scrobbler {
         self.stop();
         let stop = Shutdown::new();
         let queue = Arc::new(Mutex::new(Queue::load(&cx.host.data_dir())));
-        let ctx = Ctx { settings: cx.settings.clone(), host: cx.host.clone(), http: cx.http.clone(), queue, kick: Arc::new(Notify::new()) };
+        let ctx = Ctx {
+            settings: cx.settings.clone(),
+            host: cx.host.clone(),
+            http: cx.http.clone(),
+            queue,
+            kick: Arc::new(Notify::new()),
+        };
         set_status(&cx.settings, &cx.host, &connected_status(&cx.settings));
         if cx.settings.bool(LFM_ENABLED) && cx.settings.str(LFM_SESSION).is_empty() {
             cx.host.toast("Scrobbler: press \"Connect Last.fm\" in its settings to start scrobbling to Last.fm.");
@@ -444,7 +477,16 @@ impl Plugin for Scrobbler {
                 let (settings, host) = (cx.settings.clone(), cx.host.clone());
                 cx.rt.spawn(async move {
                     let opener = |url: &str| open::that_detached(url).map_err(|e| e.to_string());
-                    let _ = connect_lastfm(lf, settings, host, stop, opener, Duration::from_secs(3), Duration::from_secs(10 * 60)).await;
+                    let _ = connect_lastfm(
+                        lf,
+                        settings,
+                        host,
+                        stop,
+                        opener,
+                        Duration::from_secs(3),
+                        Duration::from_secs(10 * 60),
+                    )
+                    .await;
                 });
             }
             LFM_DISCONNECT => {

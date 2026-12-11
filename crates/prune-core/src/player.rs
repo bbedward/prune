@@ -106,14 +106,21 @@ pub enum Command {
     SetRepeat(RepeatMode),
     CycleRepeat,
     /// Replace the queue and start at `start`.
-    PlayTracks { tracks: Vec<Track>, start: usize, source: QueueSource },
+    PlayTracks {
+        tracks: Vec<Track>,
+        start: usize,
+        source: QueueSource,
+    },
     /// Play a single track and fill the queue with its radio.
     PlayRadio(Track),
     Enqueue(Vec<Track>),
     PlayNext(Vec<Track>),
     JumpTo(usize),
     RemoveFromQueue(usize),
-    MoveInQueue { from: usize, to: usize },
+    MoveInQueue {
+        from: usize,
+        to: usize,
+    },
     ClearQueue,
     SetLike(LikeStatus),
     ToggleLike,
@@ -129,7 +136,10 @@ pub enum PlayerEvent {
     Seeked(f64),
     /// The decoder learned the true duration.
     DurationChanged(f64),
-    VolumeChanged { volume: f32, muted: bool },
+    VolumeChanged {
+        volume: f32,
+        muted: bool,
+    },
     RateChanged(f32),
     ShuffleChanged(bool),
     RepeatChanged(RepeatMode),

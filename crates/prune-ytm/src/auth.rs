@@ -17,19 +17,14 @@ impl Cookies {
     /// Parses a `Cookie:` header value (`a=1; b=2`). A leading `Cookie:` is ignored.
     pub fn from_header(header: &str) -> Result<Cookies> {
         let header = header.trim();
-        let header = header
-            .strip_prefix("Cookie:")
-            .or_else(|| header.strip_prefix("cookie:"))
-            .unwrap_or(header);
+        let header = header.strip_prefix("Cookie:").or_else(|| header.strip_prefix("cookie:")).unwrap_or(header);
         let mut c = Cookies::default();
         for part in header.split(';') {
             let part = part.trim();
             if part.is_empty() {
                 continue;
             }
-            let (k, v) = part
-                .split_once('=')
-                .ok_or_else(|| Error::Auth(format!("bad cookie pair {part:?}")))?;
+            let (k, v) = part.split_once('=').ok_or_else(|| Error::Auth(format!("bad cookie pair {part:?}")))?;
             c.set(k.trim(), v.trim());
         }
         c.check()?;
@@ -50,10 +45,7 @@ impl Cookies {
             }
             let fields: Vec<&str> = line.split('\t').collect();
             if fields.len() < 7 {
-                return Err(Error::Auth(format!(
-                    "cookies.txt line {}: expected 7 tab-separated fields",
-                    n + 1
-                )));
+                return Err(Error::Auth(format!("cookies.txt line {}: expected 7 tab-separated fields", n + 1)));
             }
             let domain = fields[0].trim_start_matches('.');
             if domain != "youtube.com" && !domain.ends_with(".youtube.com") {
@@ -75,24 +67,18 @@ impl Cookies {
 
     fn check(&self) -> Result<()> {
         if self.sapisid().is_none() {
-            return Err(Error::Auth(
-                "no SAPISID or __Secure-3PAPISID cookie: export cookies while signed in".into(),
-            ));
+            return Err(Error::Auth("no SAPISID or __Secure-3PAPISID cookie: export cookies while signed in".into()));
         }
         Ok(())
     }
 
     pub fn get(&self, k: &str) -> Option<&str> {
-        self.pairs
-            .iter()
-            .find(|(pk, _)| pk == k)
-            .map(|(_, v)| v.as_str())
+        self.pairs.iter().find(|(pk, _)| pk == k).map(|(_, v)| v.as_str())
     }
 
     /// The `SAPISID` the hash is keyed on; browsers that only send the secure variant still work.
     pub fn sapisid(&self) -> Option<&str> {
-        self.get("SAPISID")
-            .or_else(|| self.get("__Secure-3PAPISID"))
+        self.get("SAPISID").or_else(|| self.get("__Secure-3PAPISID"))
     }
 
     /// The `Cookie:` header value.
@@ -113,12 +99,7 @@ impl Cookies {
     /// `SAPISID3PHASH` when the `__Secure-1PAPISID` / `__Secure-3PAPISID` cookies are present,
     /// as the current web client sends it.
     pub fn authorization(&self, unix_time: u64, origin: &str) -> Option<String> {
-        let mut parts = vec![sapisid_hash(
-            "SAPISIDHASH",
-            self.sapisid()?,
-            unix_time,
-            origin,
-        )];
+        let mut parts = vec![sapisid_hash("SAPISIDHASH", self.sapisid()?, unix_time, origin)];
         if let Some(sid) = self.get("__Secure-1PAPISID") {
             parts.push(sapisid_hash("SAPISID1PHASH", sid, unix_time, origin));
         }
@@ -140,10 +121,7 @@ pub fn sapisid_hash(scheme: &str, sid: &str, unix_time: u64, origin: &str) -> St
 }
 
 pub fn unix_now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 /// Where the cookie header is kept: `<data_dir>/ytm-cookies.txt`, mode 0600.
@@ -154,9 +132,7 @@ pub struct CookieStore {
 
 impl CookieStore {
     pub fn new(data_dir: &Path) -> Self {
-        Self {
-            path: data_dir.join("ytm-cookies.txt"),
-        }
+        Self { path: data_dir.join("ytm-cookies.txt") }
     }
 
     pub fn path(&self) -> &Path {
@@ -190,12 +166,7 @@ impl CookieStore {
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let mut f = std::fs::OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(0o600)
-        .open(path)?;
+    let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(path)?;
     // An existing file keeps its old mode through `open`; tighten it.
     f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     f.write_all(bytes)
@@ -214,31 +185,20 @@ mod tests {
     fn sapisidhash_matches_reference() {
         // sha1("1700000000 abc/DEF https://music.youtube.com"), computed with Python's hashlib.
         let h = sapisid_hash("SAPISIDHASH", "abc/DEF", 1_700_000_000, ORIGIN);
-        assert_eq!(
-            h,
-            "SAPISIDHASH 1700000000_e01d02cf367d3d97a8bb84d4164d4f89ec596c0a"
-        );
+        assert_eq!(h, "SAPISIDHASH 1700000000_e01d02cf367d3d97a8bb84d4164d4f89ec596c0a");
     }
 
     #[test]
     fn authorization_has_all_variants() {
-        let c =
-            Cookies::from_header("SAPISID=s0; __Secure-1PAPISID=s1; __Secure-3PAPISID=s3; SID=x")
-                .unwrap();
+        let c = Cookies::from_header("SAPISID=s0; __Secure-1PAPISID=s1; __Secure-3PAPISID=s3; SID=x").unwrap();
         let a = c.authorization(42, ORIGIN).unwrap();
         let parts: Vec<&str> = a.split(' ').collect();
         assert_eq!(parts.len(), 6);
         assert_eq!(parts[0], "SAPISIDHASH");
         assert_eq!(parts[2], "SAPISID1PHASH");
         assert_eq!(parts[4], "SAPISID3PHASH");
-        assert_eq!(
-            format!("{} {}", parts[0], parts[1]),
-            sapisid_hash("SAPISIDHASH", "s0", 42, ORIGIN)
-        );
-        assert_eq!(
-            format!("{} {}", parts[2], parts[3]),
-            sapisid_hash("SAPISID1PHASH", "s1", 42, ORIGIN)
-        );
+        assert_eq!(format!("{} {}", parts[0], parts[1]), sapisid_hash("SAPISIDHASH", "s0", 42, ORIGIN));
+        assert_eq!(format!("{} {}", parts[2], parts[3]), sapisid_hash("SAPISID1PHASH", "s1", 42, ORIGIN));
         assert!(parts[1].starts_with("42_") && parts[1].len() == 3 + 40);
     }
 
@@ -264,21 +224,11 @@ mod tests {
         let txt = include_str!("../tests/fixtures/cookies.txt");
         let c = Cookies::from_netscape(txt).unwrap();
         assert_eq!(c.get("SAPISID"), Some("sapi/sid"));
-        assert_eq!(
-            c.get("__Secure-3PSID"),
-            Some("sec3"),
-            "#HttpOnly_ lines are cookies"
-        );
-        assert_eq!(
-            c.get("LOGIN_INFO"),
-            Some("login"),
-            "music.youtube.com is kept"
-        );
+        assert_eq!(c.get("__Secure-3PSID"), Some("sec3"), "#HttpOnly_ lines are cookies");
+        assert_eq!(c.get("LOGIN_INFO"), Some("login"), "music.youtube.com is kept");
         assert_eq!(c.get("NID"), None, "google.com cookies are dropped");
         assert_eq!(c.get("PREF"), Some("f6=40000000&tz=Europe.Paris"));
-        assert!(
-            Cookies::from_netscape("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\n").is_err()
-        );
+        assert!(Cookies::from_netscape("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\n").is_err());
     }
 
     #[test]
@@ -292,10 +242,7 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(store.path())
-                .unwrap()
-                .permissions()
-                .mode();
+            let mode = std::fs::metadata(store.path()).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
         store.clear().unwrap();

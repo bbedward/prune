@@ -17,8 +17,10 @@ const YOUTUBE_SONGS_ONLY: &str = "EgWKAQIIAWoMEA4QChADEAQQCRAF";
 const YOUTUBE_LYRICS_TAB: &str = "MUSIC_PAGE_TYPE_TRACK_LYRICS";
 
 const YOUTUBE_SONGS: &str = "contents.tabbedSearchResultsRenderer.tabs.tabRenderer.content.sectionListRenderer.contents.musicShelfRenderer.contents.musicResponsiveListItemRenderer";
-const YOUTUBE_TABS: &str = "contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer.tabs.tabRenderer";
-const YOUTUBE_ROWS: &str = "contents.elementRenderer.newElement.type.componentType.model.timedLyricsModel.lyricsData.timedLyricsData";
+const YOUTUBE_TABS: &str =
+    "contents.singleColumnMusicWatchNextResultsRenderer.tabbedRenderer.watchNextTabbedResultsRenderer.tabs.tabRenderer";
+const YOUTUBE_ROWS: &str =
+    "contents.elementRenderer.newElement.type.componentType.model.timedLyricsModel.lyricsData.timedLyricsData";
 
 const YOUTUBE_COLUMNS: &str = "flexColumns.musicResponsiveListItemFlexColumnRenderer";
 const YOUTUBE_BROWSE: &str = "endpoint.browseEndpoint";
@@ -60,7 +62,9 @@ struct YoutubeRequest {
 
 /// Only the mobile client gets timed lyrics.
 fn youtube_mobile() -> YoutubeContext {
-    YoutubeContext { client: YoutubeClient { name: "ANDROID_MUSIC".into(), version: "7.21.50".into(), hl: "en".into() } }
+    YoutubeContext {
+        client: YoutubeClient { name: "ANDROID_MUSIC".into(), version: "7.21.50".into(), hl: "en".into() },
+    }
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -97,7 +101,11 @@ fn utc_date() -> String {
 
 pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
     let web = YoutubeContext {
-        client: YoutubeClient { name: "WEB_REMIX".into(), version: format!("1.{}.01.00", utc_date()), hl: youtube_language(req).into() },
+        client: YoutubeClient {
+            name: "WEB_REMIX".into(),
+            version: format!("1.{}.01.00", utc_date()),
+            hl: youtube_language(req).into(),
+        },
     };
 
     // Prune knows the video it is playing, so only a request without one searches.
@@ -127,7 +135,13 @@ pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
         http,
         "next",
         &format!("{YOUTUBE_TABS}(unselectable,{YOUTUBE_BROWSE}(browseId,browseEndpointContextSupportedConfigs))"),
-        YoutubeRequest { context: web, query: String::new(), params: String::new(), video_id, browse_id: String::new() },
+        YoutubeRequest {
+            context: web,
+            query: String::new(),
+            params: String::new(),
+            video_id,
+            browse_id: String::new(),
+        },
     )
     .await?;
     let lyrics_id = youtube_lyrics_id(&next);
@@ -139,12 +153,19 @@ pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
         http,
         "browse",
         YOUTUBE_ROWS,
-        YoutubeRequest { context: youtube_mobile(), query: String::new(), params: String::new(), video_id: String::new(), browse_id: lyrics_id },
+        YoutubeRequest {
+            context: youtube_mobile(),
+            query: String::new(),
+            params: String::new(),
+            video_id: String::new(),
+            browse_id: lyrics_id,
+        },
     )
     .await?;
     let found = dig(&page, YOUTUBE_ROWS);
     let Some(first) = found.first() else { return Err(Error::NotFound) };
-    let rows: Vec<YoutubeLine> = serde_json::from_value((*first).clone()).map_err(|e| Error::InvalidResponse(e.to_string()))?;
+    let rows: Vec<YoutubeLine> =
+        serde_json::from_value((*first).clone()).map_err(|e| Error::InvalidResponse(e.to_string()))?;
     let mut lyrics = decode_youtube_music(&rows)?;
     if lyrics.duration_ms == 0 {
         lyrics.duration_ms = seconds * 1000;
@@ -156,7 +177,12 @@ async fn youtube(http: &Http, endpoint: &str, fields: &str, body: YoutubeRequest
     let data = serde_json::to_vec(&body).map_err(|e| Error::InvalidResponse(e.to_string()))?;
     // The lyrics page alone is over MAX_SOURCE_BYTES without a field mask.
     let response = http
-        .post_json(&format!("{YOUTUBE_MUSIC_API}{endpoint}?prettyPrint=false"), data, &[("X-Goog-FieldMask", fields)], Duration::from_secs(4))
+        .post_json(
+            &format!("{YOUTUBE_MUSIC_API}{endpoint}?prettyPrint=false"),
+            data,
+            &[("X-Goog-FieldMask", fields)],
+            Duration::from_secs(4),
+        )
         .await?;
     decode_json(&response)
 }
@@ -308,7 +334,12 @@ mod tests {
             song("original", r#"Dat New "New""#, "Kid Cudi", "4:15"),
         ))
         .unwrap();
-        let req = Request { title: r#"Kid Cudi - Dat New "New" (Dirty)"#.into(), artist: "Fool's Gold Records".into(), duration: Duration::from_secs(255), ..Default::default() };
+        let req = Request {
+            title: r#"Kid Cudi - Dat New "New" (Dirty)"#.into(),
+            artist: "Fool's Gold Records".into(),
+            duration: Duration::from_secs(255),
+            ..Default::default()
+        };
         assert_eq!(youtube_video_id(&search, &req), ("original".to_string(), 255));
 
         let next: Value = serde_json::from_str(r#"{"contents":{"singleColumnMusicWatchNextResultsRenderer":{"tabbedRenderer":{"watchNextTabbedResultsRenderer":{"tabs":[{"tabRenderer":{}},{"tabRenderer":{"unselectable":true,"endpoint":{"browseEndpoint":{"browseId":"MPLYt_none","browseEndpointContextSupportedConfigs":{"browseEndpointContextMusicConfig":{"pageType":"MUSIC_PAGE_TYPE_TRACK_LYRICS"}}}}}}]}}}}}"#).unwrap();

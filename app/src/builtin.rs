@@ -79,8 +79,12 @@ impl Plugin for Equalizer {
             SettingSpec::choice("preset", "Preset", "", "flat", EQ_PRESETS),
             SettingSpec::number("preamp", "Preamp", "", 0.0, -12.0, 12.0, 0.5, "dB"),
         ];
-        const BANDS: [&str; 10] = ["band_32", "band_64", "band_125", "band_250", "band_500", "band_1k", "band_2k", "band_4k", "band_8k", "band_16k"];
-        const LABELS: [&str; 10] = ["32 Hz", "64 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"];
+        const BANDS: [&str; 10] = [
+            "band_32", "band_64", "band_125", "band_250", "band_500", "band_1k", "band_2k", "band_4k", "band_8k",
+            "band_16k",
+        ];
+        const LABELS: [&str; 10] =
+            ["32 Hz", "64 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"];
         for i in 0..10 {
             v.push(SettingSpec::number(BANDS[i], LABELS[i], "Used by the Custom preset.", 0.0, -12.0, 12.0, 0.5, "dB"));
         }
@@ -214,7 +218,13 @@ pub struct PlaybackSpeed {
 
 impl Plugin for PlaybackSpeed {
     fn meta(&self) -> PluginMeta {
-        meta!("playback-speed", "Playback speed", "Listen faster or slower, keeping the pitch.", false, &["playback-speed"])
+        meta!(
+            "playback-speed",
+            "Playback speed",
+            "Listen faster or slower, keeping the pitch.",
+            false,
+            &["playback-speed"]
+        )
     }
     fn settings(&self) -> Vec<SettingSpec> {
         vec![
@@ -246,15 +256,32 @@ pub struct OutputDevice {
 
 impl Plugin for OutputDevice {
     fn meta(&self) -> PluginMeta {
-        meta!("custom-output-device", "Output device", "Play through a chosen audio device instead of the system default.", false, &["custom-output-device"])
+        meta!(
+            "custom-output-device",
+            "Output device",
+            "Play through a chosen audio device instead of the system default.",
+            false,
+            &["custom-output-device"]
+        )
     }
     fn settings(&self) -> Vec<SettingSpec> {
-        vec![SettingSpec::text("device", "Device", "The device's name as the Plugins page lists it. Empty means the system default.", ""), SettingSpec::status("devices", "Devices")]
+        vec![
+            SettingSpec::text(
+                "device",
+                "Device",
+                "The device's name as the Plugins page lists it. Empty means the system default.",
+                "",
+            ),
+            SettingSpec::status("devices", "Devices"),
+        ]
     }
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
         if let Some(a) = cx.host.audio() {
             let list = a.output_devices();
-            cx.settings.set("devices", serde_json::Value::String(list.iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(", ")));
+            cx.settings.set(
+                "devices",
+                serde_json::Value::String(list.iter().map(|d| d.name.clone()).collect::<Vec<_>>().join(", ")),
+            );
             let want = cx.settings.str("device");
             let id = list.into_iter().find(|d| !want.is_empty() && (d.name == want || d.id == want)).map(|d| d.id);
             a.set_output_device(id);
@@ -278,7 +305,13 @@ pub struct ExponentialVolume {
 
 impl Plugin for ExponentialVolume {
     fn meta(&self) -> PluginMeta {
-        meta!("exponential-volume", "Exponential volume", "Makes low volumes easier to pick.", false, &["exponential-volume"])
+        meta!(
+            "exponential-volume",
+            "Exponential volume",
+            "Makes low volumes easier to pick.",
+            false,
+            &["exponential-volume"]
+        )
     }
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
         if let Some(p) = cx.host.player() {
@@ -301,7 +334,13 @@ pub struct PreciseVolume {
 
 impl Plugin for PreciseVolume {
     fn meta(&self) -> PluginMeta {
-        meta!("precise-volume", "Precise volume", "Finer volume steps for the scroll wheel and shortcuts.", false, &["precise-volume"])
+        meta!(
+            "precise-volume",
+            "Precise volume",
+            "Finer volume steps for the scroll wheel and shortcuts.",
+            false,
+            &["precise-volume"]
+        )
     }
     fn settings(&self) -> Vec<SettingSpec> {
         vec![SettingSpec::number("step", "Step", "", 1.0, 1.0, 20.0, 1.0, "%")]
@@ -327,7 +366,13 @@ pub struct SkipDisliked {
 
 impl Plugin for SkipDisliked {
     fn meta(&self) -> PluginMeta {
-        meta!("skip-disliked-songs", "Skip disliked songs", "Never plays songs you've disliked.", false, &["skip-disliked-songs"])
+        meta!(
+            "skip-disliked-songs",
+            "Skip disliked songs",
+            "Never plays songs you've disliked.",
+            false,
+            &["skip-disliked-songs"]
+        )
     }
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
         if let Some(p) = cx.host.player() {
@@ -350,7 +395,13 @@ pub struct DisableAutoplay {
 
 impl Plugin for DisableAutoplay {
     fn meta(&self) -> PluginMeta {
-        meta!("disable-autoplay", "Start paused", "Songs you pick load paused instead of playing.", false, &["disable-autoplay"])
+        meta!(
+            "disable-autoplay",
+            "Start paused",
+            "Songs you pick load paused instead of playing.",
+            false,
+            &["disable-autoplay"]
+        )
     }
     fn start(&mut self, cx: PluginCx) -> Result<(), String> {
         if let Some(p) = cx.host.player() {
@@ -377,7 +428,13 @@ const SB_CATEGORIES: &[(&str, &str)] = &[("music_offtopic", "Non-music parts")];
 
 impl Plugin for SponsorBlock {
     fn meta(&self) -> PluginMeta {
-        meta!("sponsorblock", "SponsorBlock", "Skips the non-music parts of music videos, from SponsorBlock's crowd-sourced segments.", true, &["sponsorblock"])
+        meta!(
+            "sponsorblock",
+            "SponsorBlock",
+            "Skips the non-music parts of music videos, from SponsorBlock's crowd-sourced segments.",
+            true,
+            &["sponsorblock"]
+        )
     }
     fn settings(&self) -> Vec<SettingSpec> {
         vec![
@@ -406,7 +463,13 @@ impl Plugin for SponsorBlock {
                         PlayerEvent::TrackChanged(Some(t)) => {
                             segments.clear();
                             current = Some(t.id.clone());
-                            let (http, server, cat, tx, id) = (cx.http.clone(), cx.settings.str("server"), cx.settings.str("category"), seg_tx.clone(), t.id.clone());
+                            let (http, server, cat, tx, id) = (
+                                cx.http.clone(),
+                                cx.settings.str("server"),
+                                cx.settings.str("category"),
+                                seg_tx.clone(),
+                                t.id.clone(),
+                            );
                             cx.rt.spawn(async move {
                                 let url = format!("{server}/api/skipSegments?videoID={id}&category={cat}");
                                 let segs: Vec<(f64, f64)> = match http.get(&url).send().await {
@@ -465,11 +528,36 @@ impl Plugin for UiPlugin {
 
 pub fn all() -> Vec<Box<dyn Plugin>> {
     vec![
-        Box::new(UiPlugin(meta!("album-color-theme", "Album colour theme", "Tints Prune's accent with the playing song's cover art.", true, &["album-color-theme"]), Vec::new)),
-        Box::new(UiPlugin(meta!("ambient-mode", "Ambient light", "Casts a soft glow from the cover art across the window.", true, &["ambient-mode"]), || {
-            vec![SettingSpec::number("strength", "Strength", "", 0.35, 0.05, 1.0, 0.05, "")]
-        })),
-        Box::new(UiPlugin(meta!("visualizer", "Visualizer", "A spectrum visualizer behind the cover art in the player bar.", false, &["visualizer"]), Vec::new)),
+        Box::new(UiPlugin(
+            meta!(
+                "album-color-theme",
+                "Album colour theme",
+                "Tints Prune's accent with the playing song's cover art.",
+                true,
+                &["album-color-theme"]
+            ),
+            Vec::new,
+        )),
+        Box::new(UiPlugin(
+            meta!(
+                "ambient-mode",
+                "Ambient light",
+                "Casts a soft glow from the cover art across the window.",
+                true,
+                &["ambient-mode"]
+            ),
+            || vec![SettingSpec::number("strength", "Strength", "", 0.35, 0.05, 1.0, 0.05, "")],
+        )),
+        Box::new(UiPlugin(
+            meta!(
+                "visualizer",
+                "Visualizer",
+                "A spectrum visualizer behind the cover art in the player bar.",
+                false,
+                &["visualizer"]
+            ),
+            Vec::new,
+        )),
         Box::new(UiPlugin(meta!("clock", "Clock", "Shows the time in the toolbar.", false, &["clock"]), Vec::new)),
         Box::new(Equalizer::default()),
         Box::new(Compressor::default()),

@@ -48,11 +48,16 @@ pub fn write_tags(path: &Path, info: &TagInfo) -> Result<(), String> {
     if let Some(n) = info.track_number {
         tag.set_track(n);
     }
-    if let Some(cover) = &info.cover {
-        if let Some(mime) = image_mime(cover) {
-            tag.remove_picture_type(PictureType::CoverFront);
-            tag.push_picture(Picture::new_unchecked(PictureType::CoverFront, Some(mime), Some("thumbnail".into()), cover.clone()));
-        }
+    if let Some(cover) = &info.cover
+        && let Some(mime) = image_mime(cover)
+    {
+        tag.remove_picture_type(PictureType::CoverFront);
+        tag.push_picture(Picture::new_unchecked(
+            PictureType::CoverFront,
+            Some(mime),
+            Some("thumbnail".into()),
+            cover.clone(),
+        ));
     }
     tag.save_to_path(path, WriteOptions::default()).map_err(|e| format!("writing tags: {e}"))
 }

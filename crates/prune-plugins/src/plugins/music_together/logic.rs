@@ -8,9 +8,15 @@ use super::protocol::{Permission, Progress, STATE_PAUSED, STATE_PLAYING};
 pub enum QueueOp {
     Remove(usize),
     Append(Vec<String>),
-    Move { from: usize, to: usize },
+    Move {
+        from: usize,
+        to: usize,
+    },
     /// Replace everything and play from `start` (when the current track isn't in the list).
-    Replace { ids: Vec<String>, start: usize },
+    Replace {
+        ids: Vec<String>,
+        start: usize,
+    },
     Clear,
 }
 
@@ -38,11 +44,11 @@ pub fn reconcile(cur: &[String], cur_idx: Option<usize>, target: &[String], targ
     keep[ci] = true;
     *need.get_mut(cid.as_str()).expect("current id is in target") -= 1;
     for (i, id) in cur.iter().enumerate() {
-        if i != ci {
-            if let Some(n) = need.get_mut(id.as_str()).filter(|n| **n > 0) {
-                *n -= 1;
-                keep[i] = true;
-            }
+        if i != ci
+            && let Some(n) = need.get_mut(id.as_str()).filter(|n| **n > 0)
+        {
+            *n -= 1;
+            keep[i] = true;
         }
     }
     let mut work: Vec<String> = Vec::new();
@@ -83,13 +89,24 @@ pub fn reconcile(cur: &[String], cur_idx: Option<usize>, target: &[String], targ
 /// A guest's own edit of the shared list, as Pear's queue injection would report it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum UserEdit {
-    Add { ids: Vec<String>, index: Option<usize> },
+    Add {
+        ids: Vec<String>,
+        index: Option<usize>,
+    },
     /// `count` items removed at `index` (sent as that many `REMOVE_SONG { index }`).
-    Remove { index: usize, count: usize },
-    Move { from: usize, to: usize },
+    Remove {
+        index: usize,
+        count: usize,
+    },
+    Move {
+        from: usize,
+        to: usize,
+    },
     Clear,
     /// Everything replaced (Pear: `CLEAR` then `ADD_ITEMS`).
-    Replace { ids: Vec<String> },
+    Replace {
+        ids: Vec<String>,
+    },
 }
 
 pub fn user_edit(shared: &[String], local: &[String]) -> Option<UserEdit> {
@@ -133,13 +150,20 @@ pub struct ProgressAction {
 }
 
 /// `level`: 3 for a guest obeying the host; the host's permission level for a guest's message.
-pub fn progress_action(p: &Progress, level: u8, position: f64, playing: bool, index: Option<usize>, queue_len: usize) -> ProgressAction {
+pub fn progress_action(
+    p: &Progress,
+    level: u8,
+    position: f64,
+    playing: bool,
+    index: Option<usize>,
+    queue_len: usize,
+) -> ProgressAction {
     let mut a = ProgressAction::default();
     if level >= 2 {
-        if let Some(t) = p.progress {
-            if (t - position).abs() > 3.0 {
-                a.seek = Some(t.max(0.0));
-            }
+        if let Some(t) = p.progress
+            && (t - position).abs() > 3.0
+        {
+            a.seek = Some(t.max(0.0));
         }
         match p.state {
             Some(STATE_PAUSED) if playing => a.play = Some(false),
@@ -147,12 +171,12 @@ pub fn progress_action(p: &Progress, level: u8, position: f64, playing: bool, in
             _ => {}
         }
     }
-    if level >= 1 {
-        if let Some(i) = p.index.filter(|&i| i >= 0).map(|i| i as usize) {
-            if Some(i) != index && i < queue_len {
-                a.jump = Some(i);
-            }
-        }
+    if level >= 1
+        && let Some(i) = p.index.filter(|&i| i >= 0).map(|i| i as usize)
+        && Some(i) != index
+        && i < queue_len
+    {
+        a.jump = Some(i);
     }
     a
 }
@@ -236,7 +260,10 @@ mod tests {
 
     #[test]
     fn reconcile_replaces_when_current_is_gone() {
-        assert_eq!(reconcile(&ids("a b"), Some(0), &ids("c d"), Some(1)), vec![QueueOp::Replace { ids: ids("c d"), start: 1 }]);
+        assert_eq!(
+            reconcile(&ids("a b"), Some(0), &ids("c d"), Some(1)),
+            vec![QueueOp::Replace { ids: ids("c d"), start: 1 }]
+        );
         assert_eq!(reconcile(&[], None, &ids("c d"), None), vec![QueueOp::Replace { ids: ids("c d"), start: 0 }]);
         assert_eq!(reconcile(&ids("a"), Some(0), &[], None), vec![QueueOp::Clear]);
     }
@@ -258,14 +285,23 @@ mod tests {
     fn progress_follows_pear_thresholds_and_levels() {
         let p = Progress { progress: Some(50.0), state: Some(STATE_PAUSED), index: Some(2) };
         // Guest obeying the host: everything.
-        assert_eq!(progress_action(&p, 3, 10.0, true, Some(1), 5), ProgressAction { seek: Some(50.0), play: Some(false), jump: Some(2) });
+        assert_eq!(
+            progress_action(&p, 3, 10.0, true, Some(1), 5),
+            ProgressAction { seek: Some(50.0), play: Some(false), jump: Some(2) }
+        );
         // Within 3 s: no seek. Same state: nothing. Same index: no jump.
         let q = Progress { progress: Some(12.0), state: Some(STATE_PLAYING), index: Some(1) };
         assert_eq!(progress_action(&q, 3, 10.0, true, Some(1), 5), ProgressAction::default());
         // Host with "playlist": only the index.
-        assert_eq!(progress_action(&p, host_level(Permission::Playlist, true), 10.0, true, Some(1), 5), ProgressAction { jump: Some(2), ..Default::default() });
+        assert_eq!(
+            progress_action(&p, host_level(Permission::Playlist, true), 10.0, true, Some(1), 5),
+            ProgressAction { jump: Some(2), ..Default::default() }
+        );
         // Host with "host-only": nothing.
-        assert_eq!(progress_action(&p, host_level(Permission::HostOnly, true), 10.0, true, Some(1), 5), ProgressAction::default());
+        assert_eq!(
+            progress_action(&p, host_level(Permission::HostOnly, true), 10.0, true, Some(1), 5),
+            ProgressAction::default()
+        );
         // Out-of-range index is ignored.
         let r = Progress { index: Some(9), ..Default::default() };
         assert_eq!(progress_action(&r, 3, 0.0, false, Some(0), 5).jump, None);

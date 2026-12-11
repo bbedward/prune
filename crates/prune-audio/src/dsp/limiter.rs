@@ -100,14 +100,8 @@ impl AudioProcessor for Limiter {
         let ch = self.channels;
         let n = self.len as u64;
         for frame in interleaved.chunks_exact_mut(ch) {
-            let peak = frame.iter().fold(0f32, |m, s| {
-                m.max(if s.is_finite() { s.abs() } else { 0.0 })
-            });
-            let need = if peak > self.ceiling {
-                self.ceiling / peak
-            } else {
-                1.0
-            };
+            let peak = frame.iter().fold(0f32, |m, s| m.max(if s.is_finite() { s.abs() } else { 0.0 }));
+            let need = if peak > self.ceiling { self.ceiling / peak } else { 1.0 };
             let t = self.t;
             self.dq_push(t, need);
             // Drop entries older than the window [t - n, t].
@@ -124,11 +118,7 @@ impl AudioProcessor for Limiter {
                 self.box_sum = self.boxed.iter().map(|&v| f64::from(v)).sum();
             }
             let avg = (self.box_sum / (n + 1) as f64) as f32;
-            self.gain = if avg < self.gain {
-                avg
-            } else {
-                avg + (self.gain - avg) * self.release
-            };
+            self.gain = if avg < self.gain { avg } else { avg + (self.gain - avg) * self.release };
 
             let d = (t % n) as usize * ch;
             for (c, s) in frame.iter_mut().enumerate() {
@@ -164,11 +154,7 @@ mod tests {
         let ceiling = crate::dsp::db_to_gain(-1.0);
         let mut buf: Vec<f32> = (0..48_000)
             .flat_map(|i| {
-                let env = if (12_000..24_000).contains(&i) {
-                    3.0
-                } else {
-                    0.5
-                };
+                let env = if (12_000..24_000).contains(&i) { 3.0 } else { 0.5 };
                 let s = (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * env;
                 [s, -s]
             })
@@ -178,9 +164,7 @@ mod tests {
         let peak = buf.iter().fold(0f32, |m, s| m.max(s.abs()));
         assert!(peak <= ceiling + 1e-6, "peak {peak}");
         // How hard it worked: the loud part comes out near the ceiling, not squashed.
-        let loud = buf[2 * 20_000..2 * 23_000]
-            .iter()
-            .fold(0f32, |m, s| m.max(s.abs()));
+        let loud = buf[2 * 20_000..2 * 23_000].iter().fold(0f32, |m, s| m.max(s.abs()));
         assert!(loud > ceiling * 0.97, "loud part only reaches {loud}");
         // Quiet audio before the burst passes through (delayed by the lookahead).
         let lat = l.latency();

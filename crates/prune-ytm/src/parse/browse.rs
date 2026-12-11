@@ -3,13 +3,10 @@
 
 use super::items::{card, item};
 use super::pages::{continuation, item_continuation};
-use super::{
-    byline, find_all, find_key, leading_count, opt_text, text, thumbnails, unlinked_artists,
-};
+use super::{byline, find_all, find_key, leading_count, opt_text, text, thumbnails, unlinked_artists};
 use crate::Mood;
 use prune_core::{
-    Album, AlbumRef, AlbumSummary, Artist, ArtistRef, ArtistSummary, Item, Playlist,
-    PlaylistSummary, Track,
+    Album, AlbumRef, AlbumSummary, Artist, ArtistRef, ArtistSummary, Item, Playlist, PlaylistSummary, Track,
 };
 use serde_json::Value;
 
@@ -38,9 +35,7 @@ pub fn list(v: &Value) -> (Vec<Item>, Option<String>) {
             .map(Vec::as_slice)
             .unwrap_or(&[]);
         items.extend(entries.iter().filter_map(item));
-        token = token
-            .or_else(|| continuation(c))
-            .or_else(|| item_continuation(entries));
+        token = token.or_else(|| continuation(c)).or_else(|| item_continuation(entries));
     }
     (items, token)
 }
@@ -111,10 +106,7 @@ pub fn album(v: &Value, id: &str) -> Option<Album> {
             let url = v["microformat"]["microformatDataRenderer"]["urlCanonical"].as_str()?;
             Some(url.split("list=").nth(1)?.split('&').next()?.to_owned())
         });
-    let album_ref = AlbumRef {
-        id: summary.id.clone(),
-        name: summary.name.clone(),
-    };
+    let album_ref = AlbumRef { id: summary.id.clone(), name: summary.name.clone() };
     let tracks = tracks_of(list(v).0)
         .into_iter()
         .map(|mut t| {
@@ -129,12 +121,7 @@ pub fn album(v: &Value, id: &str) -> Option<Album> {
             t
         })
         .collect();
-    Some(Album {
-        description: description(h),
-        summary,
-        tracks,
-        playlist_id,
-    })
+    Some(Album { description: description(h), summary, tracks, playlist_id })
 }
 
 /// `browse VL…`: the header, the first tracks and the token for more.
@@ -171,10 +158,7 @@ pub fn artist(v: &Value, id: &str) -> Option<Artist> {
         .or_else(|| find_key(&v["header"], "musicVisualHeaderRenderer"))
         .unwrap_or(&Value::Null);
     let name = opt_text(&h["title"])?;
-    let me = ArtistRef {
-        id: Some(id.to_owned()),
-        name: name.clone(),
-    };
+    let me = ArtistRef { id: Some(id.to_owned()), name: name.clone() };
     let subscribers = find_key(&h["subscriptionButton"], "subscriberCountText")
         .and_then(opt_text)
         .map(|s| format!("{s} subscribers"))
@@ -187,12 +171,7 @@ pub fn artist(v: &Value, id: &str) -> Option<Artist> {
             .map(str::to_owned)
     };
     let mut a = Artist {
-        summary: ArtistSummary {
-            id: id.to_owned(),
-            name,
-            thumbnails: thumbnails(&h["thumbnail"]),
-            subscribers,
-        },
+        summary: ArtistSummary { id: id.to_owned(), name, thumbnails: thumbnails(&h["thumbnail"]), subscribers },
         description: opt_text(&h["description"]),
         top_tracks: Vec::new(),
         albums: Vec::new(),
@@ -207,20 +186,10 @@ pub fn artist(v: &Value, id: &str) -> Option<Artist> {
         .unwrap_or(&[]);
     for s in sections {
         if let Some(shelf) = s.get("musicShelfRenderer") {
-            let rows = shelf["contents"]
-                .as_array()
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
-            a.top_tracks
-                .extend(tracks_of(rows.iter().filter_map(item).collect()));
+            let rows = shelf["contents"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+            a.top_tracks.extend(tracks_of(rows.iter().filter_map(item).collect()));
         } else if let Some(c) = s.get("musicCarouselShelfRenderer") {
-            for i in c["contents"]
-                .as_array()
-                .map(Vec::as_slice)
-                .unwrap_or(&[])
-                .iter()
-                .filter_map(item)
-            {
+            for i in c["contents"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().filter_map(item) {
                 match i {
                     Item::Album(mut al) => {
                         if al.artists.is_empty() {
@@ -237,9 +206,7 @@ pub fn artist(v: &Value, id: &str) -> Option<Artist> {
                 }
             }
         } else if a.description.is_none() {
-            a.description = s
-                .get("musicDescriptionShelfRenderer")
-                .and_then(|d| opt_text(&d["description"]));
+            a.description = s.get("musicDescriptionShelfRenderer").and_then(|d| opt_text(&d["description"]));
         }
     }
     for t in &mut a.top_tracks {
@@ -274,15 +241,9 @@ pub fn search(v: &Value) -> SearchPage {
             }
             let more = c["contents"].as_array().map(Vec::as_slice).unwrap_or(&[]);
             p.items.extend(more.iter().filter_map(item));
-        } else if let Some(r) = s
-            .get("musicShelfRenderer")
-            .or_else(|| s.get("itemSectionRenderer"))
-        {
+        } else if let Some(r) = s.get("musicShelfRenderer").or_else(|| s.get("itemSectionRenderer")) {
             for i in r["contents"].as_array().map(Vec::as_slice).unwrap_or(&[]) {
-                if let Some(c) = i
-                    .get("showingResultsForRenderer")
-                    .or_else(|| i.get("didYouMeanRenderer"))
-                {
+                if let Some(c) = i.get("showingResultsForRenderer").or_else(|| i.get("didYouMeanRenderer")) {
                     p.corrected_query = opt_text(&c["correctedQuery"]);
                 } else if let Some(it) = item(i) {
                     p.items.push(it);

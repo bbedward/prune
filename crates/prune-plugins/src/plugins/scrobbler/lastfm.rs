@@ -67,7 +67,13 @@ pub fn scrobble_params(key: &str, secret: &str, sk: &str, listens: &[Listen]) ->
     finish(v, "track.scrobble", key, secret, Some(sk))
 }
 
-fn finish(mut v: Vec<(String, String)>, method: &str, key: &str, secret: &str, sk: Option<&str>) -> Vec<(String, String)> {
+fn finish(
+    mut v: Vec<(String, String)>,
+    method: &str,
+    key: &str,
+    secret: &str,
+    sk: Option<&str>,
+) -> Vec<(String, String)> {
     v.push(p("method", method));
     v.push(p("api_key", key));
     if let Some(sk) = sk {
@@ -104,7 +110,9 @@ impl LastFm {
         let status = resp.status();
         let body: Value = match resp.json().await {
             Ok(v) => v,
-            Err(_) if status.is_server_error() || status.as_u16() == 429 => return Err(SubmitError::Retry(format!("HTTP {status}"))),
+            Err(_) if status.is_server_error() || status.as_u16() == 429 => {
+                return Err(SubmitError::Retry(format!("HTTP {status}")));
+            }
             Err(e) => return Err(SubmitError::Drop(format!("HTTP {status}: {e}"))),
         };
         if let Some(code) = body.get("error").and_then(Value::as_i64) {
@@ -130,7 +138,10 @@ impl LastFm {
     /// `auth.getToken`: an unauthorized request token, good for 60 minutes.
     pub async fn get_token(&self) -> Result<String, SubmitError> {
         let v = self.call(true, finish(Vec::new(), "auth.getToken", &self.key, &self.secret, None)).await?;
-        v.get("token").and_then(Value::as_str).map(str::to_owned).ok_or_else(|| SubmitError::Drop("no token in response".into()))
+        v.get("token")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| SubmitError::Drop("no token in response".into()))
     }
 
     /// Where the user approves `token`.
@@ -147,7 +158,11 @@ impl LastFm {
         if let Some(code) = v.get("error").and_then(Value::as_i64) {
             let msg = v.get("message").and_then(Value::as_str).unwrap_or("").to_owned();
             // 14: "This token has not been authorized" (yet).
-            return Err(if code == 14 { AuthError::Pending } else { AuthError::Failed(format!("Last.fm error {code}: {msg}")) });
+            return Err(if code == 14 {
+                AuthError::Pending
+            } else {
+                AuthError::Failed(format!("Last.fm error {code}: {msg}"))
+            });
         }
         let s = v.get("session").ok_or_else(|| AuthError::Failed("no session in response".into()))?;
         let key = s.get("key").and_then(Value::as_str).ok_or_else(|| AuthError::Failed("no session key".into()))?;
@@ -167,7 +182,14 @@ mod tests {
     use super::*;
 
     fn listen(track: &str, artist: &str, album: Option<&str>, duration: Option<u64>, ts: u64) -> Listen {
-        Listen { track: track.into(), artist: artist.into(), album: album.map(Into::into), duration, timestamp: ts, url: String::new() }
+        Listen {
+            track: track.into(),
+            artist: artist.into(),
+            album: album.map(Into::into),
+            duration,
+            timestamp: ts,
+            url: String::new(),
+        }
     }
 
     fn get<'a>(v: &'a [(String, String)], k: &str) -> Option<&'a str> {
@@ -178,7 +200,13 @@ mod tests {
     fn signature_matches_spec() {
         // https://www.last.fm/api/authspec §8: api_key…method…token… + secret, md5.
         // Reference values computed with `md5 -s "api_keyxxxmethodauth.getSessiontokenyyysecret"`.
-        let params = vec![p("token", "yyy"), p("method", "auth.getSession"), p("api_key", "xxx"), p("format", "json"), p("callback", "cb")];
+        let params = vec![
+            p("token", "yyy"),
+            p("method", "auth.getSession"),
+            p("api_key", "xxx"),
+            p("format", "json"),
+            p("callback", "cb"),
+        ];
         assert_eq!(sign(&params, "secret"), "16f6531c029f18b4bef6b36971bbdf4c");
         assert_eq!(sign(&[], ""), "d41d8cd98f00b204e9800998ecf8427e");
     }
@@ -208,7 +236,10 @@ mod tests {
             "K",
             "S",
             "SK",
-            &[listen("Believe", "Cher", None, None, 1_700_000_000), listen("T", "B", Some("C"), Some(200), 1_700_000_100)],
+            &[
+                listen("Believe", "Cher", None, None, 1_700_000_000),
+                listen("T", "B", Some("C"), Some(200), 1_700_000_100),
+            ],
         );
         assert_eq!(get(&v, "artist[0]"), Some("Cher"));
         assert_eq!(get(&v, "timestamp[0]"), Some("1700000000"));

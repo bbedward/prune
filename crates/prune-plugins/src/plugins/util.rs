@@ -211,7 +211,10 @@ pub mod testing {
     fn rand_suffix() -> u64 {
         use std::sync::atomic::{AtomicU64, Ordering};
         static N: AtomicU64 = AtomicU64::new(0);
-        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
         t ^ (N.fetch_add(1, Ordering::Relaxed) << 48)
     }
 
@@ -237,7 +240,10 @@ pub mod testing {
         fn player(&self) -> Option<Arc<dyn PlayerHost>> {
             None
         }
-        fn resolve_stream(&self, video_id: &str) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>> {
+        fn resolve_stream(
+            &self,
+            video_id: &str,
+        ) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>> {
             let r = match self.stream_fn.lock().clone() {
                 Some(f) => f(video_id),
                 None => Err("no stream".into()),
@@ -281,9 +287,15 @@ mod tests {
     #[test]
     fn song_info_from_snapshot() {
         let mut t = Track::new("abc", "Song");
-        t.artists = vec![ArtistRef { id: Some("UC1".into()), name: "A".into() }, ArtistRef { id: None, name: "B".into() }];
+        t.artists =
+            vec![ArtistRef { id: Some("UC1".into()), name: "A".into() }, ArtistRef { id: None, name: "B".into() }];
         t.duration = Some(200.4);
-        let s = PlayerSnapshot { track: Some(Arc::new(t)), clock: PositionClock::new(12.5, 0.0), status: PlaybackStatus::Paused, ..Default::default() };
+        let s = PlayerSnapshot {
+            track: Some(Arc::new(t)),
+            clock: PositionClock::new(12.5, 0.0),
+            status: PlaybackStatus::Paused,
+            ..Default::default()
+        };
         let i = SongInfo::from_snapshot(&s).unwrap();
         assert_eq!(i.artist, "A, B");
         assert_eq!(i.song_duration, 200);

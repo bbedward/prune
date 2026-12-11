@@ -3,8 +3,8 @@
 use crossbeam_channel::{Receiver, unbounded};
 use parking_lot::Mutex;
 use prune_audio::{
-    CodecHint, Compressor, CompressorParams, CrossfadeConfig, CrossfadeCurve, Engine, EngineEvent, Equalizer, ErrorKind, SkipSilenceConfig,
-    StreamSource,
+    CodecHint, Compressor, CompressorParams, CrossfadeConfig, CrossfadeCurve, Engine, EngineEvent, Equalizer,
+    ErrorKind, SkipSilenceConfig, StreamSource,
 };
 use prune_core::PositionClock;
 use prune_player::{Audio, AudioEvent, LoadId, Playable};
@@ -49,7 +49,9 @@ impl EngineAudio {
                         EngineEvent::NearEnd { id, remaining } => AudioEvent::NearEnd { id: id.0, remaining },
                         EngineEvent::Ended(id) => AudioEvent::Ended(id.0),
                         EngineEvent::SwitchedToPreloaded(id) => AudioEvent::SwitchedToPreloaded(id.0),
-                        EngineEvent::Error { id, kind, message } => AudioEvent::Error { id: id.0, message, expired: kind == ErrorKind::Expired },
+                        EngineEvent::Error { id, kind, message } => {
+                            AudioEvent::Error { id: id.0, message, expired: kind == ErrorKind::Expired }
+                        }
                         _ => continue,
                     };
                     if tx.send(mapped).is_err() {
@@ -152,17 +154,27 @@ impl AudioHost for EngineHost {
                     makeup_db: if c.makeup_db > 0.0 { Some(c.makeup_db) } else { None },
                 };
                 let comp = Compressor::new(p).with_id(COMP_ID);
-                let _ = if chain.contains(COMP_ID) { chain.replace(COMP_ID, Box::new(comp)) } else { chain.add(Box::new(comp)) };
+                let _ = if chain.contains(COMP_ID) {
+                    chain.replace(COMP_ID, Box::new(comp))
+                } else {
+                    chain.add(Box::new(comp))
+                };
             }
         }
     }
 
     fn set_crossfade(&self, seconds: Option<f32>) {
-        self.engine.set_crossfade(seconds.map(|s| CrossfadeConfig { duration: f64::from(s), curve: CrossfadeCurve::EqualPower }));
+        self.engine.set_crossfade(
+            seconds.map(|s| CrossfadeConfig { duration: f64::from(s), curve: CrossfadeCurve::EqualPower }),
+        );
     }
 
     fn set_skip_silence(&self, cfg: Option<(f32, f32)>) {
-        self.engine.set_skip_silence(cfg.map(|(threshold_db, min)| SkipSilenceConfig { threshold_db, min_duration: f64::from(min), only_beginning: false }));
+        self.engine.set_skip_silence(cfg.map(|(threshold_db, min)| SkipSilenceConfig {
+            threshold_db,
+            min_duration: f64::from(min),
+            only_beginning: false,
+        }));
     }
 
     fn set_preserve_pitch(&self, on: bool) {

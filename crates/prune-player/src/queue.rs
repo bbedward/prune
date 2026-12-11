@@ -92,10 +92,10 @@ impl Queue {
             return None;
         }
         let t = self.items.remove(i);
-        if let Some(orig) = &mut self.original {
-            if let Some(p) = orig.iter().position(|o| Arc::ptr_eq(o, &t)) {
-                orig.remove(p);
-            }
+        if let Some(orig) = &mut self.original
+            && let Some(p) = orig.iter().position(|o| Arc::ptr_eq(o, &t))
+        {
+            orig.remove(p);
         }
         self.index = match self.index {
             _ if self.items.is_empty() => None,

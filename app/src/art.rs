@@ -56,7 +56,10 @@ impl Art {
             .await;
             let bytes = bytes.ok().map(|b| Arc::<[u8]>::from(&b[..]));
             let color = bytes.as_deref().and_then(vivid_color);
-            let thumb = bytes.as_deref().and_then(|b| image::load_from_memory(b).ok()).map(|i| Arc::new(i.thumbnail_exact(64, 64).to_rgba8().into_raw()));
+            let thumb = bytes
+                .as_deref()
+                .and_then(|b| image::load_from_memory(b).ok())
+                .map(|i| Arc::new(i.thumbnail_exact(64, 64).to_rgba8().into_raw()));
             inbox.send(Msg::Art(url, bytes, color, thumb));
         });
         None
@@ -72,7 +75,14 @@ impl Art {
         self.thumbs.borrow().get(url).cloned()
     }
 
-    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, color: Option<[f32; 3]>, thumb: Option<Arc<Vec<u8>>>, scale: f32) {
+    pub fn landed(
+        &self,
+        url: String,
+        bytes: Option<Arc<[u8]>>,
+        color: Option<[f32; 3]>,
+        thumb: Option<Arc<Vec<u8>>>,
+        scale: f32,
+    ) {
         if let Some(t) = thumb {
             let mut th = self.thumbs.borrow_mut();
             if th.len() > 200 {

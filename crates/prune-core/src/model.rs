@@ -15,19 +15,15 @@ pub struct Thumbnail {
 
 /// Picks the smallest thumbnail at least `min` pixels wide, else the largest one.
 pub fn best_thumbnail(thumbs: &[Thumbnail], min: u32) -> Option<&Thumbnail> {
-    thumbs
-        .iter()
-        .filter(|t| t.width >= min)
-        .min_by_key(|t| t.width)
-        .or_else(|| thumbs.iter().max_by_key(|t| t.width))
+    thumbs.iter().filter(|t| t.width >= min).min_by_key(|t| t.width).or_else(|| thumbs.iter().max_by_key(|t| t.width))
 }
 
 /// YouTube Music serves `=wN-hN` sized images; ask for a square one of the given size.
 pub fn resize_thumbnail_url(url: &str, size: u32) -> String {
-    if let Some(i) = url.rfind("=w") {
-        if url.contains("googleusercontent.com") || url.contains("ggpht.com") {
-            return format!("{}=w{size}-h{size}-l90-rj", &url[..i]);
-        }
+    if let Some(i) = url.rfind("=w")
+        && (url.contains("googleusercontent.com") || url.contains("ggpht.com"))
+    {
+        return format!("{}=w{size}-h{size}-l90-rj", &url[..i]);
     }
     url.to_owned()
 }

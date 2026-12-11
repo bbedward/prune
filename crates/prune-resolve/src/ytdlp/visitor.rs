@@ -15,7 +15,8 @@ use std::time::{Duration, SystemTime};
 const FILE: &str = "yt-dlp-visitor.json";
 /// Start a new session after this long even if the old one still works.
 pub const MAX_AGE: Duration = Duration::from_secs(12 * 3600);
-const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
+const BROWSER_UA: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Visitor {

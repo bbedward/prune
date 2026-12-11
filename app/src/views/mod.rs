@@ -14,9 +14,17 @@ use std::time::Duration;
 pub fn kit(dark: bool) -> Kit {
     // Prune's own palette: near-black with a plum accent.
     if dark {
-        Kit::from_palette(rune_kit::PaletteSeed { bg: rune::oklch(0.16, 0.006, 300.0), fg: rune::oklch(0.96, 0.004, 300.0), accent: rune::oklch(0.68, 0.16, 318.0) })
+        Kit::from_palette(rune_kit::PaletteSeed {
+            bg: rune::oklch(0.16, 0.006, 300.0),
+            fg: rune::oklch(0.96, 0.004, 300.0),
+            accent: rune::oklch(0.68, 0.16, 318.0),
+        })
     } else {
-        Kit::from_palette(rune_kit::PaletteSeed { bg: rune::oklch(0.985, 0.003, 300.0), fg: rune::oklch(0.2, 0.01, 300.0), accent: rune::oklch(0.52, 0.18, 318.0) })
+        Kit::from_palette(rune_kit::PaletteSeed {
+            bg: rune::oklch(0.985, 0.003, 300.0),
+            fg: rune::oklch(0.2, 0.01, 300.0),
+            accent: rune::oklch(0.52, 0.18, 318.0),
+        })
     }
 }
 
@@ -24,7 +32,8 @@ pub fn kit(dark: bool) -> Kit {
 pub fn now_color(s: &App) -> Option<rune::Color> {
     let t = s.snap.track.as_ref()?;
     let px = (56.0 * s.scale).ceil() as u32;
-    let url = prune_core::best_thumbnail(&t.thumbnails, px).map(|th| prune_core::resize_thumbnail_url(&th.url, px.max(120)))?;
+    let url = prune_core::best_thumbnail(&t.thumbnails, px)
+        .map(|th| prune_core::resize_thumbnail_url(&th.url, px.max(120)))?;
     let [r, g, b] = s.art.as_ref()?.color(&url)?;
     rune_core::color::hex(&format!("#{:02x}{:02x}{:02x}", (r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8))
 }
@@ -45,13 +54,23 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             let [_, a, b, _] = c.to_oklab();
             let accent = rune::Color::from_oklab_mapped([if dark { 0.74 } else { 0.55 }, a * 1.2, b * 1.2, 1.0]);
             let base = if dark { (0.16, 0.96) } else { (0.985, 0.2) };
-            Kit::from_palette(rune_kit::PaletteSeed { bg: rune::oklch(base.0, 0.006, 300.0), fg: rune::oklch(base.1, 0.004, 300.0), accent })
+            Kit::from_palette(rune_kit::PaletteSeed {
+                bg: rune::oklch(base.0, 0.006, 300.0),
+                fg: rune::oklch(base.1, 0.004, 300.0),
+                accent,
+            })
         }
         None => kit(dark),
     };
     let c = &k.c;
     let mut layer = Vec::new();
-    let main = col().key("main-scroll").w_full().h_full().min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(pages::page(s, &k));
+    let main = col()
+        .key("main-scroll")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .scroll(rune::ScrollSpec { stick_bottom: false })
+        .child(pages::page(s, &k));
     if let Some(sugg) = chrome::suggestions(s, &k) {
         layer.push(sugg.anchored("search", rune::Side::Bottom, rune::Align::Start, 6.0));
     }
@@ -72,17 +91,26 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     if let Some(glow) = art_color.filter(|_| plugin_on(s, "ambient-mode")) {
         // The cover art's light spills from the player bar's left edge.
         let strength = plugin_f64(s, "ambient-mode", "strength").clamp(0.0, 1.0) as f32;
-        bar = bar.radial_gradient([0.0, 0.5], [760.0, 240.0], [(0.0, glow.alpha(strength)), (0.55, glow.alpha(strength * 0.25)), (1.0, glow.alpha(0.0))]);
+        bar = bar.radial_gradient(
+            [0.0, 0.5],
+            [760.0, 240.0],
+            [(0.0, glow.alpha(strength)), (0.55, glow.alpha(strength * 0.25)), (1.0, glow.alpha(0.0))],
+        );
     }
-    let root = col().w_full().h_full().fill(c.bg_base).child(el().w_full().grow(1.0).min_h(0.0).child(split)).child(bar);
-    if let Some((msg, at)) = &s.toast {
-        if at.elapsed() < Duration::from_secs(3) {
-            layer.push(
-                el().key("toast").px(16.0).py(10.0).radius(10.0).fill(c.bg_contrast)
-                    .child(text(msg.clone()).font(k.ty.ui_medium).color(c.text_contrast))
-                    .anchored("player-bar", rune::Side::Top, rune::Align::Center, 12.0),
-            );
-        }
+    let root =
+        col().w_full().h_full().fill(c.bg_base).child(el().w_full().grow(1.0).min_h(0.0).child(split)).child(bar);
+    if let Some((msg, at)) = &s.toast
+        && at.elapsed() < Duration::from_secs(3)
+    {
+        layer.push(
+            el().key("toast")
+                .px(16.0)
+                .py(10.0)
+                .radius(10.0)
+                .fill(c.bg_contrast)
+                .child(text(msg.clone()).font(k.ty.ui_medium).color(c.text_contrast))
+                .anchored("player-bar", rune::Side::Top, rune::Align::Center, 12.0),
+        );
     }
     rune_kit::root(root, layer)
 }

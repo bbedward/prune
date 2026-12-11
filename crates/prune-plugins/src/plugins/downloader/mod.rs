@@ -78,15 +78,15 @@ pub fn expand_folder(s: &str) -> PathBuf {
     if s.is_empty() {
         return DownloadOptions::default_folder();
     }
-    if let Some(rest) = s.strip_prefix("~/").or_else(|| s.strip_prefix("~\\")) {
-        if let Some(h) = home_dir() {
-            return h.join(rest);
-        }
+    if let Some(rest) = s.strip_prefix("~/").or_else(|| s.strip_prefix("~\\"))
+        && let Some(h) = home_dir()
+    {
+        return h.join(rest);
     }
-    if s == "~" {
-        if let Some(h) = home_dir() {
-            return h;
-        }
+    if s == "~"
+        && let Some(h) = home_dir()
+    {
+        return h;
     }
     PathBuf::from(s)
 }
@@ -113,7 +113,12 @@ fn serial_for(id: &str) -> u32 {
 }
 
 /// Turns downloaded bytes into the file to save: (bytes, extension, taggable).
-pub fn convert(data: Vec<u8>, preset: Preset, video_id: &str, vendor: &str) -> Result<(Vec<u8>, &'static str, bool), String> {
+pub fn convert(
+    data: Vec<u8>,
+    preset: Preset,
+    video_id: &str,
+    vendor: &str,
+) -> Result<(Vec<u8>, &'static str, bool), String> {
     if webm::is_webm(&data) {
         if preset == Preset::Source {
             return Ok((data, "webm", false));
@@ -124,7 +129,9 @@ pub fn convert(data: Vec<u8>, preset: Preset, video_id: &str, vendor: &str) -> R
         }
         let head = match t.codec_private.filter(|h| ogg::opus_head_pre_skip(h).is_some()) {
             Some(h) => h,
-            None => ogg::opus_head(t.channels, t.sample_rate as u32, (t.codec_delay_ns * 48_000 / 1_000_000_000) as u16),
+            None => {
+                ogg::opus_head(t.channels, t.sample_rate as u32, (t.codec_delay_ns * 48_000 / 1_000_000_000) as u16)
+            }
         };
         let trim = t.end_discard_ns * 48_000 / 1_000_000_000;
         Ok((ogg::mux_opus(&head, &t.packets, trim, serial_for(video_id), vendor), "opus", true))
@@ -139,7 +146,13 @@ pub fn convert(data: Vec<u8>, preset: Preset, video_id: &str, vendor: &str) -> R
 ///
 /// Hub-independent: the app can call it from a track's "Download" menu item. `progress` gets
 /// 0..=1. With `opts.skip_existing`, an existing file is left alone and its path returned.
-pub async fn download_track(http: &reqwest::Client, host: &dyn Host, track: &Track, opts: &DownloadOptions, progress: &(dyn Fn(f32) + Send + Sync)) -> Result<PathBuf, String> {
+pub async fn download_track(
+    http: &reqwest::Client,
+    host: &dyn Host,
+    track: &Track,
+    opts: &DownloadOptions,
+    progress: &(dyn Fn(f32) + Send + Sync),
+) -> Result<PathBuf, String> {
     let title = names::cleanup_name(&track.title);
     let artist = names::cleanup_name(&track.artist_line());
     let (url, headers, codec) = host.resolve_stream(&track.id).await?;
@@ -159,7 +172,8 @@ pub async fn download_track(http: &reqwest::Client, host: &dyn Host, track: &Tra
     let vendor = format!("Prune {}", host.app_version());
     let id = track.id.to_string();
     let preset = opts.preset;
-    let (bytes, ext, taggable) = tokio::task::spawn_blocking(move || convert(data, preset, &id, &vendor)).await.map_err(|e| e.to_string())??;
+    let (bytes, ext, taggable) =
+        tokio::task::spawn_blocking(move || convert(data, preset, &id, &vendor)).await.map_err(|e| e.to_string())??;
     let path = opts.folder.join(names::track_file_name(&artist, &title, ext));
     if opts.skip_existing && path.exists() {
         progress(1.0);
@@ -167,7 +181,13 @@ pub async fn download_track(http: &reqwest::Client, host: &dyn Host, track: &Tra
     }
     progress(0.92);
     let cover = if taggable { fetch_cover(http, track).await } else { None };
-    let info = tags::TagInfo { title, artist, album: track.album.as_ref().map(|a| a.name.clone()), track_number: opts.track_number, cover };
+    let info = tags::TagInfo {
+        title,
+        artist,
+        album: track.album.as_ref().map(|a| a.name.clone()),
+        track_number: opts.track_number,
+        cover,
+    };
     let folder = opts.folder.clone();
     let final_path = path.clone();
     tokio::task::spawn_blocking(move || save(&folder, &final_path, &bytes, taggable.then_some(&info)))
@@ -184,11 +204,11 @@ fn save(folder: &Path, path: &Path, bytes: &[u8], info: Option<&tags::TagInfo>) 
     // lofty picks the format from the extension, so the part file keeps it.
     let part = path.with_extension(format!("part.{ext}"));
     std::fs::write(&part, bytes).map_err(|e| format!("{}: {e}", part.display()))?;
-    if let Some(info) = info {
-        if let Err(e) = tags::write_tags(&part, info) {
-            // An untagged file beats none.
-            tracing::warn!("downloader: {e} ({})", path.display());
-        }
+    if let Some(info) = info
+        && let Err(e) = tags::write_tags(&part, info)
+    {
+        // An untagged file beats none.
+        tracing::warn!("downloader: {e} ({})", path.display());
     }
     std::fs::rename(&part, path).map_err(|e| {
         let _ = std::fs::remove_file(&part);
@@ -242,7 +262,8 @@ pub async fn download_tracks(
     let mut out = PlaylistDownload { folder: folder.clone(), ..Default::default() };
     let total = tracks.len();
     for (i, t) in tracks.iter().enumerate() {
-        let o = DownloadOptions { folder: folder.clone(), track_number: is_album.then_some(i as u32 + 1), ..opts.clone() };
+        let o =
+            DownloadOptions { folder: folder.clone(), track_number: is_album.then_some(i as u32 + 1), ..opts.clone() };
         match download_track(http, host, t, &o, &|f| progress(i, total, f)).await {
             Ok(p) => out.files.push(p),
             Err(e) => out.failed.push((t.title.clone(), e)),
@@ -264,7 +285,8 @@ pub fn should_download_on_finish(mode: &str, seconds: f64, percent: f64, duratio
     }
 }
 
-const PRESETS: &[(&str, &str)] = &[("opus", "Opus (.opus, or .m4a for AAC streams)"), ("source", "Source (as served: .webm or .m4a)")];
+const PRESETS: &[(&str, &str)] =
+    &[("opus", "Opus (.opus, or .m4a for AAC streams)"), ("source", "Source (as served: .webm or .m4a)")];
 const FINISH_MODES: &[(&str, &str)] = &[("seconds", "Seconds before the end"), ("percent", "Percent of the song")];
 
 #[derive(Default)]
@@ -330,16 +352,59 @@ impl Plugin for Downloader {
     fn settings(&self) -> Vec<SettingSpec> {
         let folder = DownloadOptions::default_folder().to_string_lossy().into_owned();
         vec![
-            SettingSpec::text("downloadFolder", "Download folder", "Where downloads are saved. Playlists and albums get a folder of their own.", &folder),
-            SettingSpec::choice("selectedPreset", "Format", "Prune saves the stream it plays without re-encoding.", "opus", PRESETS),
-            SettingSpec::toggle("skipExisting", "Skip existing files", "Don't download a song again if its file is already there.", false),
-            SettingSpec::toggle("downloadOnFinish", "Download songs when they finish", "Download each song you listened to (almost) to the end.", false),
+            SettingSpec::text(
+                "downloadFolder",
+                "Download folder",
+                "Where downloads are saved. Playlists and albums get a folder of their own.",
+                &folder,
+            ),
+            SettingSpec::choice(
+                "selectedPreset",
+                "Format",
+                "Prune saves the stream it plays without re-encoding.",
+                "opus",
+                PRESETS,
+            ),
+            SettingSpec::toggle(
+                "skipExisting",
+                "Skip existing files",
+                "Don't download a song again if its file is already there.",
+                false,
+            ),
+            SettingSpec::toggle(
+                "downloadOnFinish",
+                "Download songs when they finish",
+                "Download each song you listened to (almost) to the end.",
+                false,
+            ),
             SettingSpec::choice("downloadOnFinishMode", "Counts as finished", "", "seconds", FINISH_MODES),
-            SettingSpec::number("downloadOnFinishSeconds", "Last seconds", "Finished when heard to within this many seconds of the end.", 20.0, 0.0, 600.0, 1.0, "s"),
-            SettingSpec::number("downloadOnFinishPercent", "Last percent", "Finished when at least this much of the song was heard.", 10.0, 1.0, 100.0, 1.0, "%"),
+            SettingSpec::number(
+                "downloadOnFinishSeconds",
+                "Last seconds",
+                "Finished when heard to within this many seconds of the end.",
+                20.0,
+                0.0,
+                600.0,
+                1.0,
+                "s",
+            ),
+            SettingSpec::number(
+                "downloadOnFinishPercent",
+                "Last percent",
+                "Finished when at least this much of the song was heard.",
+                10.0,
+                1.0,
+                100.0,
+                1.0,
+                "%",
+            ),
             SettingSpec::text("downloadOnFinishFolder", "Download-on-finish folder", "Empty: the download folder.", ""),
             SettingSpec::action("downloadCurrent", "Download current track", ""),
-            SettingSpec::action("downloadQueue", "Download queue", "Saves the queue as a playlist (an album when it's all one album)."),
+            SettingSpec::action(
+                "downloadQueue",
+                "Download queue",
+                "Saves the queue as a playlist (an album when it's all one album).",
+            ),
             SettingSpec::status("status", "Status"),
         ]
     }
@@ -366,18 +431,23 @@ impl Plugin for Downloader {
                     PlayerEvent::DurationChanged(d) => duration = d,
                     PlayerEvent::TrackChanged(next) => {
                         let s = &cx2.settings;
-                        if let Some(prev) = current.take() {
-                            if s.bool("downloadOnFinish")
-                                && should_download_on_finish(&s.str("downloadOnFinishMode"), s.f64("downloadOnFinishSeconds"), s.f64("downloadOnFinishPercent"), duration, heard)
-                            {
-                                let mut opts = DownloadOptions::from_settings(s);
-                                let f = s.str("downloadOnFinishFolder");
-                                if !f.trim().is_empty() {
-                                    opts.folder = expand_folder(&f);
-                                }
-                                let h = cx2.rt.spawn(plugin_download(cx2.clone(), (*prev).clone(), opts));
-                                tasks.lock().push(h);
+                        if let Some(prev) = current.take()
+                            && s.bool("downloadOnFinish")
+                            && should_download_on_finish(
+                                &s.str("downloadOnFinishMode"),
+                                s.f64("downloadOnFinishSeconds"),
+                                s.f64("downloadOnFinishPercent"),
+                                duration,
+                                heard,
+                            )
+                        {
+                            let mut opts = DownloadOptions::from_settings(s);
+                            let f = s.str("downloadOnFinishFolder");
+                            if !f.trim().is_empty() {
+                                opts.folder = expand_folder(&f);
                             }
+                            let h = cx2.rt.spawn(plugin_download(cx2.clone(), (*prev).clone(), opts));
+                            tasks.lock().push(h);
                         }
                         duration = next.as_ref().and_then(|t| t.duration).unwrap_or(0.0);
                         heard = 0.0;
@@ -422,7 +492,10 @@ impl Plugin for Downloader {
                     return;
                 }
                 let tracks: Vec<Track> = queue.iter().map(|t| (**t).clone()).collect();
-                let album = tracks[0].album.clone().filter(|a| tracks.iter().all(|t| t.album.as_ref().map(|x| &x.id) == Some(&a.id)));
+                let album = tracks[0]
+                    .album
+                    .clone()
+                    .filter(|a| tracks.iter().all(|t| t.album.as_ref().map(|x| &x.id) == Some(&a.id)));
                 let (title, is_album) = match &album {
                     Some(a) => (a.name.clone(), true),
                     None => ("Queue".to_owned(), false),

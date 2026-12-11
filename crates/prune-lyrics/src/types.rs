@@ -318,9 +318,9 @@ pub enum Sync {
 
 impl Lyrics {
     pub(crate) fn timed(&self) -> bool {
-        self.synced.iter().any(|line| {
-            line.start > 0.0 || line.end > 0.0 || line.words.iter().any(|w| w.start > 0.0 || w.end > 0.0)
-        })
+        self.synced
+            .iter()
+            .any(|line| line.start > 0.0 || line.end > 0.0 || line.words.iter().any(|w| w.start > 0.0 || w.end > 0.0))
     }
 
     pub fn word_synced(&self) -> bool {
@@ -433,10 +433,7 @@ impl Request {
 pub(crate) fn searchable(text: &str) -> String {
     let lowered = text.to_lowercase();
     let text = BRACKETED.replace_all(&lowered, " ");
-    text.split(|c: char| !c.is_alphabetic() && !c.is_numeric())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
+    text.split(|c: char| !c.is_alphabetic() && !c.is_numeric()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 pub(crate) fn contains_words(text: &str, words: &str) -> bool {
@@ -528,7 +525,13 @@ impl<'de> Deserialize<'de> for LyricsResult {
         let head: Head = serde_json::from_value(value.clone()).map_err(serde::de::Error::custom)?;
         let mut lyrics: Lyrics = serde_json::from_value(value).map_err(serde::de::Error::custom)?;
         lyrics.credit = Attribution::default();
-        Ok(LyricsResult { found: head.found, source: head.source, cached: head.cached, attribution: head.attribution, lyrics })
+        Ok(LyricsResult {
+            found: head.found,
+            source: head.source,
+            cached: head.cached,
+            attribution: head.attribution,
+            lyrics,
+        })
     }
 }
 

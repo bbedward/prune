@@ -49,21 +49,9 @@ impl SearchKind {
 impl Ytm {
     /// The main search page, bucketed by kind (episodes and podcasts are left out).
     pub async fn search(&self, q: &str) -> Result<SearchResults> {
-        let v = self
-            .it()
-            .post(
-                ClientKind::WebRemix,
-                "search",
-                json!({ "query": q }),
-                Auth::IfSignedIn,
-            )
-            .await?;
+        let v = self.it().post(ClientKind::WebRemix, "search", json!({ "query": q }), Auth::IfSignedIn).await?;
         let page = search(&v);
-        let mut out = SearchResults {
-            top: page.top,
-            corrected_query: page.corrected_query,
-            ..Default::default()
-        };
+        let mut out = SearchResults { top: page.top, corrected_query: page.corrected_query, ..Default::default() };
         for item in page.items {
             match item {
                 Item::Track(t) if t.kind == TrackKind::Song => push_track(&mut out.tracks, t),
@@ -80,10 +68,7 @@ impl Ytm {
     /// One kind of result, a full page (about 20).
     pub async fn search_filtered(&self, q: &str, kind: SearchKind) -> Result<Vec<Item>> {
         let body = json!({ "query": q, "params": kind.params() });
-        let v = self
-            .it()
-            .post(ClientKind::WebRemix, "search", body, Auth::IfSignedIn)
-            .await?;
+        let v = self.it().post(ClientKind::WebRemix, "search", body, Auth::IfSignedIn).await?;
         Ok(list(&v).0)
     }
 
@@ -91,12 +76,7 @@ impl Ytm {
     pub async fn suggestions(&self, q: &str) -> Result<Vec<String>> {
         let v = self
             .it()
-            .post(
-                ClientKind::WebRemix,
-                "music/get_search_suggestions",
-                json!({ "input": q }),
-                Auth::Never,
-            )
+            .post(ClientKind::WebRemix, "music/get_search_suggestions", json!({ "input": q }), Auth::Never)
             .await?;
         Ok(suggestions(&v))
     }

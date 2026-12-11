@@ -52,10 +52,7 @@ impl Timeline {
                 live: AtomicU64::new(0),
             })
             .collect();
-        Self {
-            slots,
-            count: AtomicU64::new(0),
-        }
+        Self { slots, count: AtomicU64::new(0) }
     }
 
     /// Appends an anchor. Only one thread may push.
@@ -105,10 +102,7 @@ impl Timeline {
     pub fn lookup(&self, frame: u64) -> Option<Anchor> {
         let count = self.count.load(Ordering::Acquire);
         let oldest = count.saturating_sub(self.slots.len() as u64 - 1);
-        (oldest..count)
-            .rev()
-            .filter_map(|i| self.read(i))
-            .find(|a| a.start <= frame)
+        (oldest..count).rev().filter_map(|i| self.read(i)).find(|a| a.start <= frame)
     }
 
     /// The newest anchor written.
@@ -127,34 +121,10 @@ mod tests {
         let t = Timeline::new(8);
         let rate = 1.0 / 48_000.0;
         // Track A from 10 s, then a seek to 100 s at frame 960, then paused at 1440.
-        t.push(Anchor {
-            start: 0,
-            tag: 1,
-            pos: 10.0,
-            slope: rate,
-            live: true,
-        });
-        t.push(Anchor {
-            start: 480,
-            tag: 1,
-            pos: 10.01,
-            slope: rate,
-            live: true,
-        });
-        t.push(Anchor {
-            start: 960,
-            tag: 2,
-            pos: 100.0,
-            slope: rate,
-            live: true,
-        });
-        t.push(Anchor {
-            start: 1440,
-            tag: 2,
-            pos: 100.01,
-            slope: 0.0,
-            live: false,
-        });
+        t.push(Anchor { start: 0, tag: 1, pos: 10.0, slope: rate, live: true });
+        t.push(Anchor { start: 480, tag: 1, pos: 10.01, slope: rate, live: true });
+        t.push(Anchor { start: 960, tag: 2, pos: 100.0, slope: rate, live: true });
+        t.push(Anchor { start: 1440, tag: 2, pos: 100.01, slope: 0.0, live: false });
         let a = t.lookup(240).unwrap();
         assert_eq!(a.tag, 1);
         assert!((a.pos_at(240) - 10.005).abs() < 1e-9);
@@ -162,24 +132,12 @@ mod tests {
         let paused = t.lookup(5000).unwrap();
         assert!(!paused.live && paused.pos_at(5000) == 100.01);
         // A rollback re-renders from 1200: the newer anchor wins for frames after it.
-        t.push(Anchor {
-            start: 1200,
-            tag: 3,
-            pos: 0.0,
-            slope: rate,
-            live: true,
-        });
+        t.push(Anchor { start: 1200, tag: 3, pos: 0.0, slope: rate, live: true });
         assert_eq!(t.lookup(1300).unwrap().tag, 3);
         assert_eq!(t.lookup(1000).unwrap().tag, 2);
         // Old anchors fall out of the ring.
         for i in 0..10 {
-            t.push(Anchor {
-                start: 2000 + i * 100,
-                tag: 4,
-                pos: 0.0,
-                slope: rate,
-                live: true,
-            });
+            t.push(Anchor { start: 2000 + i * 100, tag: 4, pos: 0.0, slope: rate, live: true });
         }
         assert!(t.lookup(100).is_none());
         assert_eq!(t.latest().unwrap().start, 2900);
@@ -191,13 +149,7 @@ mod tests {
         let w = t.clone();
         let writer = std::thread::spawn(move || {
             for i in 0..200_000u64 {
-                w.push(Anchor {
-                    start: i,
-                    tag: i,
-                    pos: i as f64,
-                    slope: i as f64,
-                    live: true,
-                });
+                w.push(Anchor { start: i, tag: i, pos: i as f64, slope: i as f64, live: true });
             }
         });
         let mut seen = 0;

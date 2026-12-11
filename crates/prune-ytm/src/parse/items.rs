@@ -2,8 +2,8 @@
 //! and queue entries (`playlistPanelVideoRenderer`) YTM builds its pages from.
 
 use super::{
-    Byline, browse, byline, find_key, is_explicit, leading_count, opt_text, parse_duration, text,
-    thumbnails, unlinked_artists, video_kind, watch_video_type,
+    Byline, browse, byline, find_key, is_explicit, leading_count, opt_text, parse_duration, text, thumbnails,
+    unlinked_artists, video_kind, watch_video_type,
 };
 use prune_core::{AlbumSummary, ArtistSummary, Item, LikeStatus, PlaylistSummary, Track};
 use serde_json::Value;
@@ -23,11 +23,7 @@ pub fn item(v: &Value) -> Option<Item> {
 
 /// YTM playlist browse ids carry a `VL` prefix; podcast shows are `MPSP` + the playlist id.
 pub fn playlist_id(browse_id: &str) -> String {
-    browse_id
-        .strip_prefix("VL")
-        .or_else(|| browse_id.strip_prefix("MPSP"))
-        .unwrap_or(browse_id)
-        .to_owned()
+    browse_id.strip_prefix("VL").or_else(|| browse_id.strip_prefix("MPSP")).unwrap_or(browse_id).to_owned()
 }
 
 /// An item that opens a browse page (album, playlist, artist, podcast) from its id, page type,
@@ -52,13 +48,8 @@ pub(crate) fn browse_item(
                 kind: b.kind.unwrap_or_else(|| "Album".into()),
             }))
         }
-        "MUSIC_PAGE_TYPE_ARTIST"
-        | "MUSIC_PAGE_TYPE_USER_CHANNEL"
-        | "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" => {
-            let subscribers = b
-                .rest
-                .into_iter()
-                .find(|s| s.chars().next().is_some_and(|c| c.is_ascii_digit()));
+        "MUSIC_PAGE_TYPE_ARTIST" | "MUSIC_PAGE_TYPE_USER_CHANNEL" | "MUSIC_PAGE_TYPE_LIBRARY_ARTIST" => {
+            let subscribers = b.rest.into_iter().find(|s| s.chars().next().is_some_and(|c| c.is_ascii_digit()));
             Some(Item::Artist(ArtistSummary {
                 // Library artist pages are "MPLA" + the channel id.
                 id: id.strip_prefix("MPLA").unwrap_or(id).to_owned(),
@@ -70,12 +61,8 @@ pub(crate) fn browse_item(
         "MUSIC_PAGE_TYPE_PLAYLIST" | "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" => {
             let track_count = b.rest.iter().find_map(|s| leading_count(s));
             let mut authors: Vec<String> = b.artists.iter().map(|a| a.name.clone()).collect();
-            authors.extend(
-                b.rest
-                    .iter()
-                    .filter(|s| leading_count(s).is_none() && !super::looks_like_count(s))
-                    .cloned(),
-            );
+            authors
+                .extend(b.rest.iter().filter(|s| leading_count(s).is_none() && !super::looks_like_count(s)).cloned());
             Some(Item::Playlist(PlaylistSummary {
                 id: playlist_id(id),
                 name: title,
@@ -140,14 +127,7 @@ pub fn card(r: &Value) -> Option<Item> {
         let mut b = byline(&r["subtitle"]);
         unlinked_artists(&mut b);
         let explicit = is_explicit(&r["subtitleBadges"]);
-        return Some(Item::Track(track_from(
-            vid,
-            title,
-            b,
-            thumbs,
-            watch_video_type(nav),
-            explicit,
-        )));
+        return Some(Item::Track(track_from(vid, title, b, thumbs, watch_video_type(nav), explicit)));
     }
     let (id, page) = browse(nav)?;
     browse_item(id, page, title, &r["subtitle"], thumbs)
@@ -205,19 +185,11 @@ pub fn responsive(r: &Value) -> Option<Item> {
         let mut b = byline(&serde_json::json!({ "runs": runs }));
         unlinked_artists(&mut b);
         if b.duration.is_none() {
-            b.duration = parse_duration(&text(
-                &r["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"],
-            ));
+            b.duration =
+                parse_duration(&text(&r["fixedColumns"][0]["musicResponsiveListItemFixedColumnRenderer"]["text"]));
         }
         let vtype = watch_video_type(first_nav).or_else(|| watch_video_type(play_nav));
-        return Some(Item::Track(track_from(
-            vid,
-            title,
-            b,
-            thumbs,
-            vtype,
-            is_explicit(&r["badges"]),
-        )));
+        return Some(Item::Track(track_from(vid, title, b, thumbs, vtype, is_explicit(&r["badges"]))));
     }
     let (id, page) = browse(&r["navigationEndpoint"])?;
     browse_item(id, page, title, flex(r, 1), thumbs)
@@ -226,9 +198,7 @@ pub fn responsive(r: &Value) -> Option<Item> {
 /// Podcast episode rows on the home page.
 pub fn multi_row(r: &Value) -> Option<Track> {
     let nav = &r["onTap"];
-    let vid = nav["watchEndpoint"]["videoId"]
-        .as_str()
-        .or_else(|| find_key(r, "videoId").and_then(Value::as_str))?;
+    let vid = nav["watchEndpoint"]["videoId"].as_str().or_else(|| find_key(r, "videoId").and_then(Value::as_str))?;
     let mut t = Track::new(vid, text(&r["title"]));
     t.thumbnails = thumbnails(&r["thumbnail"]);
     t.kind = prune_core::TrackKind::Episode;

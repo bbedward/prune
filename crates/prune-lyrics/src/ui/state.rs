@@ -32,7 +32,14 @@ pub struct LyricsViewOptions {
 
 impl Default for LyricsViewOptions {
     fn default() -> Self {
-        LyricsViewOptions { palette: Palette::dark(), smooth: true, reduced_motion: false, radius: 16.0, seekable: true, key: "lyrics" }
+        LyricsViewOptions {
+            palette: Palette::dark(),
+            smooth: true,
+            reduced_motion: false,
+            radius: 16.0,
+            seekable: true,
+            key: "lyrics",
+        }
     }
 }
 
@@ -59,7 +66,10 @@ pub enum LyricsStatus {
 pub(crate) enum RowMotion {
     Instant,
     /// The staggered catch-up: the row's own move, after `delay`.
-    Push { duration: f32, delay: f32 },
+    Push {
+        duration: f32,
+        delay: f32,
+    },
     /// A seek further than a view: every row on the scroll spring.
     Spring,
 }
@@ -331,7 +341,8 @@ impl LyricsViewState {
             }
             Ok(result) => result,
         };
-        let found = result.found && (result.instrumental || !result.synced.is_empty() || !result.plain.trim().is_empty());
+        let found =
+            result.found && (result.instrumental || !result.synced.is_empty() || !result.plain.trim().is_empty());
         self.clear();
         if !found {
             self.status = LyricsStatus::NotFound;
@@ -351,8 +362,13 @@ impl LyricsViewState {
         }
         self.attribution = result.attribution.clone();
         self.status = LyricsStatus::Ready;
-        self.items = if self.synced { model::build_items(&self.prepared.lines, m::BREAK_GAP) } else { model::plain_items(&self.plain_lines) };
-        self.rings = self.items.iter().enumerate().filter(|(_, i)| i.is_break()).map(|(i, _)| (i, Live::new(0.0))).collect();
+        self.items = if self.synced {
+            model::build_items(&self.prepared.lines, m::BREAK_GAP)
+        } else {
+            model::plain_items(&self.plain_lines)
+        };
+        self.rings =
+            self.items.iter().enumerate().filter(|(_, i)| i.is_break()).map(|(i, _)| (i, Live::new(0.0))).collect();
         self.row_motion = vec![RowMotion::Instant; self.items.len()];
         self.relayout();
         let at = self.anchor.map_or(0.0, |c| c.now());
@@ -392,7 +408,8 @@ impl LyricsViewState {
 
     /// The view's size, from its `on_layout`. Returns whether anything moved.
     pub(crate) fn set_size(&mut self, size: [f32; 2]) -> bool {
-        if self.layout.as_ref().is_some_and(|l| (l.size[0] - size[0]).abs() < 0.5 && (l.size[1] - size[1]).abs() < 0.5) {
+        if self.layout.as_ref().is_some_and(|l| (l.size[0] - size[0]).abs() < 0.5 && (l.size[1] - size[1]).abs() < 0.5)
+        {
             return false;
         }
         self.layout = Some(Layout { size, ..Default::default() });
@@ -413,18 +430,35 @@ impl LyricsViewState {
         let heading = unsynced && !compact;
         let small_line = line_height(TextStyle::new(m::FONT_SIZE_SMALL, 400.0));
         let top = content[1] + if heading { m::SPACING_M + small_line } else { 0.0 } + m::SPACING_M;
-        let viewport = [content[0] + m::SPACING_M, top, (content[2] - 2.0 * m::SPACING_M).max(1.0), (content[1] + content[3] - m::SPACING_M - top).max(1.0)];
+        let viewport = [
+            content[0] + m::SPACING_M,
+            top,
+            (content[2] - 2.0 * m::SPACING_M).max(1.0),
+            (content[1] + content[3] - m::SPACING_M - top).max(1.0),
+        ];
         let [_, _, vw, vh] = viewport;
-        let lead = m::FONT_SIZE_X_LARGE.max(m::FONT_SIZE_DISPLAY.min(vh / m::LEAD_HEIGHT_DIVISOR).min(vw / m::LEAD_WIDTH_DIVISOR)).round();
+        let lead = m::FONT_SIZE_X_LARGE
+            .max(m::FONT_SIZE_DISPLAY.min(vh / m::LEAD_HEIGHT_DIVISOR).min(vw / m::LEAD_WIDTH_DIVISOR))
+            .round();
         let background = (lead * m::FONT_SIZE_LARGE / m::FONT_SIZE_X_LARGE).round();
-        let mut fonts = Fonts { lead, background, small_line, break_size: (lead * m::BREAK_INDICATOR_SCALE).round(), ..Default::default() };
+        let mut fonts = Fonts {
+            lead,
+            background,
+            small_line,
+            break_size: (lead * m::BREAK_INDICATOR_SCALE).round(),
+            ..Default::default()
+        };
         fonts.lead_line = line_height(fonts.lead_style());
         fonts.background_line = line_height(fonts.background_style());
         let lead_style = fonts.lead_style();
         let background_style = fonts.background_style();
         let lead_measure = |t: &str| advance(t, lead_style);
         let background_measure = |t: &str| advance(t, background_style);
-        let end_padding = if self.synced { (vh / 2.0 - (fonts.lead_line.ceil() + m::SPACING_S * 2.0) / 2.0).max(0.0) } else { m::SPACING_S };
+        let end_padding = if self.synced {
+            (vh / 2.0 - (fonts.lead_line.ceil() + m::SPACING_S * 2.0) / 2.0).max(0.0)
+        } else {
+            m::SPACING_S
+        };
         let mut parts = Vec::with_capacity(self.items.len());
         let mut heights = Vec::with_capacity(self.items.len());
         let mut tops = Vec::with_capacity(self.items.len());
@@ -465,7 +499,11 @@ impl LyricsViewState {
                                     edge: Live::new(0.0),
                                     segments: row.segments.clone(),
                                     width: row.width,
-                                    lead: if self.options.smooth && !self.options.reduced_motion { layout.row_height * m::SWEEP_LEAD } else { 0.0 },
+                                    lead: if self.options.smooth && !self.options.reduced_motion {
+                                        layout.row_height * m::SWEEP_LEAD
+                                    } else {
+                                        0.0
+                                    },
                                     timed: !part.w.is_empty(),
                                 })
                                 .collect()
@@ -508,7 +546,9 @@ impl LyricsViewState {
     /// The scroll offset that centres item `index` (`centreOffset`).
     fn centre_offset(&self, index: usize) -> f32 {
         let Some(layout) = &self.layout else { return 0.0 };
-        let (Some(top), Some(height)) = (layout.tops.get(index), layout.heights.get(index)) else { return self.content_y };
+        let (Some(top), Some(height)) = (layout.tops.get(index), layout.heights.get(index)) else {
+            return self.content_y;
+        };
         top + height / 2.0 - layout.viewport[3] / 2.0
     }
 
@@ -532,7 +572,8 @@ impl LyricsViewState {
         let lead_in = upcoming.map_or(f64::INFINITY, |u| u.t - u.mv * m::LINE_LEAD_IN);
         self.follow_index = if at >= lead_in { active + 1 } else { active };
         let cues = &self.prepared.cue_times;
-        let next_cue = cues.get((model::index_for(at, |i| cues[i], cues.len()) + 1) as usize).copied().unwrap_or(f64::INFINITY);
+        let next_cue =
+            cues.get((model::index_for(at, |i| cues[i], cues.len()) + 1) as usize).copied().unwrap_or(f64::INFINITY);
         let next = next_cue.min(if lead_in > at { lead_in } else { f64::INFINITY });
         let rate = self.anchor.map_or(0.0, |c| c.rate);
         if self.playing && rate > 0.0 && next.is_finite() {
@@ -548,7 +589,10 @@ impl LyricsViewState {
             return;
         }
         let backstep = self.synced && tracked >= 0 && tracked == self.centre_item - 1;
-        if backstep && self.sample_time < self.centre_time && self.centre_time - self.sample_time < m::FOLLOW_BACKSTEP_SLACK {
+        if backstep
+            && self.sample_time < self.centre_time
+            && self.centre_time - self.sample_time < m::FOLLOW_BACKSTEP_SLACK
+        {
             return;
         }
         let previous = self.centre_item;

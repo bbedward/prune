@@ -65,7 +65,11 @@ pub fn sign_in_browser(s: &mut App, browser: &'static str) {
                 Ok(acct) => {
                     let ok = acct.is_some();
                     inbox.send(Msg::Account(acct));
-                    inbox.send(Msg::Toast(if ok { "Signed in".into() } else { format!("No YouTube Music sign-in found in {browser}") }));
+                    inbox.send(Msg::Toast(if ok {
+                        "Signed in".into()
+                    } else {
+                        format!("No YouTube Music sign-in found in {browser}")
+                    }));
                 }
                 Err(e) => inbox.send(Msg::Toast(format!("Sign in failed: {e}"))),
             },

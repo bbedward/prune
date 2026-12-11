@@ -19,19 +19,11 @@ async fn home_has_shelves() {
     let (y, _d) = ytm();
     let feed = y.home().await.unwrap();
     for s in &feed.shelves {
-        eprintln!(
-            "{} ({} items, first: {:?})",
-            s.title,
-            s.items.len(),
-            s.items.first().map(Item::title)
-        );
+        eprintln!("{} ({} items, first: {:?})", s.title, s.items.len(), s.items.first().map(Item::title));
     }
     assert!(feed.shelves.len() >= 3, "{} shelves", feed.shelves.len());
     assert!(feed.shelves.iter().all(|s| !s.items.is_empty()));
-    let more = y
-        .home_more(feed.continuation.as_deref().expect("continuation"))
-        .await
-        .unwrap();
+    let more = y.home_more(feed.continuation.as_deref().expect("continuation")).await.unwrap();
     assert!(!more.shelves.is_empty());
 }
 
@@ -41,29 +33,11 @@ async fn search_finds_weird_fishes() {
     let (y, _d) = ytm();
     let r = y.search("radiohead weird fishes").await.unwrap();
     eprintln!("top: {:?}", r.top.as_ref().map(Item::title));
-    assert!(
-        r.tracks.iter().any(|t| &*t.id == WEIRD_FISHES),
-        "{:#?}",
-        r.tracks
-    );
-    let tracks = y
-        .search_filtered("radiohead weird fishes", SearchKind::Tracks)
-        .await
-        .unwrap();
-    assert!(
-        tracks
-            .iter()
-            .any(|i| matches!(i, Item::Track(t) if &*t.id == WEIRD_FISHES))
-    );
-    let videos = y
-        .search_filtered("radiohead", SearchKind::Videos)
-        .await
-        .unwrap();
-    assert!(
-        videos
-            .iter()
-            .any(|i| matches!(i, Item::Track(t) if t.kind == TrackKind::Video))
-    );
+    assert!(r.tracks.iter().any(|t| &*t.id == WEIRD_FISHES), "{:#?}", r.tracks);
+    let tracks = y.search_filtered("radiohead weird fishes", SearchKind::Tracks).await.unwrap();
+    assert!(tracks.iter().any(|i| matches!(i, Item::Track(t) if &*t.id == WEIRD_FISHES)));
+    let videos = y.search_filtered("radiohead", SearchKind::Videos).await.unwrap();
+    assert!(videos.iter().any(|i| matches!(i, Item::Track(t) if t.kind == TrackKind::Video)));
     let s = y.suggestions("radioh").await.unwrap();
     assert!(s.iter().any(|s| s.contains("radiohead")), "{s:?}");
 }
@@ -103,21 +77,10 @@ async fn artist_radiohead() {
 async fn playlist_and_more() {
     let (y, _d) = ytm();
     // Long YTM playlist so there is a continuation.
-    let p = y
-        .playlist("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs")
-        .await
-        .unwrap();
+    let p = y.playlist("RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs").await.unwrap();
     assert!(!p.tracks.is_empty());
-    eprintln!(
-        "{}: {} tracks, continuation {}",
-        p.summary.name,
-        p.tracks.len(),
-        p.continuation.is_some()
-    );
-    let big = y
-        .playlist("PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj")
-        .await
-        .unwrap();
+    eprintln!("{}: {} tracks, continuation {}", p.summary.name, p.tracks.len(), p.continuation.is_some());
+    let big = y.playlist("PLMC9KNkIncKtPzgY-5rmhvj7fax8fdxoj").await.unwrap();
     eprintln!("{}: {} tracks", big.summary.name, big.tracks.len());
     let c = big.continuation.expect("big playlist continues");
     let more = y.playlist_more(&c).await.unwrap();
@@ -132,10 +95,7 @@ async fn radio_and_up_next() {
     assert!(r.len() >= 10, "{} tracks", r.len());
     let up = y.up_next(WEIRD_FISHES, None).await.unwrap();
     assert!(up.items.len() >= 10, "{} tracks", up.items.len());
-    let more = y
-        .up_next_more(up.continuation.as_deref().unwrap())
-        .await
-        .unwrap();
+    let more = y.up_next_more(up.continuation.as_deref().unwrap()).await.unwrap();
     assert!(!more.items.is_empty());
 }
 
@@ -182,10 +142,7 @@ async fn related_and_explore() {
     let e = y.explore().await.unwrap();
     eprintln!(
         "explore: charts {:?}, {} new albums, {} new videos, {} moods, {} genres",
-        e.charts
-            .iter()
-            .map(|s| (&s.title, s.items.len()))
-            .collect::<Vec<_>>(),
+        e.charts.iter().map(|s| (&s.title, s.items.len())).collect::<Vec<_>>(),
         e.new_albums.len(),
         e.new_videos.len(),
         e.moods.len(),
@@ -206,10 +163,7 @@ async fn signed_out_behaviour() {
     assert!(!y.is_signed_in().await);
     assert!(y.account().await.is_none());
     // Cookies that aren't signed in are refused and not stored.
-    let e = y
-        .set_cookie_header("SAPISID=bogus; SID=bogus")
-        .await
-        .unwrap_err();
+    let e = y.set_cookie_header("SAPISID=bogus; SID=bogus").await.unwrap_err();
     eprintln!("{e}");
     assert!(!y.is_signed_in().await);
     assert!(!y.data_dir().join("ytm-cookies.txt").exists());

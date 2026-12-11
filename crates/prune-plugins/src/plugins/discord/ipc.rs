@@ -40,7 +40,11 @@ pub fn decode_frame(buf: &[u8]) -> io::Result<Option<(u32, Value, usize)>> {
     if buf.len() < 8 + len {
         return Ok(None);
     }
-    let v = if len == 0 { Value::Null } else { serde_json::from_slice(&buf[8..8 + len]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))? };
+    let v = if len == 0 {
+        Value::Null
+    } else {
+        serde_json::from_slice(&buf[8..8 + len]).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+    };
     Ok(Some((op, v, 8 + len)))
 }
 
@@ -54,7 +58,11 @@ pub async fn read_frame<R: AsyncRead + Unpin>(r: &mut R) -> io::Result<(u32, Val
     }
     let mut body = vec![0u8; len];
     r.read_exact(&mut body).await?;
-    let v = if len == 0 { Value::Null } else { serde_json::from_slice(&body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))? };
+    let v = if len == 0 {
+        Value::Null
+    } else {
+        serde_json::from_slice(&body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+    };
     Ok((op, v))
 }
 

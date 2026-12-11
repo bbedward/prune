@@ -62,7 +62,6 @@ pub struct App {
     pub account: Option<Account>,
     pub cookies: TextEdit,
     pub scale: f32,
-    pub mini: bool,
     /// Plugin text fields being edited, by "plugin.key".
     pub fields: HashMap<String, TextEdit>,
     /// The visualizer plugin is on (checked in `poll`, which then animates it).
@@ -97,7 +96,6 @@ pub fn init() -> App {
         account: None,
         cookies: TextEdit::new(""),
         scale: 2.0,
-        mini: false,
         fields: HashMap::new(),
         visualizer: false,
         lyrics_client: crate::lyrics::client(),
@@ -206,11 +204,14 @@ impl App {
     }
 
     pub fn field_initial(&self, _field: &str, id: &str, key: &str) -> TextEdit {
-        let v = self.sv.extras.plugins.as_ref().and_then(|r| r.lock().settings_for(id)).map(|p| p.str(key)).unwrap_or_default();
+        let v = self
+            .sv
+            .extras
+            .plugins
+            .as_ref()
+            .and_then(|r| r.lock().settings_for(id))
+            .map(|p| p.str(key))
+            .unwrap_or_default();
         TextEdit::new(v)
-    }
-
-    pub fn current_lyrics(&self) -> Option<&Load<Option<Lyrics>>> {
-        self.snap.track.as_ref().and_then(|t| self.lyrics.get(&t.id))
     }
 }

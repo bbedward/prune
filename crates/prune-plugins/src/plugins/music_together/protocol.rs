@@ -165,14 +165,20 @@ impl Event {
             Msg::Identify(p) => p.as_ref().map(|p| json!({ "profile": p })).unwrap_or(Value::Null),
             Msg::SyncProfile(p) => p.as_ref().map(|p| json!({ "profiles": p })).unwrap_or(Value::Null),
             Msg::SyncQueue(l) => l.as_ref().map(|l| json!({ "videoList": l })).unwrap_or(Value::Null),
-            Msg::SyncProgress(p) => p.as_ref().map(|p| serde_json::to_value(p).unwrap_or(Value::Null)).unwrap_or(Value::Null),
+            Msg::SyncProgress(p) => {
+                p.as_ref().map(|p| serde_json::to_value(p).unwrap_or(Value::Null)).unwrap_or(Value::Null)
+            }
             Msg::Permission(p) => p.map(|p| Value::String(p.as_str().into())).unwrap_or(Value::Null),
         }
     }
 
     /// The object Pear's `conn.send({ type, payload, after })` sends (`after: undefined` packs as nil).
     pub fn to_json(&self) -> Value {
-        let after = if self.after.is_empty() { Value::Null } else { Value::Array(self.after.iter().map(Event::to_json).collect()) };
+        let after = if self.after.is_empty() {
+            Value::Null
+        } else {
+            Value::Array(self.after.iter().map(Event::to_json).collect())
+        };
         json!({ "type": self.type_name(), "payload": self.payload(), "after": after })
     }
 
@@ -224,7 +230,10 @@ mod tests {
     #[test]
     fn shapes_match_pear_connection_event_map() {
         let e = Event {
-            msg: Msg::AddSongs { video_list: vec![VideoData { video_id: "abc".into(), owner_id: Some("p1".into()) }], index: None },
+            msg: Msg::AddSongs {
+                video_list: vec![VideoData { video_id: "abc".into(), owner_id: Some("p1".into()) }],
+                index: None,
+            },
             after: vec![Msg::SetIndex { index: 3 }.into()],
         };
         assert_eq!(
@@ -245,7 +254,10 @@ mod tests {
             (Msg::SyncProfile(None), json!(null)),
             (Msg::Permission(None), json!(null)),
             (Msg::Permission(Some(Permission::HostOnly)), json!("host-only")),
-            (Msg::SyncProgress(Some(Progress { progress: Some(12.5), state: Some(1), index: Some(0) })), json!({"progress": 12.5, "state": 1, "index": 0})),
+            (
+                Msg::SyncProgress(Some(Progress { progress: Some(12.5), state: Some(1), index: Some(0) })),
+                json!({"progress": 12.5, "state": 1, "index": 0}),
+            ),
             (Msg::SyncProgress(Some(Progress { state: Some(2), ..Default::default() })), json!({"state": 2})),
         ];
         for (msg, payload) in cases {

@@ -189,10 +189,7 @@ impl Render {
 
     fn block(&mut self, k: usize) {
         let playing = self.ctrl.playing.load(Ordering::Relaxed);
-        self.rate.set_rate(
-            f64::from(self.ctrl.rate.load()),
-            self.ctrl.preserve_pitch.load(Ordering::Relaxed),
-        );
+        self.rate.set_rate(f64::from(self.ctrl.rate.load()), self.ctrl.preserve_pitch.load(Ordering::Relaxed));
         self.transport.set(if playing { 1.0 } else { 0.0 });
         let parked = !playing && self.transport.value == 0.0;
         self.mixer.starved = false;
@@ -200,16 +197,9 @@ impl Render {
         let meta = &mut self.meta[..k];
         if parked {
             work.iter_mut().for_each(|s| *s = 0.0);
-            meta.iter_mut().for_each(|m| {
-                *m = FrameMeta {
-                    live: false,
-                    ..self.last
-                }
-            });
+            meta.iter_mut().for_each(|m| *m = FrameMeta { live: false, ..self.last });
             if self.status.parked_frame.load(Ordering::Relaxed) == NONE {
-                self.status
-                    .parked_frame
-                    .store(self.next_frame, Ordering::Release);
+                self.status.parked_frame.store(self.next_frame, Ordering::Release);
             }
         } else {
             self.status.parked_frame.store(NONE, Ordering::Release);
@@ -220,11 +210,7 @@ impl Render {
                 f[1] *= g;
             }
             self.chain.process(work);
-            let target = if self.ctrl.muted.load(Ordering::Relaxed) {
-                0.0
-            } else {
-                self.ctrl.volume.load().max(0.0)
-            };
+            let target = if self.ctrl.muted.load(Ordering::Relaxed) { 0.0 } else { self.ctrl.volume.load().max(0.0) };
             for f in work.as_chunks_mut::<2>().0 {
                 self.gain += (target - self.gain) * self.gain_coef;
                 f[0] *= self.gain;
@@ -270,17 +256,13 @@ impl Render {
         }
 
         // Status.
-        self.status
-            .starved
-            .store(playing && self.mixer.starved, Ordering::Relaxed);
+        self.status.starved.store(playing && self.mixer.starved, Ordering::Relaxed);
         if self.mixer.ended {
             if self.status.ended_frame.load(Ordering::Relaxed) == NONE
                 && let Some(f) = meta.iter().position(|m| !m.live)
             {
                 self.status.ended_tag.store(meta[f].tag, Ordering::Relaxed);
-                self.status
-                    .ended_frame
-                    .store(self.next_frame + f as u64, Ordering::Release);
+                self.status.ended_frame.store(self.next_frame + f as u64, Ordering::Release);
             }
         } else if self.status.ended_frame.load(Ordering::Relaxed) != NONE {
             self.status.ended_frame.store(NONE, Ordering::Release);

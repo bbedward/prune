@@ -73,12 +73,7 @@ impl Deck {
 
     /// Seeks to `pos`; returns the new generation.
     pub(crate) fn seek(&self, pos: f64) -> u32 {
-        let epoch = self
-            .shared
-            .seek_epoch
-            .load(Ordering::Relaxed)
-            .wrapping_add(1)
-            & 0xFF_FFFF;
+        let epoch = self.shared.seek_epoch.load(Ordering::Relaxed).wrapping_add(1) & 0xFF_FFFF;
         self.shared.seek_pos.store(pos.to_bits(), Ordering::Relaxed);
         self.shared.seek_epoch.store(epoch, Ordering::Release);
         let _ = self.cmd.send(Cmd::Seek { pos, epoch });
@@ -135,12 +130,7 @@ pub(crate) fn spawn(
             && !status_shared.closed.load(Ordering::Relaxed)
         {
             let kind = source_kind(&err);
-            let _ = status_ctl.send(Ctl::DeckFailed {
-                id,
-                kind,
-                message: err.to_string(),
-                fatal: false,
-            });
+            let _ = status_ctl.send(Ctl::DeckFailed { id, kind, message: err.to_string(), fatal: false });
         }
     }));
     let source = Arc::new(Source::open(&src, opts));
@@ -155,9 +145,7 @@ pub(crate) fn spawn(
         cmd: rx,
         ctl,
     };
-    let spawned = std::thread::Builder::new()
-        .name("prune-audio-decode".into())
-        .spawn(move || worker.run(start_at));
+    let spawned = std::thread::Builder::new().name("prune-audio-decode".into()).spawn(move || worker.run(start_at));
     if let Err(e) = spawned {
         tracing::error!("couldn't spawn a decode thread: {e}");
     }
@@ -175,15 +163,7 @@ pub(crate) fn spawn(
         rebuffering: true,
         gain: Ramp::new(gain, 0.05 * cfg.out_rate as f32),
     };
-    (
-        Deck {
-            shared,
-            src,
-            source,
-            cmd: tx,
-        },
-        reader,
-    )
+    (Deck { shared, src, source, cmd: tx }, reader)
 }
 
 fn source_kind(err: &SourceError) -> ErrorKind {
@@ -224,12 +204,7 @@ impl Worker {
             _ => ErrorKind::Decode,
         };
         let id = self.shared.id;
-        let _ = self.ctl.send(Ctl::DeckFailed {
-            id,
-            kind,
-            message: err.to_string(),
-            fatal: true,
-        });
+        let _ = self.ctl.send(Ctl::DeckFailed { id, kind, message: err.to_string(), fatal: true });
     }
 
     fn run(mut self, start_at: f64) {
@@ -246,13 +221,8 @@ impl Worker {
             }
         };
         let duration = dec.duration();
-        self.shared
-            .duration
-            .store(duration.unwrap_or(f64::NAN).to_bits(), Ordering::Relaxed);
-        let _ = self.ctl.send(Ctl::DeckReady {
-            id: self.shared.id,
-            duration,
-        });
+        self.shared.duration.store(duration.unwrap_or(f64::NAN).to_bits(), Ordering::Relaxed);
+        let _ = self.ctl.send(Ctl::DeckReady { id: self.shared.id, duration });
 
         let mut epoch = 0u32;
         let mut pending: Vec<f32> = Vec::with_capacity(BLOCK * 16);
@@ -309,23 +279,12 @@ impl Worker {
             let frames = pending.len() / 2;
             if frames >= BLOCK || (flush_eos && !eos_sent) {
                 if self.producer.is_full() {
-                    self.wait(
-                        Duration::from_millis(10),
-                        &mut epoch,
-                        &mut target,
-                        &mut seek_needed,
-                    );
+                    self.wait(Duration::from_millis(10), &mut epoch, &mut target, &mut seek_needed);
                     continue;
                 }
                 let n = frames.min(BLOCK);
                 let eos = flush_eos && frames <= BLOCK;
-                let mut block = Block {
-                    epoch,
-                    eos,
-                    frames: n as u32,
-                    pos: pending_pos,
-                    data: [0.0; BLOCK * 2],
-                };
+                let mut block = Block { epoch, eos, frames: n as u32, pos: pending_pos, data: [0.0; BLOCK * 2] };
                 block.data[..n * 2].copy_from_slice(&pending[..n * 2]);
                 let _ = self.producer.push(block);
                 pending.drain(..n * 2);
@@ -337,12 +296,7 @@ impl Worker {
                 continue;
             }
             if eos_sent || flush_eos {
-                self.wait(
-                    Duration::from_millis(100),
-                    &mut epoch,
-                    &mut target,
-                    &mut seek_needed,
-                );
+                self.wait(Duration::from_millis(100), &mut epoch, &mut target, &mut seek_needed);
                 continue;
             }
             let was_empty = pending.is_empty();
@@ -373,20 +327,12 @@ impl Worker {
                 *seek_needed = true;
             }
             Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => {
-                self.shared.closed.store(true, Ordering::Relaxed)
-            }
+            Err(RecvTimeoutError::Disconnected) => self.shared.closed.store(true, Ordering::Relaxed),
         }
     }
 
     fn push_eos(&mut self, epoch: u32, pos: f64) {
-        let _ = self.producer.push(Block {
-            epoch,
-            eos: true,
-            frames: 0,
-            pos,
-            data: [0.0; BLOCK * 2],
-        });
+        let _ = self.producer.push(Block { epoch, eos: true, frames: 0, pos, data: [0.0; BLOCK * 2] });
         self.shared.eos_epoch.store(epoch, Ordering::Release);
     }
 }
@@ -426,17 +372,12 @@ impl DeckReader {
     /// Enough audio buffered to start (or the whole rest of the track is in).
     pub(crate) fn has_data(&self) -> bool {
         let g = self.shared.epoch();
-        self.consumer.slots() >= REBUFFER_BLOCKS
-            || self.shared.eos_epoch.load(Ordering::Acquire) == g
+        self.consumer.slots() >= REBUFFER_BLOCKS || self.shared.eos_epoch.load(Ordering::Acquire) == g
     }
 
     /// Meta for silence at the current position.
     pub(crate) fn idle_meta(&self) -> FrameMeta {
-        FrameMeta {
-            pos: self.pos,
-            tag: self.tag(),
-            live: false,
-        }
+        FrameMeta { pos: self.pos, tag: self.tag(), live: false }
     }
 
     /// Reads up to `out.len() / 2` frames. Stops early at the end of the track or when the ring
@@ -447,11 +388,7 @@ impl DeckReader {
         if target != self.epoch && !self.switching {
             self.switching = true;
             // Fade the old audio out if we were playing it.
-            self.fade_out = if self.ended || self.rebuffering {
-                0
-            } else {
-                DECLICK
-            };
+            self.fade_out = if self.ended || self.rebuffering { 0 } else { DECLICK };
         }
         let mut st = ReadState::default();
         let mut i = 0;
@@ -526,11 +463,7 @@ impl DeckReader {
                 let s = (self.offset + j) * 2;
                 out[(i + j) * 2] = block.data[s] * g;
                 out[(i + j) * 2 + 1] = block.data[s + 1] * g;
-                meta[i + j] = FrameMeta {
-                    pos: base + j as f64 / self.out_rate,
-                    tag,
-                    live: true,
-                };
+                meta[i + j] = FrameMeta { pos: base + j as f64 / self.out_rate, tag, live: true };
             }
             let block_eos = block.eos;
             let block_frames = block.frames as usize;

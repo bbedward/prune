@@ -164,7 +164,13 @@ mod tests {
     use std::time::Duration;
 
     fn timeline(offset: Seconds, words: bool, starts: &[Seconds]) -> Lyrics {
-        let texts = ["Riding for the battlefield", "Fury of the darkest evil", "Far beyond the boundaries", "On the road to lands unknown", "Through the caverns"];
+        let texts = [
+            "Riding for the battlefield",
+            "Fury of the darkest evil",
+            "Far beyond the boundaries",
+            "On the road to lands unknown",
+            "Through the caverns",
+        ];
         let mut lyrics = Lyrics::default();
         for (i, start) in starts.iter().enumerate() {
             let mut line = Line { start: start + offset, text: texts[i % texts.len()].into(), ..Default::default() };
@@ -183,7 +189,10 @@ mod tests {
 
     #[test]
     fn sources_report_track_length() {
-        let plus: LyricsPlusResponse = serde_json::from_str(r#"{"type":"Line","metadata":{"totalDuration":"3:21.570"},"lyrics":[{"time":1200,"text":"Hello"}]}"#).unwrap();
+        let plus: LyricsPlusResponse = serde_json::from_str(
+            r#"{"type":"Line","metadata":{"totalDuration":"3:21.570"},"lyrics":[{"time":1200,"text":"Hello"}]}"#,
+        )
+        .unwrap();
         let cases: Vec<(&str, Result<Lyrics, crate::Error>, i64)> = vec![
             ("ttml body", parse_ttml(br#"<tt xmlns="http://www.w3.org/ns/ttml"><body dur="6:46.827"><div><p begin="51.301" end="54.244">We are riding</p></div></body></tt>"#), 406_827),
             ("lrc length tag", parse_lrc(b"[length: 03:25.50]\n[00:11]What a thrill"), 205_500),
@@ -201,31 +210,119 @@ mod tests {
         lrclib_other_cut.duration_ms = 160_000;
         type Case = (&'static str, i64, Vec<(Provider, Lyrics)>, Provider);
         let cases: Vec<Case> = vec![
-            ("offset outlier loses consensus", 0, vec![(Provider::BETTER_LYRICS, timeline(4.0, true, &even)), (Provider::LRCLIB, timeline(0.0, false, &even)), (Provider::YOUTUBE_MUSIC, timeline(0.2, false, &even))], Provider::LRCLIB),
-            ("drifting outlier loses consensus", 0, vec![(Provider::BETTER_LYRICS, timeline(0.0, true, &[50.0, 56.0, 62.0, 68.0, 74.0])), (Provider::LRCLIB, timeline(0.0, false, &even)), (Provider::YOUTUBE_MUSIC, timeline(0.2, false, &even))], Provider::LRCLIB),
-            ("timeline past the track end loses", 0, vec![(Provider::BETTER_LYRICS, timeline(0.0, true, &[150.0, 160.0, 170.0, 180.0, 190.0])), (Provider::LRCLIB, timeline(0.0, false, &even))], Provider::LRCLIB),
-            ("lrclib duration for another cut loses", 0, vec![(Provider::LRCLIB, lrclib_other_cut), (Provider::YOUTUBE_MUSIC, timeline(1.0, false, &even))], Provider::YOUTUBE_MUSIC),
-            ("lyrics for a cut with intro footage lose", 406, vec![(Provider::KUGOU, with_length(timeline(10.0, true, &even), 416.0)), (Provider::LRCLIB, timeline(0.0, false, &even))], Provider::LRCLIB),
-            ("reported length over 1% off loses", 325, vec![(Provider::KUGOU, with_length(timeline(0.0, true, &even), 328.5)), (Provider::LRCLIB, timeline(1.0, false, &even))], Provider::LRCLIB),
-            ("reported length within 1% is kept", 325, vec![(Provider::KUGOU, with_length(timeline(0.0, true, &even), 328.0)), (Provider::LRCLIB, timeline(1.0, false, &even))], Provider::KUGOU),
-            ("matching reported length beats an unknown one", 0, vec![(Provider::BETTER_LYRICS, timeline(0.0, false, &even)), (Provider::LRCLIB, with_length(timeline(1.0, false, &even), 120.0))], Provider::LRCLIB),
-            ("late word sync loses to two close line syncs", 451, vec![(Provider::KUGOU, timeline(2.3, true, &even)), (Provider::LRCLIB, timeline(0.0, false, &even)), (Provider::YOUTUBE_MUSIC, timeline(0.53, false, &even))], Provider::LRCLIB),
-            ("provider order decides among agreeing timelines", 0, vec![(Provider::LRCLIB, timeline(0.0, false, &even)), (Provider::YOUTUBE_MUSIC, timeline(0.1, true, &even))], Provider::LRCLIB),
+            (
+                "offset outlier loses consensus",
+                0,
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(4.0, true, &even)),
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.2, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "drifting outlier loses consensus",
+                0,
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(0.0, true, &[50.0, 56.0, 62.0, 68.0, 74.0])),
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.2, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "timeline past the track end loses",
+                0,
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(0.0, true, &[150.0, 160.0, 170.0, 180.0, 190.0])),
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "lrclib duration for another cut loses",
+                0,
+                vec![(Provider::LRCLIB, lrclib_other_cut), (Provider::YOUTUBE_MUSIC, timeline(1.0, false, &even))],
+                Provider::YOUTUBE_MUSIC,
+            ),
+            (
+                "lyrics for a cut with intro footage lose",
+                406,
+                vec![
+                    (Provider::KUGOU, with_length(timeline(10.0, true, &even), 416.0)),
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "reported length over 1% off loses",
+                325,
+                vec![
+                    (Provider::KUGOU, with_length(timeline(0.0, true, &even), 328.5)),
+                    (Provider::LRCLIB, timeline(1.0, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "reported length within 1% is kept",
+                325,
+                vec![
+                    (Provider::KUGOU, with_length(timeline(0.0, true, &even), 328.0)),
+                    (Provider::LRCLIB, timeline(1.0, false, &even)),
+                ],
+                Provider::KUGOU,
+            ),
+            (
+                "matching reported length beats an unknown one",
+                0,
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(0.0, false, &even)),
+                    (Provider::LRCLIB, with_length(timeline(1.0, false, &even), 120.0)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "late word sync loses to two close line syncs",
+                451,
+                vec![
+                    (Provider::KUGOU, timeline(2.3, true, &even)),
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.53, false, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "provider order decides among agreeing timelines",
+                0,
+                vec![
+                    (Provider::LRCLIB, timeline(0.0, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.1, true, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
         ];
         for (name, seconds, answers, want) in cases {
             let client = isolate();
             client.set_sync_grace(Duration::from_secs(60));
             let answers: Arc<HashMap<Provider, Lyrics>> = Arc::new(answers.into_iter().collect());
-            stub(&client, Arc::new(move |provider, _| {
-                let answer = answers.get(&provider).cloned();
-                Box::pin(async move { answer.ok_or(crate::Error::NotFound) })
-            }));
+            stub(
+                &client,
+                Arc::new(move |provider, _| {
+                    let answer = answers.get(&provider).cloned();
+                    Box::pin(async move { answer.ok_or(crate::Error::NotFound) })
+                }),
+            );
             let seconds = if seconds == 0 { 120 } else { seconds };
             let req = Request {
                 artist: "DragonForce".into(),
                 title: "Fury of the Storm".into(),
                 duration: Duration::from_secs(seconds as u64),
-                providers: Some(vec![Provider::KUGOU, Provider::BETTER_LYRICS, Provider::LRCLIB, Provider::YOUTUBE_MUSIC]),
+                providers: Some(vec![
+                    Provider::KUGOU,
+                    Provider::BETTER_LYRICS,
+                    Provider::LRCLIB,
+                    Provider::YOUTUBE_MUSIC,
+                ]),
                 ..Default::default()
             };
             let result = client.lookup(&req).await.unwrap();

@@ -38,23 +38,41 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
     for p in reg.list() {
         let id = p.meta.id;
         let on = p.enabled;
-        let mut card = col().key(format!("plugin-{id}")).w_full().padding(16.0).gap(12.0).radius(k.radius.md).fill(c.layer_01).border(1.0, c.border_weak);
+        let mut card = col()
+            .key(format!("plugin-{id}"))
+            .w_full()
+            .padding(16.0)
+            .gap(12.0)
+            .radius(k.radius.md)
+            .fill(c.layer_01)
+            .border(1.0, c.border_weak);
         let mut desc = p.meta.description.to_owned();
         if let Some(e) = &p.error {
             desc = format!("{desc}\nCouldn't start: {e}");
         }
         card = card.child(
-            row().w_full().gap(16.0).center_y()
+            row()
+                .w_full()
+                .gap(16.0)
+                .center_y()
                 .child(
-                    col().gap(3.0).grow(1.0).shrink()
-                        .child(text(p.meta.name).font(TITLE_M).color(c.text_base))
-                        .child(text(desc).font(k.ty.small).color(if p.error.is_some() { c.danger.fg } else { c.text_muted }).wrap()),
+                    col().gap(3.0).grow(1.0).shrink().child(text(p.meta.name).font(TITLE_M).color(c.text_base)).child(
+                        text(desc)
+                            .font(k.ty.small)
+                            .color(if p.error.is_some() { c.danger.fg } else { c.text_muted })
+                            .wrap(),
+                    ),
                 )
-                .child(Switch::new(on).label(p.meta.name).on_toggle(move |s: &mut App| {
-                    if let Some(r) = &s.sv.extras.plugins {
-                        r.lock().set_enabled(id, !on);
-                    }
-                }).build(k)),
+                .child(
+                    Switch::new(on)
+                        .label(p.meta.name)
+                        .on_toggle(move |s: &mut App| {
+                            if let Some(r) = &s.sv.extras.plugins {
+                                r.lock().set_enabled(id, !on);
+                            }
+                        })
+                        .build(k),
+                ),
         );
         if on && !p.specs.is_empty() {
             let Some(ps) = reg.settings_for(id) else { continue };
@@ -65,15 +83,23 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                 let control: El = match &spec.kind {
                     SettingKind::Toggle => {
                         let b = cur.as_bool().unwrap_or(false);
-                        Switch::new(b).label(spec.label).on_toggle(move |s: &mut App| set(s, id, key, Value::Bool(!b))).build(k)
+                        Switch::new(b)
+                            .label(spec.label)
+                            .on_toggle(move |s: &mut App| set(s, id, key, Value::Bool(!b)))
+                            .build(k)
                     }
                     SettingKind::Number { min, max, step, unit } => {
                         let (min, max, step) = (*min, *max, *step);
                         let v = cur.as_f64().unwrap_or(min);
                         let unit = *unit;
-                        row().gap(10.0).center_y()
+                        row()
+                            .gap(10.0)
+                            .center_y()
                             .child(
-                                Slider::new(format!("{id}-{key}"), ((v - min) / (max - min)) as f32).label(spec.label).hide_label().width(180.0)
+                                Slider::new(format!("{id}-{key}"), ((v - min) / (max - min)) as f32)
+                                    .label(spec.label)
+                                    .hide_label()
+                                    .width(180.0)
                                     .on_change(move |s: &mut App, f: f32, _| {
                                         let raw = min + f64::from(f) * (max - min);
                                         let snapped = (raw / step).round() * step;
@@ -81,7 +107,12 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                                     })
                                     .build(k),
                             )
-                            .child(text(format!("{} {unit}", trim_num(v))).font(k.ty.small.features("'tnum' 1")).color(c.text_muted).w(70.0))
+                            .child(
+                                text(format!("{} {unit}", trim_num(v)))
+                                    .font(k.ty.small.features("'tnum' 1"))
+                                    .color(c.text_muted)
+                                    .w(70.0),
+                            )
                     }
                     SettingKind::Choice(opts) => {
                         let curs = cur.as_str().unwrap_or("").to_owned();
@@ -90,10 +121,22 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                             let selected = curs == *val;
                             let val: &'static str = val;
                             r = r.child(
-                                rune::el().key(format!("{id}-{key}-{val}")).h(28.0).px(10.0).center().radius(14.0)
-                                    .fill(if selected { c.bg_contrast } else { c.layer_02 }).hover_fill(if selected { c.bg_contrast } else { c.hover })
-                                    .role("radio").checked(selected).label((*label).to_owned())
-                                    .child(text((*label).to_owned()).font(k.ty.small_medium).color(if selected { c.text_contrast } else { c.text_base }))
+                                rune::el()
+                                    .key(format!("{id}-{key}-{val}"))
+                                    .h(28.0)
+                                    .px(10.0)
+                                    .center()
+                                    .radius(14.0)
+                                    .fill(if selected { c.bg_contrast } else { c.layer_02 })
+                                    .hover_fill(if selected { c.bg_contrast } else { c.hover })
+                                    .role("radio")
+                                    .checked(selected)
+                                    .label((*label).to_owned())
+                                    .child(text((*label).to_owned()).font(k.ty.small_medium).color(if selected {
+                                        c.text_contrast
+                                    } else {
+                                        c.text_base
+                                    }))
                                     .on_press(move |s: &mut App| set(s, id, key, Value::String(val.into()))),
                             );
                         }
@@ -105,8 +148,16 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                         let shown = edit.cloned().unwrap_or_else(|| TextEdit::new(cur.as_str().unwrap_or("")));
                         let fk = field_key.clone();
                         let fk2 = field_key.clone();
-                        let mut input = text_input(&shown, k.ty.ui).key(format!("field-{field_key}")).label(spec.label)
-                            .placeholder((*placeholder).to_owned(), c.text_faint).color(c.text_base).w(260.0).h(32.0).px(10.0).radius(8.0).fill(c.layer_02)
+                        let mut input = text_input(&shown, k.ty.ui)
+                            .key(format!("field-{field_key}"))
+                            .label(spec.label)
+                            .placeholder((*placeholder).to_owned(), c.text_faint)
+                            .color(c.text_base)
+                            .w(260.0)
+                            .h(32.0)
+                            .px(10.0)
+                            .radius(8.0)
+                            .fill(c.layer_02)
                             .on_edit(rune::edit_access(move |s: &mut App| {
                                 let initial = s.field_initial(&fk, id, key);
                                 s.fields.entry(fk.clone()).or_insert(initial)
@@ -123,12 +174,19 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                         }
                         input
                     }
-                    SettingKind::Action => Button::new(spec.label).on_press(move |s: &mut App| {
-                        if let Some(r) = &s.sv.extras.plugins {
-                            r.lock().action(id, key);
-                        }
-                    }).build(k).key(format!("{id}-{key}-btn")),
-                    SettingKind::Status => text(cur.as_str().unwrap_or("").to_owned()).font(k.ty.small).color(c.text_muted).wrap().max_w(380.0),
+                    SettingKind::Action => Button::new(spec.label)
+                        .on_press(move |s: &mut App| {
+                            if let Some(r) = &s.sv.extras.plugins {
+                                r.lock().action(id, key);
+                            }
+                        })
+                        .build(k)
+                        .key(format!("{id}-{key}-btn")),
+                    SettingKind::Status => text(cur.as_str().unwrap_or("").to_owned())
+                        .font(k.ty.small)
+                        .color(c.text_muted)
+                        .wrap()
+                        .max_w(380.0),
                 };
                 let label = if matches!(spec.kind, SettingKind::Action) { "" } else { spec.label };
                 fields = fields.child(setting_row(k, &format!("{id}-{key}"), label, spec.help, control));

@@ -25,11 +25,11 @@ use objc2_foundation::{NSArray, NSData, NSMutableDictionary, NSNumber, NSString}
 use objc2_media_player::{
     MPChangePlaybackPositionCommandEvent, MPChangePlaybackRateCommandEvent, MPMediaItemArtwork,
     MPMediaItemPropertyAlbumTitle, MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork,
-    MPMediaItemPropertyPlaybackDuration, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
-    MPNowPlayingInfoMediaType, MPNowPlayingInfoPropertyDefaultPlaybackRate,
-    MPNowPlayingInfoPropertyElapsedPlaybackTime, MPNowPlayingInfoPropertyMediaType,
-    MPNowPlayingInfoPropertyPlaybackRate, MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter,
-    MPRemoteCommandEvent, MPRemoteCommandHandlerStatus, MPSkipIntervalCommandEvent,
+    MPMediaItemPropertyPlaybackDuration, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter, MPNowPlayingInfoMediaType,
+    MPNowPlayingInfoPropertyDefaultPlaybackRate, MPNowPlayingInfoPropertyElapsedPlaybackTime,
+    MPNowPlayingInfoPropertyMediaType, MPNowPlayingInfoPropertyPlaybackRate, MPNowPlayingPlaybackState,
+    MPRemoteCommand, MPRemoteCommandCenter, MPRemoteCommandEvent, MPRemoteCommandHandlerStatus,
+    MPSkipIntervalCommandEvent,
 };
 use prune_core::{Command, Hub, LikeStatus, PlaybackStatus, PlayerEvent, VideoId};
 use std::cell::RefCell;
@@ -181,7 +181,10 @@ fn publish_now_playing(hub: &Hub) {
             }
         });
         // The pair macOS extrapolates from, exactly like PositionClock::now(); sampled last.
-        put(MPNowPlayingInfoPropertyElapsedPlaybackTime, &NSNumber::new_f64(logic::position_secs(&snap, Instant::now())));
+        put(
+            MPNowPlayingInfoPropertyElapsedPlaybackTime,
+            &NSNumber::new_f64(logic::position_secs(&snap, Instant::now())),
+        );
         put(MPNowPlayingInfoPropertyPlaybackRate, &NSNumber::new_f64(snap.clock.rate));
         center.setNowPlayingInfo(Some(&info));
         center.setPlaybackState(match snap.status {

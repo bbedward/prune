@@ -12,8 +12,7 @@ use crate::output::analyser::{Analyser, Tap};
 use crate::output::{self, Timeline};
 use crate::source::{DiskCache, Source, SourceOptions, SourceProgress};
 use crate::{
-    CrossfadeConfig, EngineConfig, EngineError, EngineEvent, LoadId, OutputDevice,
-    SkipSilenceConfig, StreamSource,
+    CrossfadeConfig, EngineConfig, EngineError, EngineEvent, LoadId, OutputDevice, SkipSilenceConfig, StreamSource,
 };
 use control::{Control, Ctl};
 use crossbeam_channel::{Receiver, Sender};
@@ -62,26 +61,15 @@ pub(crate) struct EngineShared {
 impl EngineShared {
     pub(crate) fn emit(&self, ev: EngineEvent) {
         tracing::debug!("engine event: {ev:?}");
-        self.subscribers
-            .lock()
-            .retain(|s| s.send(ev.clone()).is_ok());
+        self.subscribers.lock().retain(|s| s.send(ev.clone()).is_ok());
     }
 }
 
 /// Position at output frame `heard`, sampled at `at`.
-pub(crate) fn clock_at(
-    timeline: &Timeline,
-    shared: &EngineShared,
-    heard: u64,
-    at: Instant,
-) -> PositionClock {
+pub(crate) fn clock_at(timeline: &Timeline, shared: &EngineShared, heard: u64, at: Instant) -> PositionClock {
     let cur = shared.current.lock().clone();
     let Some(id) = cur.id else {
-        return PositionClock {
-            position: 0.0,
-            at,
-            rate: 0.0,
-        };
+        return PositionClock { position: 0.0, at, rate: 0.0 };
     };
     let (mut position, live) = match timeline.lookup(heard) {
         Some(a) if a.tag == tag(id, cur.epoch) => (a.pos_at(heard), a.live),
@@ -90,20 +78,10 @@ pub(crate) fn clock_at(
     if let Some(d) = cur.duration {
         position = position.min(d);
     }
-    let moving = live
-        && !cur.ended
-        && shared.playing.load(Ordering::Relaxed)
-        && !shared.buffering.load(Ordering::Relaxed);
-    let rate = if moving {
-        f64::from(shared.rate.load())
-    } else {
-        0.0
-    };
-    PositionClock {
-        position: position.max(0.0),
-        at,
-        rate,
-    }
+    let moving =
+        live && !cur.ended && shared.playing.load(Ordering::Relaxed) && !shared.buffering.load(Ordering::Relaxed);
+    let rate = if moving { f64::from(shared.rate.load()) } else { 0.0 };
+    PositionClock { position: position.max(0.0), at, rate }
 }
 
 struct Inner {
@@ -177,14 +155,10 @@ impl Engine {
         });
         let mut source = SourceOptions::new(&config.user_agent);
         source.chunk_size = config.chunk_size.max(64 * 1024);
-        source.cache = config
-            .cache_dir
-            .as_ref()
-            .map(|d| Arc::new(DiskCache::new(d, config.cache_max_bytes)));
+        source.cache = config.cache_dir.as_ref().map(|d| Arc::new(DiskCache::new(d, config.cache_max_bytes)));
         let deck_cfg = DeckConfig {
             out_rate: sr,
-            ahead_blocks: ((config.decode_ahead.max(1.0) * f64::from(sr)) as usize / deck::BLOCK)
-                .max(16),
+            ahead_blocks: ((config.decode_ahead.max(1.0) * f64::from(sr)) as usize / deck::BLOCK).max(16),
             source,
         };
         let (tx, rx) = crossbeam_channel::unbounded();
@@ -246,18 +220,9 @@ impl Engine {
         // Make the clock show the new track right away.
         {
             let mut cur = self.inner.shared.current.lock();
-            *cur = Current {
-                id: Some(id),
-                pending_pos: start_at.max(0.0),
-                ..Default::default()
-            };
+            *cur = Current { id: Some(id), pending_pos: start_at.max(0.0), ..Default::default() };
         }
-        self.send(Ctl::Load {
-            id,
-            src,
-            start_at,
-            autoplay,
-        });
+        self.send(Ctl::Load { id, src, start_at, autoplay });
         id
     }
 
@@ -328,10 +293,7 @@ impl Engine {
         }
         let rate = rate.clamp(0.25, 4.0);
         self.inner.ctrl.rate.store(rate);
-        self.inner
-            .ctrl
-            .preserve_pitch
-            .store(preserve_pitch, Ordering::Relaxed);
+        self.inner.ctrl.preserve_pitch.store(preserve_pitch, Ordering::Relaxed);
         self.inner.shared.rate.store(rate);
     }
 
@@ -364,12 +326,7 @@ impl Engine {
     /// while paused, buffering, ended, or before a new track or seek target is heard.
     pub fn clock(&self) -> PositionClock {
         let heard = self.inner.output.position().heard_frames();
-        clock_at(
-            &self.inner.timeline,
-            &self.inner.shared,
-            heard,
-            Instant::now(),
-        )
+        clock_at(&self.inner.timeline, &self.inner.shared, heard, Instant::now())
     }
 
     /// The current track.
@@ -427,9 +384,7 @@ impl Engine {
     /// but `None`/`"default"` is ignored with a warning.
     pub fn set_output_device(&self, id: Option<String>) {
         if let Some(id) = id.filter(|i| i != "default") {
-            tracing::warn!(
-                "output device {id:?} requested, but only the system default output is supported"
-            );
+            tracing::warn!("output device {id:?} requested, but only the system default output is supported");
         }
     }
 }

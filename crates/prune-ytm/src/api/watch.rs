@@ -30,37 +30,25 @@ impl Ytm {
         if let Some(p) = params {
             body["params"] = json!(p);
         }
-        let v = self
-            .it()
-            .post(ClientKind::WebRemix, "next", body, Auth::IfSignedIn)
-            .await?;
+        let v = self.it().post(ClientKind::WebRemix, "next", body, Auth::IfSignedIn).await?;
         Ok(pages::next(&v))
     }
 
     /// The radio YTM plays for a seed track (`RDAMVM<id>`): about 50 tracks, seed first.
     pub async fn radio(&self, video_id: &str) -> Result<Vec<Track>> {
         let radio = format!("RDAMVM{video_id}");
-        Ok(self
-            .next_raw(Some(video_id), Some(&radio), Some(RADIO_PARAMS))
-            .await?
-            .tracks)
+        Ok(self.next_raw(Some(video_id), Some(&radio), Some(RADIO_PARAMS)).await?.tracks)
     }
 
     /// A radio for a playlist or an album's playlist (`RDAMPL<id>`).
     pub async fn playlist_radio(&self, playlist_id: &str) -> Result<Vec<Track>> {
         let radio = format!("RDAMPL{playlist_id}");
-        Ok(self
-            .next_raw(None, Some(&radio), Some(RADIO_PARAMS))
-            .await?
-            .tracks)
+        Ok(self.next_raw(None, Some(&radio), Some(RADIO_PARAMS)).await?.tracks)
     }
 
     /// Any radio/mix playlist id (an artist's `radio_id`, a home-feed mix…).
     pub async fn radio_id(&self, radio_id: &str) -> Result<Vec<Track>> {
-        Ok(self
-            .next_raw(None, Some(radio_id), Some(RADIO_PARAMS))
-            .await?
-            .tracks)
+        Ok(self.next_raw(None, Some(radio_id), Some(RADIO_PARAMS)).await?.tracks)
     }
 
     /// The web player's "Up next" for a video: with a playlist id, that playlist's queue from
@@ -72,27 +60,16 @@ impl Ytm {
             && p.continuation.is_none()
             && let Some((automix, params)) = p.automix.take()
         {
-            p = self
-                .next_raw(Some(video_id), Some(&automix), params.as_deref())
-                .await?;
+            p = self.next_raw(Some(video_id), Some(&automix), params.as_deref()).await?;
         }
-        Ok(Page {
-            items: p.tracks,
-            continuation: p.continuation,
-        })
+        Ok(Page { items: p.tracks, continuation: p.continuation })
     }
 
     pub async fn up_next_more(&self, continuation: &str) -> Result<Page<Track>> {
         let body = json!({ "continuation": continuation, "isAudioOnly": true, "enablePersistentPlaylistPanel": true });
-        let v = self
-            .it()
-            .post(ClientKind::WebRemix, "next", body, Auth::IfSignedIn)
-            .await?;
+        let v = self.it().post(ClientKind::WebRemix, "next", body, Auth::IfSignedIn).await?;
         let p = pages::next(&v);
-        Ok(Page {
-            items: p.tracks,
-            continuation: p.continuation,
-        })
+        Ok(Page { items: p.tracks, continuation: p.continuation })
     }
 
     /// Full metadata for one video: artists with ids, album, duration, art, kind, explicit flag,
@@ -116,16 +93,7 @@ impl Ytm {
             return Ok(None);
         };
         let body = json!({ "browseId": id });
-        match self
-            .it()
-            .post(
-                ClientKind::AndroidMusic,
-                "browse",
-                body.clone(),
-                Auth::Never,
-            )
-            .await
-        {
+        match self.it().post(ClientKind::AndroidMusic, "browse", body.clone(), Auth::Never).await {
             Ok(v) => {
                 if let Some(l) = pages::lyrics(&v) {
                     return Ok(Some(l));
@@ -133,10 +101,7 @@ impl Ytm {
             }
             Err(e) => tracing::debug!("ytm: timed lyrics for {video_id}: {e}"),
         }
-        let v = self
-            .it()
-            .post(ClientKind::WebRemix, "browse", body, Auth::Never)
-            .await?;
+        let v = self.it().post(ClientKind::WebRemix, "browse", body, Auth::Never).await?;
         Ok(pages::lyrics(&v))
     }
 

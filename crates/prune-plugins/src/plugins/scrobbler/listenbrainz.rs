@@ -37,7 +37,8 @@ pub fn playing_now_body(l: &Listen) -> Value {
 /// `single` for one listen, `import` for a batch from the offline queue.
 pub fn listens_body(listens: &[Listen]) -> Value {
     let kind = if listens.len() == 1 { "single" } else { "import" };
-    let payload: Vec<Value> = listens.iter().map(|l| json!({ "listened_at": l.timestamp, "track_metadata": track_metadata(l) })).collect();
+    let payload: Vec<Value> =
+        listens.iter().map(|l| json!({ "listened_at": l.timestamp, "track_metadata": track_metadata(l) })).collect();
     json!({ "listen_type": kind, "payload": payload })
 }
 

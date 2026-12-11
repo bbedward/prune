@@ -147,7 +147,13 @@ mod tests {
         let mut t = Track::new("vid", "Song");
         t.artists = vec![ArtistRef { id: None, name: "Band".into() }];
         t.view_count = Some(99);
-        PlayerSnapshot { track: Some(Arc::new(t)), duration: Some(180.0), clock: PositionClock::new(pos, 0.0), status: PlaybackStatus::Playing, ..Default::default() }
+        PlayerSnapshot {
+            track: Some(Arc::new(t)),
+            duration: Some(180.0),
+            clock: PositionClock::new(pos, 0.0),
+            status: PlaybackStatus::Playing,
+            ..Default::default()
+        }
     }
 
     #[test]

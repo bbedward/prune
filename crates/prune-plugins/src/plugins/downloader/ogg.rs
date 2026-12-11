@@ -86,7 +86,16 @@ pub struct OggWriter {
 
 impl OggWriter {
     pub fn new(serial: u32) -> Self {
-        Self { out: Vec::new(), serial, seq: 0, lacing: Vec::new(), body: Vec::new(), page_granule: None, continued: false, page_samples: 0 }
+        Self {
+            out: Vec::new(),
+            serial,
+            seq: 0,
+            lacing: Vec::new(),
+            body: Vec::new(),
+            page_granule: None,
+            continued: false,
+            page_samples: 0,
+        }
     }
 
     /// Adds a packet that completes at `granule`. `samples` only steers page size.

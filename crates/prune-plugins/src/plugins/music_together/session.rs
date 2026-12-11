@@ -62,7 +62,10 @@ pub fn set_status(cx: &PluginCx, status: &str, session_id: &str) {
 }
 
 fn now_ms() -> String {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis().to_string()).unwrap_or_default()
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis().to_string())
+        .unwrap_or_default()
 }
 
 fn local_ids(s: &PlayerSnapshot) -> Vec<String> {
@@ -117,7 +120,10 @@ pub async fn run(cx: PluginCx, role: Role, server: Server, mut ctl: mpsc::Unboun
     if host {
         s.profiles.insert(peer.id.clone(), me);
         let snap = cx.hub.snapshot();
-        s.shared = local_ids(&snap).into_iter().map(|id| VideoData { video_id: id, owner_id: Some(peer.id.clone()) }).collect();
+        s.shared = local_ids(&snap)
+            .into_iter()
+            .map(|id| VideoData { video_id: id, owner_id: Some(peer.id.clone()) })
+            .collect();
         s.last_local = Some(ids(&s.shared));
         cx.host.toast(&format!("Music Together: hosting. Share your session ID {}", peer.id));
     } else {
@@ -206,10 +212,10 @@ pub async fn run(cx: PluginCx, role: Role, server: Server, mut ctl: mpsc::Unboun
             _ = tick.tick() => s.on_tick().await,
         }
     };
-    if !s.host {
-        if let Some(p) = cx.host.player() {
-            p.set_autoplay_radio(true);
-        }
+    if !s.host
+        && let Some(p) = cx.host.player()
+    {
+        p.set_autoplay_radio(true);
     }
     if let Some(c) = &s.host_conn {
         s.peer.close(c);
@@ -239,14 +245,20 @@ impl Session {
 
     fn update_status(&self) {
         let status = if self.host {
-            let mut names: Vec<String> = self.profiles.iter().filter(|(id, _)| **id != self.peer.id).map(|(_, p)| p.name.clone()).collect();
+            let mut names: Vec<String> =
+                self.profiles.iter().filter(|(id, _)| **id != self.peer.id).map(|(_, p)| p.name.clone()).collect();
             let anonymous = self.guests.len().saturating_sub(names.len());
             names.extend(std::iter::repeat_n("Guest".to_owned(), anonymous));
             let users = if names.is_empty() { "No connected users".to_owned() } else { names.join(", ") };
             format!("Connected as Host · {} · {users}", self.permission.label())
         } else {
-            let others: Vec<String> = self.profiles.iter().filter(|(id, _)| **id != self.peer.id).map(|(_, p)| p.name.clone()).collect();
-            format!("Connected as Guest · {} · with {}", self.permission.label(), if others.is_empty() { "the host".into() } else { others.join(", ") })
+            let others: Vec<String> =
+                self.profiles.iter().filter(|(id, _)| **id != self.peer.id).map(|(_, p)| p.name.clone()).collect();
+            format!(
+                "Connected as Guest · {} · with {}",
+                self.permission.label(),
+                if others.is_empty() { "the host".into() } else { others.join(", ") }
+            )
         };
         set_status(&self.cx, &status, if self.host { &self.peer.id } else { "" });
     }
@@ -299,7 +311,14 @@ impl Session {
     fn apply_progress(&mut self, p: &Progress, level: u8) {
         let snap = self.cx.hub.snapshot();
         let synced = local_ids(&snap) == ids(&self.shared);
-        let a = logic::progress_action(p, level, snap.clock.now(), snap.is_playing(), if synced { snap.queue_index } else { None }, if synced { snap.queue_len } else { usize::MAX });
+        let a = logic::progress_action(
+            p,
+            level,
+            snap.clock.now(),
+            snap.is_playing(),
+            if synced { snap.queue_index } else { None },
+            if synced { snap.queue_len } else { usize::MAX },
+        );
         if let Some(t) = a.seek {
             self.command(Command::Seek(t));
         }
@@ -340,7 +359,10 @@ impl Session {
                 }
                 Msg::AddSongs { video_list, index } => {
                     let owner = from.map(|(_, p)| p.to_owned()).unwrap_or_else(|| self.peer.id.clone());
-                    let list: Vec<VideoData> = video_list.into_iter().map(|v| VideoData { owner_id: v.owner_id.or_else(|| Some(owner.clone())), ..v }).collect();
+                    let list: Vec<VideoData> = video_list
+                        .into_iter()
+                        .map(|v| VideoData { owner_id: v.owner_id.or_else(|| Some(owner.clone())), ..v })
+                        .collect();
                     self.apply_add(&list, index);
                     self.send(Event { msg: Msg::AddSongs { video_list: list, index }, after: after.clone() });
                 }
@@ -385,7 +407,10 @@ impl Session {
             Msg::SetIndex { index } => self.jump_if_needed(index),
             Msg::AddSongs { video_list, index } => {
                 let me = self.peer.id.clone();
-                let list: Vec<VideoData> = video_list.into_iter().map(|v| VideoData { owner_id: v.owner_id.or_else(|| Some(me.clone())), ..v }).collect();
+                let list: Vec<VideoData> = video_list
+                    .into_iter()
+                    .map(|v| VideoData { owner_id: v.owner_id.or_else(|| Some(me.clone())), ..v })
+                    .collect();
                 self.apply_add(&list, index);
                 if let Some(Event { msg: Msg::SetIndex { index }, .. }) = after.first() {
                     self.pending_index = Some(*index);
@@ -407,14 +432,21 @@ impl Session {
                 self.cx.host.toast(&format!("Music Together permission changed to \"{}\"", p.label()));
                 self.update_status();
             }
-            Msg::Identify(_) | Msg::SyncQueue(None) | Msg::SyncProfile(None) | Msg::SyncProgress(None) | Msg::Permission(None) | Msg::ConnectionClosed => {}
+            Msg::Identify(_)
+            | Msg::SyncQueue(None)
+            | Msg::SyncProfile(None)
+            | Msg::SyncProgress(None)
+            | Msg::Permission(None)
+            | Msg::ConnectionClosed => {}
         }
     }
 
     /// The guest's own edit, sent the way Pear's queue injection reports it.
     fn send_user_edit(&mut self, edit: UserEdit) {
         let me = self.peer.id.clone();
-        let vd = |ids: Vec<String>| ids.into_iter().map(|id| VideoData { video_id: id, owner_id: Some(me.clone()) }).collect::<Vec<_>>();
+        let vd = |ids: Vec<String>| {
+            ids.into_iter().map(|id| VideoData { video_id: id, owner_id: Some(me.clone()) }).collect::<Vec<_>>()
+        };
         match edit {
             UserEdit::Add { ids, index } => self.send(Msg::AddSongs { video_list: vd(ids), index }.into()),
             UserEdit::Remove { index, count } => {
@@ -427,7 +459,10 @@ impl Session {
             UserEdit::Replace { ids } => {
                 let index = self.cx.hub.read(|s| s.queue_index).unwrap_or(0);
                 self.send(Msg::ClearQueue.into());
-                self.send(Event { msg: Msg::AddSongs { video_list: vd(ids), index: None }, after: vec![Msg::SetIndex { index }.into()] });
+                self.send(Event {
+                    msg: Msg::AddSongs { video_list: vd(ids), index: None },
+                    after: vec![Msg::SetIndex { index }.into()],
+                });
             }
         }
     }
@@ -446,10 +481,10 @@ impl Session {
                 if !self.host && !ours && !natural {
                     // The guest picked another track: Pear sends SET_INDEX as SYNC_PROGRESS { index }.
                     let snap = self.cx.hub.snapshot();
-                    if local_ids(&snap) == ids(&self.shared) {
-                        if let Some(i) = snap.queue_index {
-                            self.guest_progress(Progress { index: Some(i as i64), ..Default::default() });
-                        }
+                    if local_ids(&snap) == ids(&self.shared)
+                        && let Some(i) = snap.queue_index
+                    {
+                        self.guest_progress(Progress { index: Some(i as i64), ..Default::default() });
                     }
                 }
             }
@@ -461,11 +496,14 @@ impl Session {
                 };
                 self.guest_progress(Progress { state: Some(state), ..Default::default() });
             }
-            PlayerEvent::Seeked(pos) if !self.host && !ours && self.permission == Permission::All => {
-                if self.last_track_change.elapsed() > Duration::from_millis(1500) {
-                    let snap = self.cx.hub.snapshot();
-                    self.guest_progress(Progress { progress: Some(pos), state: Some(player_state(&snap)), index: None });
-                }
+            PlayerEvent::Seeked(pos)
+                if !self.host
+                    && !ours
+                    && self.permission == Permission::All
+                    && self.last_track_change.elapsed() > Duration::from_millis(1500) =>
+            {
+                let snap = self.cx.hub.snapshot();
+                self.guest_progress(Progress { progress: Some(pos), state: Some(player_state(&snap)), index: None });
             }
             _ => {}
         }
@@ -510,7 +548,8 @@ impl Session {
             self.shared = local
                 .into_iter()
                 .map(|id| {
-                    let found = pool.iter_mut().find(|v| v.as_ref().is_some_and(|v| v.video_id == id)).and_then(Option::take);
+                    let found =
+                        pool.iter_mut().find(|v| v.as_ref().is_some_and(|v| v.video_id == id)).and_then(Option::take);
                     found.unwrap_or(VideoData { video_id: id, owner_id: Some(me.clone()) })
                 })
                 .collect();
@@ -521,7 +560,13 @@ impl Session {
     }
 
     async fn tracks(&mut self, ids: &[String]) -> Vec<Track> {
-        let missing: Vec<String> = ids.iter().filter(|id| !self.cache.contains_key(*id)).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let missing: Vec<String> = ids
+            .iter()
+            .filter(|id| !self.cache.contains_key(*id))
+            .cloned()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
         let fetched = join_all(missing.iter().map(|id| self.cx.host.track(id))).await;
         for (id, r) in missing.into_iter().zip(fetched) {
             let t = r.unwrap_or_else(|_| Track::new(id.clone(), id.clone()));

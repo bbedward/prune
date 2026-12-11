@@ -1,6 +1,8 @@
 //! Prune's plugins: the API every plugin implements, the registry that runs them, and the
 //! plugins themselves (one module each, in `plugins/`).
 
+#![allow(clippy::too_many_arguments, clippy::type_complexity)]
+
 pub mod api;
 pub mod plugins;
 mod registry;

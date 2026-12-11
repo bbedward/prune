@@ -59,7 +59,10 @@ impl Server {
     /// socket.ts: `{ws}://host:port{path}peerjs?key=…&id=…&token=…&version=…`.
     pub fn ws_url(&self, id: &str, token: &str) -> String {
         let proto = if self.secure { "wss" } else { "ws" };
-        format!("{proto}://{}:{}{}peerjs?key={}&id={id}&token={token}&version={PEERJS_VERSION}", self.host, self.port, self.path, self.key)
+        format!(
+            "{proto}://{}:{}{}peerjs?key={}&id={id}&token={token}&version={PEERJS_VERSION}",
+            self.host, self.port, self.path, self.key
+        )
     }
 }
 
@@ -97,8 +100,13 @@ impl ServerMsg {
 }
 
 pub async fn retrieve_id(http: &reqwest::Client, server: &Server) -> Result<String, String> {
-    let ts = format!("{}{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0), random_token());
-    let resp = http.get(server.id_url(&ts)).send().await.map_err(|e| format!("Could not get an ID from the server: {e}"))?;
+    let ts = format!(
+        "{}{}",
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0),
+        random_token()
+    );
+    let resp =
+        http.get(server.id_url(&ts)).send().await.map_err(|e| format!("Could not get an ID from the server: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("Could not get an ID from the server: HTTP {}", resp.status()));
     }
@@ -119,8 +127,15 @@ pub enum SocketEvent {
 
 /// Opens the signalling WebSocket and runs it until `out` closes or the socket drops. Messages
 /// sent on the returned sender go to the server; server messages come out of `events`.
-pub async fn connect(server: &Server, id: &str, token: &str, events: mpsc::UnboundedSender<SocketEvent>) -> Result<mpsc::UnboundedSender<ServerMsg>, String> {
-    let (ws, _) = tokio_tungstenite::connect_async(server.ws_url(id, token)).await.map_err(|e| format!("signalling server: {e}"))?;
+pub async fn connect(
+    server: &Server,
+    id: &str,
+    token: &str,
+    events: mpsc::UnboundedSender<SocketEvent>,
+) -> Result<mpsc::UnboundedSender<ServerMsg>, String> {
+    let (ws, _) = tokio_tungstenite::connect_async(server.ws_url(id, token))
+        .await
+        .map_err(|e| format!("signalling server: {e}"))?;
     let (mut sink, mut stream) = ws.split();
     let (tx, mut rx) = mpsc::unbounded_channel::<ServerMsg>();
     tokio::spawn(async move {
@@ -147,11 +162,10 @@ pub async fn connect(server: &Server, id: &str, token: &str, events: mpsc::Unbou
                 }
                 msg = stream.next() => match msg {
                     Some(Ok(Message::Text(t))) => {
-                        if let Ok(m) = serde_json::from_str::<ServerMsg>(&t) {
-                            if events.send(SocketEvent::Message(m)).is_err() {
+                        if let Ok(m) = serde_json::from_str::<ServerMsg>(&t)
+                            && events.send(SocketEvent::Message(m)).is_err() {
                                 return;
                             }
-                        }
                     }
                     Some(Ok(Message::Close(_))) | None => break "socket closed".into(),
                     Some(Err(e)) => break e.to_string(),
@@ -172,7 +186,10 @@ mod tests {
     #[test]
     fn urls_match_peerjs() {
         let s = Server::parse("").unwrap();
-        assert_eq!(s, Server { secure: true, host: "0.peerjs.com".into(), port: 443, path: "/".into(), key: "peerjs".into() });
+        assert_eq!(
+            s,
+            Server { secure: true, host: "0.peerjs.com".into(), port: 443, path: "/".into(), key: "peerjs".into() }
+        );
         assert_eq!(s.ws_url("abc", "tok"), "wss://0.peerjs.com:443/peerjs?key=peerjs&id=abc&token=tok&version=1.5.5");
         assert_eq!(s.id_url("123"), "https://0.peerjs.com:443/peerjs/id?ts=123&version=1.5.5");
         let s = Server::parse("http://127.0.0.1:9000/myapp").unwrap();
@@ -182,7 +199,11 @@ mod tests {
 
     #[test]
     fn server_messages_roundtrip() {
-        let offer = ServerMsg::to("OFFER", "host-id", json!({"sdp": {"type": "offer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_x", "label": "dc_x", "reliable": true, "serialization": "binary"}));
+        let offer = ServerMsg::to(
+            "OFFER",
+            "host-id",
+            json!({"sdp": {"type": "offer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_x", "label": "dc_x", "reliable": true, "serialization": "binary"}),
+        );
         assert_eq!(
             serde_json::to_value(&offer).unwrap(),
             json!({"type": "OFFER", "payload": {"sdp": {"type": "offer", "sdp": "v=0"}, "type": "data", "connectionId": "dc_x", "label": "dc_x", "reliable": true, "serialization": "binary"}, "dst": "host-id"})
@@ -191,7 +212,10 @@ mod tests {
         assert_eq!(open.kind, "OPEN");
         let leave: ServerMsg = serde_json::from_str(r#"{"type":"LEAVE","src":"peer"}"#).unwrap();
         assert_eq!(leave.src.as_deref(), Some("peer"));
-        assert_eq!(serde_json::to_string(&ServerMsg { kind: "HEARTBEAT".into(), ..Default::default() }).unwrap(), r#"{"type":"HEARTBEAT"}"#);
+        assert_eq!(
+            serde_json::to_string(&ServerMsg { kind: "HEARTBEAT".into(), ..Default::default() }).unwrap(),
+            r#"{"type":"HEARTBEAT"}"#
+        );
     }
 
     #[test]

@@ -47,11 +47,7 @@ impl Tap {
     fn end_frame(&self) -> u64 {
         let written = self.written.load(Ordering::Acquire);
         let (heard, at, playing) = *self.heard.lock();
-        let ahead = if playing {
-            (at.elapsed().as_secs_f64() * f64::from(self.sample_rate)) as u64
-        } else {
-            0
-        };
+        let ahead = if playing { (at.elapsed().as_secs_f64() * f64::from(self.sample_rate)) as u64 } else { 0 };
         (heard + ahead).min(written)
     }
 }
@@ -93,9 +89,7 @@ impl Analyser {
         let end = self.tap.end_frame();
         for (i, o) in out[..n].iter_mut().enumerate() {
             let frame = (end + i as u64).checked_sub(n as u64);
-            *o = frame.map_or(0.0, |f| {
-                f32::from_bits(self.tap.ring[f as usize % RING].load(Ordering::Relaxed))
-            });
+            *o = frame.map_or(0.0, |f| f32::from_bits(self.tap.ring[f as usize % RING].load(Ordering::Relaxed)));
         }
         out[n..].iter_mut().for_each(|s| *s = 0.0);
     }
@@ -127,8 +121,7 @@ impl Analyser {
     /// [`spectrum`](Self::spectrum) in dBFS, floored at -120.
     pub fn spectrum_db(&self, fft_size: usize, out: &mut Vec<f32>) {
         self.spectrum(fft_size, out);
-        out.iter_mut()
-            .for_each(|v| *v = (20.0 * v.max(1e-6).log10()).max(-120.0));
+        out.iter_mut().for_each(|v| *v = (20.0 * v.max(1e-6).log10()).max(-120.0));
     }
 }
 
@@ -152,10 +145,7 @@ mod tests {
         let mut spec = Vec::new();
         a.spectrum(1024, &mut spec);
         assert_eq!(spec.len(), 512);
-        let (peak_bin, peak) = spec
-            .iter()
-            .enumerate()
-            .fold((0, 0f32), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
+        let (peak_bin, peak) = spec.iter().enumerate().fold((0, 0f32), |m, (i, &v)| if v > m.1 { (i, v) } else { m });
         assert_eq!(peak_bin, 32);
         assert!((peak - 0.5).abs() < 0.05, "peak {peak}");
         let mut wave = vec![0.0; 16];

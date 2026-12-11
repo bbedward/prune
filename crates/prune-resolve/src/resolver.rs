@@ -60,7 +60,11 @@ impl Resolver {
     /// A resolver that tries `backends` in order (a native extractor first, yt-dlp as the
     /// fallback, say). yt-dlp management (`ensure_ytdlp`, cookie export) works only if one of
     /// them is a [`YtDlpBackend`]; pass it as `ytdlp` too.
-    pub fn with_backends(cfg: ResolverConfig, backends: Vec<Arc<dyn StreamBackend>>, ytdlp: Option<Arc<YtDlpBackend>>) -> Resolver {
+    pub fn with_backends(
+        cfg: ResolverConfig,
+        backends: Vec<Arc<dyn StreamBackend>>,
+        ytdlp: Option<Arc<YtDlpBackend>>,
+    ) -> Resolver {
         Self::build(cfg, backends, ytdlp)
     }
 
@@ -215,7 +219,13 @@ impl Resolver {
         }
         let epoch = *self.inner.epoch.lock();
         let now = SystemTime::now();
-        st.cached = self.inner.cache.lock().values().filter(|(e, i)| *e == epoch && i.expires_at().is_some_and(|t| is_fresh(t, now))).count();
+        st.cached = self
+            .inner
+            .cache
+            .lock()
+            .values()
+            .filter(|(e, i)| *e == epoch && i.expires_at().is_some_and(|t| is_fresh(t, now)))
+            .count();
         st.in_flight = self.inner.inflight.lock().len();
         st
     }
@@ -268,7 +278,8 @@ impl Resolver {
         let elapsed = started.elapsed();
 
         // Lock order everywhere: inflight before cache; never epoch/status while holding either.
-        let results: Vec<Result<Arc<StreamInfo>, ResolveError>> = results.into_iter().map(|r| r.map(Arc::new)).collect();
+        let results: Vec<Result<Arc<StreamInfo>, ResolveError>> =
+            results.into_iter().map(|r| r.map(Arc::new)).collect();
         let same_epoch = *self.inner.epoch.lock() == epoch;
         {
             let mut notes = self.inner.status.lock();
@@ -304,7 +315,12 @@ impl Resolver {
     }
 
     /// Tries each backend in turn for the ids still failing.
-    async fn extract(&self, ids: &[Arc<str>], cfg: &ResolverConfig, background: bool) -> Vec<Result<StreamInfo, ResolveError>> {
+    async fn extract(
+        &self,
+        ids: &[Arc<str>],
+        cfg: &ResolverConfig,
+        background: bool,
+    ) -> Vec<Result<StreamInfo, ResolveError>> {
         let mut results: Vec<Option<Result<StreamInfo, ResolveError>>> = vec![None; ids.len()];
         let mut last: Vec<ResolveError> = vec![ResolveError::NotInstalled("no backend".into()); ids.len()];
         for backend in &self.inner.backends {
@@ -333,7 +349,8 @@ fn prune_cache(cache: &mut Cache) {
     let now = SystemTime::now();
     cache.retain(|_, (_, i)| i.expires_at().is_some_and(|t| is_fresh(t, now)));
     if cache.len() > CACHE_CAP {
-        let mut by_expiry: Vec<(SystemTime, Arc<str>)> = cache.iter().map(|(k, (_, i))| (i.expires_at().unwrap_or(now), k.clone())).collect();
+        let mut by_expiry: Vec<(SystemTime, Arc<str>)> =
+            cache.iter().map(|(k, (_, i))| (i.expires_at().unwrap_or(now), k.clone())).collect();
         by_expiry.sort();
         for (_, k) in by_expiry.into_iter().take(cache.len() - CACHE_CAP) {
             cache.remove(&k);

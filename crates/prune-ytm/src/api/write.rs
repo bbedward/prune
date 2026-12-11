@@ -48,14 +48,8 @@ fn bare_playlist_id(id: &str) -> &str {
 
 impl Ytm {
     async fn write(&self, endpoint: &str, body: Value) -> Result<Value> {
-        let v = self
-            .it()
-            .post(ClientKind::WebRemix, endpoint, body, Auth::Required)
-            .await?;
-        pages::write_ok(&v).map_err(|s| Error::Http {
-            status: 200,
-            message: format!("{endpoint}: {s}"),
-        })?;
+        let v = self.it().post(ClientKind::WebRemix, endpoint, body, Auth::Required).await?;
+        pages::write_ok(&v).map_err(|s| Error::Http { status: 200, message: format!("{endpoint}: {s}") })?;
         Ok(v)
     }
 
@@ -70,9 +64,7 @@ impl Ytm {
         if video_ids.is_empty() {
             return Ok(());
         }
-        self.write("browse/edit_playlist", add_body(playlist_id, video_ids))
-            .await
-            .map(drop)
+        self.write("browse/edit_playlist", add_body(playlist_id, video_ids)).await.map(drop)
     }
 
     /// Removes every occurrence of the videos from one of the user's playlists. YTM removes by
@@ -85,38 +77,24 @@ impl Ytm {
         let mut body = json!({ "browseId": format!("VL{id}") });
         let mut items = Vec::new();
         for _ in 0..MAX_REMOVE_PAGES {
-            let v = self
-                .it()
-                .post(ClientKind::WebRemix, "browse", body, Auth::Required)
-                .await?;
+            let v = self.it().post(ClientKind::WebRemix, "browse", body, Auth::Required).await?;
             let (pairs, next) = pages::set_video_ids(&v);
-            items.extend(
-                pairs
-                    .into_iter()
-                    .filter(|(vid, _)| video_ids.contains(&vid.as_str())),
-            );
+            items.extend(pairs.into_iter().filter(|(vid, _)| video_ids.contains(&vid.as_str())));
             match next {
                 Some(c) => body = json!({ "continuation": c }),
                 None => break,
             }
         }
         if items.is_empty() {
-            return Err(Error::NotFound(format!(
-                "none of the videos are in playlist {id} (or it isn't yours)"
-            )));
+            return Err(Error::NotFound(format!("none of the videos are in playlist {id} (or it isn't yours)")));
         }
-        self.write("browse/edit_playlist", remove_body(id, &items))
-            .await
-            .map(drop)
+        self.write("browse/edit_playlist", remove_body(id, &items)).await.map(drop)
     }
 
     /// Creates a private playlist, optionally with videos, and returns its id.
     pub async fn create_playlist(&self, title: &str, video_ids: &[&str]) -> Result<String> {
-        let v = self
-            .write("playlist/create", create_body(title, video_ids))
-            .await?;
-        pages::created_playlist_id(&v)
-            .ok_or_else(|| Error::Parse("playlist/create: no playlistId".into()))
+        let v = self.write("playlist/create", create_body(title, video_ids)).await?;
+        pages::created_playlist_id(&v).ok_or_else(|| Error::Parse("playlist/create: no playlistId".into()))
     }
 }
 
@@ -126,15 +104,9 @@ mod tests {
 
     #[test]
     fn rate_shapes() {
-        assert_eq!(
-            rate_request("abc", LikeStatus::Like),
-            ("like/like", json!({"target": {"videoId": "abc"}}))
-        );
+        assert_eq!(rate_request("abc", LikeStatus::Like), ("like/like", json!({"target": {"videoId": "abc"}})));
         assert_eq!(rate_request("abc", LikeStatus::Dislike).0, "like/dislike");
-        assert_eq!(
-            rate_request("abc", LikeStatus::Indifferent).0,
-            "like/removelike"
-        );
+        assert_eq!(rate_request("abc", LikeStatus::Indifferent).0, "like/removelike");
     }
 
     #[test]
@@ -151,10 +123,7 @@ mod tests {
             json!({"action": "ACTION_REMOVE_VIDEO", "removedVideoId": "a", "setVideoId": "SET1"})
         );
         let c = create_body("Mix", &["a"]);
-        assert_eq!(
-            c,
-            json!({"title": "Mix", "description": "", "privacyStatus": "PRIVATE", "videoIds": ["a"]})
-        );
+        assert_eq!(c, json!({"title": "Mix", "description": "", "privacyStatus": "PRIVATE", "videoIds": ["a"]}));
         assert!(create_body("Empty", &[]).get("videoIds").is_none());
     }
 
@@ -162,22 +131,10 @@ mod tests {
     async fn writes_need_sign_in() {
         let dir = tempfile::tempdir().unwrap();
         let ytm = Ytm::new(dir.path());
-        assert!(matches!(
-            ytm.rate("x", LikeStatus::Like).await,
-            Err(Error::NotSignedIn)
-        ));
-        assert!(matches!(
-            ytm.add_to_playlist("PL", &["x"]).await,
-            Err(Error::NotSignedIn)
-        ));
-        assert!(matches!(
-            ytm.remove_from_playlist("PL", &["x"]).await,
-            Err(Error::NotSignedIn)
-        ));
-        assert!(matches!(
-            ytm.create_playlist("t", &[]).await,
-            Err(Error::NotSignedIn)
-        ));
+        assert!(matches!(ytm.rate("x", LikeStatus::Like).await, Err(Error::NotSignedIn)));
+        assert!(matches!(ytm.add_to_playlist("PL", &["x"]).await, Err(Error::NotSignedIn)));
+        assert!(matches!(ytm.remove_from_playlist("PL", &["x"]).await, Err(Error::NotSignedIn)));
+        assert!(matches!(ytm.create_playlist("t", &[]).await, Err(Error::NotSignedIn)));
         assert!(matches!(ytm.library_songs().await, Err(Error::NotSignedIn)));
         assert!(ytm.account().await.is_none());
         assert!(!ytm.is_signed_in().await);

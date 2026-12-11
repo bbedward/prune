@@ -10,7 +10,9 @@ use std::time::Duration;
 use prune_lyrics::{Client, Line, Options, Provider, Request, Voice};
 
 fn usage() -> ! {
-    eprintln!("usage: lyrics_fetch <artist> <title> [--album A] [--duration SECS] [--video-id ID] [--providers a,b] [--cache DIR] [--json]");
+    eprintln!(
+        "usage: lyrics_fetch <artist> <title> [--album A] [--duration SECS] [--video-id ID] [--providers a,b] [--cache DIR] [--json]"
+    );
     std::process::exit(2);
 }
 
@@ -27,7 +29,9 @@ async fn main() {
             "--album" => req.album = value(),
             "--duration" => req.duration = Duration::from_secs_f64(value().parse().unwrap_or_else(|_| usage())),
             "--video-id" => req.video_id = value(),
-            "--providers" => req.providers = Some(value().split(',').filter(|s| !s.is_empty()).map(Provider::new).collect()),
+            "--providers" => {
+                req.providers = Some(value().split(',').filter(|s| !s.is_empty()).map(Provider::new).collect())
+            }
             "--cache" => cache_dir = Some(value().into()),
             "--json" => json = true,
             "-h" | "--help" => usage(),
@@ -38,7 +42,11 @@ async fn main() {
     req.artist = artist;
     req.title = title;
 
-    let client = Client::new(Options { cache_dir, user_agent: "prune-lyrics-example (+https://github.com/bbedward/prune)".into(), ..Default::default() });
+    let client = Client::new(Options {
+        cache_dir,
+        user_agent: "prune-lyrics-example (+https://github.com/bbedward/prune)".into(),
+        ..Default::default()
+    });
     let result = match tokio::time::timeout(Duration::from_secs(15), client.lookup(&req)).await {
         Ok(Ok(result)) => result,
         Ok(Err(e)) => {
@@ -58,7 +66,13 @@ async fn main() {
         println!("no lyrics");
         return;
     }
-    println!("source={} cached={} lines={} voices={}\n", result.source, result.cached, result.synced.len(), result.voices.len());
+    println!(
+        "source={} cached={} lines={} voices={}\n",
+        result.source,
+        result.cached,
+        result.synced.len(),
+        result.voices.len()
+    );
     if result.instrumental {
         println!("(instrumental)");
         return;

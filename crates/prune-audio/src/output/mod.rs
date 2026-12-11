@@ -31,9 +31,5 @@ pub(crate) fn open(
 
 /// Output devices. Only the system default: Rune's `AudioOutput` has no device selection.
 pub fn output_devices() -> Vec<OutputDevice> {
-    vec![OutputDevice {
-        id: "default".into(),
-        name: "System default".into(),
-        is_default: true,
-    }]
+    vec![OutputDevice { id: "default".into(), name: "System default".into(), is_default: true }]
 }

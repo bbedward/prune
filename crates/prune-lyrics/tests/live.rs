@@ -79,7 +79,9 @@ async fn live_weird_fishes() {
 #[ignore = "hits the network"]
 async fn live_youtube_music_with_and_without_video_id() {
     let with_id = survey("YTM video id", weird_fishes(), vec![Provider::YOUTUBE_MUSIC]).await;
-    let search = survey("YTM search", Request { video_id: String::new(), ..weird_fishes() }, vec![Provider::YOUTUBE_MUSIC]).await;
+    let search =
+        survey("YTM search", Request { video_id: String::new(), ..weird_fishes() }, vec![Provider::YOUTUBE_MUSIC])
+            .await;
     println!("youtube music: by video id {}, by search {}", !with_id.is_empty(), !search.is_empty());
 }
 
@@ -91,7 +93,13 @@ async fn live_lookup_races_every_provider() {
         let result = client.lookup(&req).await.unwrap();
         println!(
             "lookup {} – {}: found={} source={} sync={:?} lines={} attribution={:?}",
-            req.artist, req.title, result.found, result.source, result.sync(), result.synced.len(), result.attribution.name
+            req.artist,
+            req.title,
+            result.found,
+            result.source,
+            result.sync(),
+            result.synced.len(),
+            result.attribution.name
         );
         let choices = client.choices(&req).await.unwrap();
         for choice in choices {

@@ -21,25 +21,14 @@ pub struct CompressorParams {
 impl Default for CompressorParams {
     /// WebAudio's defaults.
     fn default() -> Self {
-        Self {
-            threshold_db: -24.0,
-            knee_db: 30.0,
-            ratio: 12.0,
-            attack: 0.003,
-            release: 0.25,
-            makeup_db: None,
-        }
+        Self { threshold_db: -24.0, knee_db: 30.0, ratio: 12.0, attack: 0.003, release: 0.25, makeup_db: None }
     }
 }
 
 impl CompressorParams {
     /// Static curve: output level for an input level, both in dB.
     pub fn curve(&self, x: f32) -> f32 {
-        let (t, w, r) = (
-            self.threshold_db,
-            self.knee_db.max(0.0),
-            self.ratio.max(1.0),
-        );
+        let (t, w, r) = (self.threshold_db, self.knee_db.max(0.0), self.ratio.max(1.0));
         let d = x - t;
         if 2.0 * d < -w {
             x
@@ -136,17 +125,8 @@ impl Compressor {
             makeup: AtomicF32::new(f32::NAN),
             reduction: AtomicF32::new(0.0),
         });
-        CompressorHandle {
-            shared: shared.clone(),
-        }
-        .set(params);
-        Self {
-            id: "compressor".into(),
-            shared,
-            sample_rate: 48_000.0,
-            channels: 2,
-            gain_db: 0.0,
-        }
+        CompressorHandle { shared: shared.clone() }.set(params);
+        Self { id: "compressor".into(), shared, sample_rate: 48_000.0, channels: 2, gain_db: 0.0 }
     }
 
     pub fn with_id(mut self, id: impl Into<String>) -> Self {
@@ -155,18 +135,12 @@ impl Compressor {
     }
 
     pub fn handle(&self) -> CompressorHandle {
-        CompressorHandle {
-            shared: self.shared.clone(),
-        }
+        CompressorHandle { shared: self.shared.clone() }
     }
 }
 
 fn coeff(seconds: f32, sample_rate: f32) -> f32 {
-    if seconds <= 0.0 {
-        0.0
-    } else {
-        (-1.0 / (seconds * sample_rate)).exp()
-    }
+    if seconds <= 0.0 { 0.0 } else { (-1.0 / (seconds * sample_rate)).exp() }
 }
 
 impl AudioProcessor for Compressor {

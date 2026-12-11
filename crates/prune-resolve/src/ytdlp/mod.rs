@@ -125,9 +125,10 @@ impl YtDlpBackend {
         let key = (cfg.js_runtime.clone(), cfg.bin_dir());
         let mut g = self.js.lock();
         if let Some((k, rt)) = &*g
-            && *k == key {
-                return rt.clone();
-            }
+            && *k == key
+        {
+            return rt.clone();
+        }
         let rt = jsrt::detect(cfg.js_runtime.as_deref(), &cfg.bin_dir());
         tracing::debug!("JS runtime for yt-dlp: {rt:?}");
         *g = Some((key, rt.clone()));
@@ -146,11 +147,21 @@ impl YtDlpBackend {
 
     /// Runs exactly the given strategies in order (for diagnostics and benchmarks; the resolver
     /// uses [`plan_for`](Self::plan_for)). Results are probed like in normal resolves.
-    pub async fn extract_with(&self, ids: &[Arc<str>], cfg: &ResolverConfig, plan: &[Strategy]) -> Vec<Result<StreamInfo, ResolveError>> {
+    pub async fn extract_with(
+        &self,
+        ids: &[Arc<str>],
+        cfg: &ResolverConfig,
+        plan: &[Strategy],
+    ) -> Vec<Result<StreamInfo, ResolveError>> {
         self.extract_all(ids, cfg, Some(plan)).await
     }
 
-    async fn extract_all(&self, ids: &[Arc<str>], cfg: &ResolverConfig, plan: Option<&[Strategy]>) -> Vec<Result<StreamInfo, ResolveError>> {
+    async fn extract_all(
+        &self,
+        ids: &[Arc<str>],
+        cfg: &ResolverConfig,
+        plan: Option<&[Strategy]>,
+    ) -> Vec<Result<StreamInfo, ResolveError>> {
         let exe = match self.tool.exe_for_resolve(&cfg.bin_dir(), &cfg.proxy).await {
             Ok(p) => p,
             Err(e) => return ids.iter().map(|_| Err(e.clone())).collect(),
@@ -229,10 +240,9 @@ impl YtDlpBackend {
                     (None, _) => last_err[i] = Some(ResolveError::Extractor(format!("no output for {}", ids[i]))),
                 }
             }
-            if rotate
-                && let Some(v) = &visitor {
-                    self.visitor.rotate(&cfg.data_dir, v);
-                }
+            if rotate && let Some(v) = &visitor {
+                self.visitor.rotate(&cfg.data_dir, v);
+            }
         }
         results
             .into_iter()
@@ -256,10 +266,12 @@ impl YtDlpBackend {
         // (yt-dlp writes its cookie jar back on exit; concurrent runs must not share one file).
         let scratch_root = cfg.data_dir.join("tmp");
         let _ = std::fs::create_dir_all(&scratch_root);
-        let scratch = match tempfile::Builder::new().prefix("yt-dlp-").tempdir_in(&scratch_root).or_else(|_| tempfile::tempdir()) {
-            Ok(d) => d,
-            Err(e) => return fail(e.into()),
-        };
+        let scratch =
+            match tempfile::Builder::new().prefix("yt-dlp-").tempdir_in(&scratch_root).or_else(|_| tempfile::tempdir())
+            {
+                Ok(d) => d,
+                Err(e) => return fail(e.into()),
+            };
         let mut args: Vec<String> = vec![
             "--ignore-config".into(),
             "-j".into(),
@@ -282,13 +294,14 @@ impl YtDlpBackend {
             args.extend(["--extractor-args".into(), ea]);
         }
         if strategy.uses_cookies()
-            && let Some(src) = cfg.cookies_file.as_ref().filter(|p| p.is_file()) {
-                let copy = scratch.path().join("cookies.txt");
-                match std::fs::copy(src, &copy) {
-                    Ok(_) => args.extend(["--cookies".into(), copy.to_string_lossy().into_owned()]),
-                    Err(e) => tracing::warn!("can't read cookies file {}: {e}", src.display()),
-                }
+            && let Some(src) = cfg.cookies_file.as_ref().filter(|p| p.is_file())
+        {
+            let copy = scratch.path().join("cookies.txt");
+            match std::fs::copy(src, &copy) {
+                Ok(_) => args.extend(["--cookies".into(), copy.to_string_lossy().into_owned()]),
+                Err(e) => tracing::warn!("can't read cookies file {}: {e}", src.display()),
             }
+        }
         if let Some(p) = cfg.proxy.as_ref().filter(|p| !p.is_empty()) {
             args.extend(["--proxy".into(), p.clone()]);
         }
@@ -319,7 +332,10 @@ impl YtDlpBackend {
 
         let mut out: HashMap<Arc<str>, Result<StreamInfo, ResolveError>> = HashMap::new();
         for line in stdout.lines().filter(|l| l.starts_with('{')) {
-            match serde_json::from_str::<serde_json::Value>(line).map_err(|e| ResolveError::Extractor(format!("bad JSON: {e}"))).and_then(|v| json::parse_info(&v, &source, now)) {
+            match serde_json::from_str::<serde_json::Value>(line)
+                .map_err(|e| ResolveError::Extractor(format!("bad JSON: {e}")))
+                .and_then(|v| json::parse_info(&v, &source, now))
+            {
                 Ok(mut info) => {
                     json::apply_loudness(&mut info, &dumps);
                     if let Some(id) = ids.iter().find(|id| ***id == *info.video_id) {
@@ -338,7 +354,11 @@ impl YtDlpBackend {
                 Some(msg) => json::classify_error(msg),
                 None => {
                     let tail: String = stderr.trim().lines().last().unwrap_or("").chars().take(300).collect();
-                    ResolveError::Extractor(format!("exit {:?}, no output{}{tail}", output.status.code(), if tail.is_empty() { "" } else { ": " }))
+                    ResolveError::Extractor(format!(
+                        "exit {:?}, no output{}{tail}",
+                        output.status.code(),
+                        if tail.is_empty() { "" } else { ": " }
+                    ))
                 }
             };
             out.insert(id.clone(), Err(err));
@@ -347,20 +367,37 @@ impl YtDlpBackend {
     }
 
     /// Writes the signed-in cookies of `browser` to `out` (only YouTube/Google ones).
-    pub async fn export_browser_cookies(&self, cfg: &ResolverConfig, browser: &str, out: &Path) -> Result<(), ResolveError> {
-        const BROWSERS: &[&str] = &["brave", "chrome", "chromium", "edge", "firefox", "opera", "safari", "vivaldi", "whale"];
+    pub async fn export_browser_cookies(
+        &self,
+        cfg: &ResolverConfig,
+        browser: &str,
+        out: &Path,
+    ) -> Result<(), ResolveError> {
+        const BROWSERS: &[&str] =
+            &["brave", "chrome", "chromium", "edge", "firefox", "opera", "safari", "vivaldi", "whale"];
         // yt-dlp's syntax is BROWSER[+KEYRING][:PROFILE][::CONTAINER]; we check the browser name.
         let name = browser.split(['+', ':']).next().unwrap_or("").to_ascii_lowercase();
         if !BROWSERS.contains(&name.as_str()) {
-            return Err(ResolveError::Extractor(format!("unsupported browser {browser:?} (one of {})", BROWSERS.join(", "))));
+            return Err(ResolveError::Extractor(format!(
+                "unsupported browser {browser:?} (one of {})",
+                BROWSERS.join(", ")
+            )));
         }
         let exe = self.tool.exe_for_resolve(&cfg.bin_dir(), &cfg.proxy).await?;
         let scratch = tempfile::tempdir()?;
         let jar = scratch.path().join("cookies.txt");
         let mut cmd = tokio::process::Command::new(&exe);
-        cmd.args(["--ignore-config", "--no-warnings", "--skip-download", "--no-playlist", "--cookies-from-browser", browser, "--cookies"])
-            .arg(&jar)
-            .args(["--extractor-args", "youtube:player_client=visionos;player_skip=js;skip=hls,dash"]);
+        cmd.args([
+            "--ignore-config",
+            "--no-warnings",
+            "--skip-download",
+            "--no-playlist",
+            "--cookies-from-browser",
+            browser,
+            "--cookies",
+        ])
+        .arg(&jar)
+        .args(["--extractor-args", "youtube:player_client=visionos;player_skip=js;skip=hls,dash"]);
         if let Some(p) = cfg.proxy.as_ref().filter(|p| !p.is_empty()) {
             cmd.args(["--proxy", p]);
         }
@@ -380,7 +417,10 @@ impl YtDlpBackend {
         if !filtered.lines().any(|l| !l.starts_with('#') && !l.trim().is_empty()) {
             let stderr = String::from_utf8_lossy(&output.stderr);
             let msg = json::parse_errors(&stderr).into_values().next().unwrap_or_else(|| stderr.trim().to_owned());
-            return Err(ResolveError::Extractor(format!("no YouTube cookies found in {browser}{}{msg}", if msg.is_empty() { "" } else { ": " })));
+            return Err(ResolveError::Extractor(format!(
+                "no YouTube cookies found in {browser}{}{msg}",
+                if msg.is_empty() { "" } else { ": " }
+            )));
         }
         if let Some(dir) = out.parent() {
             std::fs::create_dir_all(dir)?;
@@ -410,7 +450,9 @@ async fn probe(http: &reqwest::Client, url: &str, headers: &[(String, String)]) 
     }
     match req.send().await {
         Ok(r) if r.status().is_success() => Ok(()),
-        Ok(r) if r.status().as_u16() == 403 || r.status().as_u16() == 401 => Err(ResolveError::Rejected(r.status().as_u16())),
+        Ok(r) if r.status().as_u16() == 403 || r.status().as_u16() == 401 => {
+            Err(ResolveError::Rejected(r.status().as_u16()))
+        }
         Ok(r) => {
             tracing::debug!("probe answered {}", r.status());
             Ok(())
@@ -441,7 +483,9 @@ fn read_dumps(dir: &Path) -> Vec<json::PlayerLoudness> {
 
 /// Keeps the header and the youtube.com / google.com lines of a Netscape cookies file.
 pub fn filter_cookies(text: &str) -> String {
-    let mut out = String::from("# Netscape HTTP Cookie File\n# Exported by Prune from the browser; YouTube and Google cookies only.\n\n");
+    let mut out = String::from(
+        "# Netscape HTTP Cookie File\n# Exported by Prune from the browser; YouTube and Google cookies only.\n\n",
+    );
     for line in text.lines() {
         // `#HttpOnly_` prefixed lines are real cookies.
         let l = line.strip_prefix("#HttpOnly_").unwrap_or(line);

@@ -12,12 +12,8 @@ use crate::types::{Lyrics, LyricsResult, Provider};
 type Parser = fn(&[u8]) -> Result<Lyrics, Error>;
 
 /// Tried in this order, first one with lyrics wins. A new format is a parser plus a row here.
-const SIDECAR_FORMATS: &[(&str, Parser)] = &[
-    (".lyricsfile.yaml", parse_lyricsfile),
-    (".ttml", parse_ttml),
-    (".lrc", parse_lrc),
-    (".LRC", parse_lrc),
-];
+const SIDECAR_FORMATS: &[(&str, Parser)] =
+    &[(".lyricsfile.yaml", parse_lyricsfile), (".ttml", parse_ttml), (".lrc", parse_lrc), (".LRC", parse_lrc)];
 
 pub(crate) fn from_sidecar(file_url: &str) -> Option<LyricsResult> {
     let path = local_path(file_url)?;
@@ -80,7 +76,8 @@ mod tests {
         deny_network(&client);
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("track.lrc"), "[00:11.82]What a thrill").unwrap();
-        let req = Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
+        let req =
+            Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
         let result = client.lookup(&req).await.unwrap();
         assert_eq!(result.source, Provider::SIDECAR);
         assert_eq!(result.synced.len(), 1);

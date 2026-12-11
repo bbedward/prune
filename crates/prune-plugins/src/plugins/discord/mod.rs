@@ -23,7 +23,8 @@ pub const CLIENT_ID: &str = "1177081335727267940";
 const RETRY_FIRST: Duration = Duration::from_secs(5);
 const RETRY_MAX: Duration = Duration::from_secs(60);
 
-const STATUS_DISPLAY: &[(&str, &str)] = &[("0", "Listening to YouTube Music"), ("1", "Listening to {artist}"), ("2", "Listening to {song title}")];
+const STATUS_DISPLAY: &[(&str, &str)] =
+    &[("0", "Listening to YouTube Music"), ("1", "Listening to {artist}"), ("2", "Listening to {song title}")];
 
 enum Control {
     /// Settings changed: rebuild the activity with them.
@@ -80,13 +81,53 @@ impl Plugin for Discord {
             SettingSpec::status("status", "Discord"),
             SettingSpec::action("reconnect", "Connect", "Connect to Discord now"),
             SettingSpec::action("clearActivity", "Clear activity", "Remove the current Rich Presence"),
-            SettingSpec::toggle("autoReconnect", "Auto reconnect", "Keep trying to connect when Discord isn't running or goes away", true),
-            SettingSpec::toggle("activityTimeoutEnabled", "Clear activity after timeout", "Clear the presence when music stays paused", true),
-            SettingSpec::number("activityTimeoutSeconds", "Inactivity timeout", "How long a pause lasts before the presence is cleared", 600.0, 0.0, 86_400.0, 1.0, "s"),
-            SettingSpec::toggle("playOnYouTubeMusic", "Play on YouTube Music", "Add a \"Play on YouTube Music\" button", true),
-            SettingSpec::toggle("hideGitHubButton", "Hide GitHub link button", "Hide the \"View App On GitHub\" button", false),
-            SettingSpec::toggle("hideDurationLeft", "Hide duration left", "Don't show the elapsed/remaining time bar", false),
-            SettingSpec::choice("statusDisplayType", "Status text", "What Discord shows after \"Listening to\" in your status", "2", STATUS_DISPLAY),
+            SettingSpec::toggle(
+                "autoReconnect",
+                "Auto reconnect",
+                "Keep trying to connect when Discord isn't running or goes away",
+                true,
+            ),
+            SettingSpec::toggle(
+                "activityTimeoutEnabled",
+                "Clear activity after timeout",
+                "Clear the presence when music stays paused",
+                true,
+            ),
+            SettingSpec::number(
+                "activityTimeoutSeconds",
+                "Inactivity timeout",
+                "How long a pause lasts before the presence is cleared",
+                600.0,
+                0.0,
+                86_400.0,
+                1.0,
+                "s",
+            ),
+            SettingSpec::toggle(
+                "playOnYouTubeMusic",
+                "Play on YouTube Music",
+                "Add a \"Play on YouTube Music\" button",
+                true,
+            ),
+            SettingSpec::toggle(
+                "hideGitHubButton",
+                "Hide GitHub link button",
+                "Hide the \"View App On GitHub\" button",
+                false,
+            ),
+            SettingSpec::toggle(
+                "hideDurationLeft",
+                "Hide duration left",
+                "Don't show the elapsed/remaining time bar",
+                false,
+            ),
+            SettingSpec::choice(
+                "statusDisplayType",
+                "Status text",
+                "What Discord shows after \"Listening to\" in your status",
+                "2",
+                STATUS_DISPLAY,
+            ),
         ]
     }
 
@@ -152,7 +193,8 @@ async fn run(cx: PluginCx, mut ctl: mpsc::UnboundedReceiver<Control>, stop: Shut
             match Connection::connect(&endpoints, CLIENT_ID).await {
                 Ok(conn) => {
                     backoff = RETRY_FIRST;
-                    let who = conn.user.clone().map(|u| format!("Connected as {u}")).unwrap_or_else(|| "Connected".into());
+                    let who =
+                        conn.user.clone().map(|u| format!("Connected as {u}")).unwrap_or_else(|| "Connected".into());
                     set_status(&cx, &who);
                     match connected(&cx, conn, &mut events, &mut ctl, &stop).await {
                         Ended::Shutdown => break,
@@ -192,7 +234,13 @@ async fn run(cx: PluginCx, mut ctl: mpsc::UnboundedReceiver<Control>, stop: Shut
     set_status(&cx, "");
 }
 
-async fn connected(cx: &PluginCx, mut conn: Connection, events: &mut mpsc::UnboundedReceiver<PlayerEvent>, ctl: &mut mpsc::UnboundedReceiver<Control>, stop: &Shutdown) -> Ended {
+async fn connected(
+    cx: &PluginCx,
+    mut conn: Connection,
+    events: &mut mpsc::UnboundedReceiver<PlayerEvent>,
+    ctl: &mut mpsc::UnboundedReceiver<Control>,
+    stop: &Shutdown,
+) -> Ended {
     let mut th = Throttle::default();
     let mut cfg = config(&cx.settings);
     let now_playing = || cx.hub.read(NowPlaying::from_snapshot);

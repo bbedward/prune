@@ -28,19 +28,14 @@ impl Ytm {
             Ok(c) if c.logged_in => c,
             Ok(_) => {
                 self.it().set_cookies(previous).await;
-                return Err(Error::Auth(
-                    "music.youtube.com does not see these cookies as signed in".into(),
-                ));
+                return Err(Error::Auth("music.youtube.com does not see these cookies as signed in".into()));
             }
             Err(e) => {
                 self.it().set_cookies(previous).await;
                 return Err(e);
             }
         };
-        tracing::info!(
-            "ytm: signed in (auth user {})",
-            cfg.session_index.as_deref().unwrap_or("0")
-        );
+        tracing::info!("ytm: signed in (auth user {})", cfg.session_index.as_deref().unwrap_or("0"));
         self.inner.store.save(&cookies)?;
         Ok(())
     }
@@ -65,16 +60,7 @@ impl Ytm {
     /// The signed-in account's name, handle and avatar; `None` when signed out or on error.
     pub async fn account(&self) -> Option<Account> {
         self.cookies()?;
-        match self
-            .it()
-            .post(
-                ClientKind::WebRemix,
-                "account/account_menu",
-                json!({}),
-                Auth::Required,
-            )
-            .await
-        {
+        match self.it().post(ClientKind::WebRemix, "account/account_menu", json!({}), Auth::Required).await {
             Ok(v) => pages::account(&v),
             Err(e) => {
                 tracing::warn!("ytm: account menu: {e}");

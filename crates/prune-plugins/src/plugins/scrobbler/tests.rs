@@ -39,7 +39,10 @@ impl Fake {
             async move {
                 let parse = |s: &str| url_pairs(s);
                 let body = String::from_utf8_lossy(&body).into_owned();
-                let form = if headers.get("content-type").is_some_and(|v| v.to_str().unwrap_or("").starts_with("application/x-www-form-urlencoded")) {
+                let form = if headers
+                    .get("content-type")
+                    .is_some_and(|v| v.to_str().unwrap_or("").starts_with("application/x-www-form-urlencoded"))
+                {
                     parse(&body)
                 } else {
                     Vec::new()
@@ -106,7 +109,10 @@ fn url_pairs(s: &str) -> Vec<(String, String)> {
         }
         String::from_utf8_lossy(&out).into_owned()
     }
-    s.split('&').filter(|p| !p.is_empty()).map(|p| p.split_once('=').map_or((dec(p), String::new()), |(k, v)| (dec(k), dec(v)))).collect()
+    s.split('&')
+        .filter(|p| !p.is_empty())
+        .map(|p| p.split_once('=').map_or((dec(p), String::new()), |(k, v)| (dec(k), dec(v))))
+        .collect()
 }
 
 fn track() -> Track {
@@ -166,7 +172,14 @@ fn defaults_match_pear() {
 
 #[tokio::test]
 async fn now_playing_and_scrobble_requests() {
-    let fake = Fake::start(|r| if r.path.starts_with("/2.0") { (200, r#"{"scrobbles":{}}"#.into()) } else { (200, r#"{"status":"ok"}"#.into()) }).await;
+    let fake = Fake::start(|r| {
+        if r.path.starts_with("/2.0") {
+            (200, r#"{"scrobbles":{}}"#.into())
+        } else {
+            (200, r#"{"status":"ok"}"#.into())
+        }
+    })
+    .await;
     let (_c, ctx, _h) = setup(&fake);
     let l = Listen::new(&track(), None, 1_700_000_000, true);
     ctx.now_playing(l.clone()).await;
@@ -247,7 +260,11 @@ async fn failures_queue_then_flush_in_batches() {
 #[tokio::test]
 async fn bad_session_clears_key_and_keeps_scrobble() {
     let fake = Fake::start(|r| {
-        if r.path.starts_with("/2.0") { (403, r#"{"error":9,"message":"Invalid session key"}"#.into()) } else { (200, "{}".into()) }
+        if r.path.starts_with("/2.0") {
+            (403, r#"{"error":9,"message":"Invalid session key"}"#.into())
+        } else {
+            (200, "{}".into())
+        }
     })
     .await;
     let (_c, ctx, host) = setup(&fake);
@@ -319,7 +336,16 @@ async fn auth_can_be_cancelled() {
         tokio::time::sleep(Duration::from_millis(50)).await;
         s2.trigger();
     });
-    let r = connect_lastfm(lastfm_client(&c.settings, &c.http), c.settings.clone(), c.host.clone(), stop, |_| Ok(()), Duration::from_millis(10), Duration::from_secs(5)).await;
+    let r = connect_lastfm(
+        lastfm_client(&c.settings, &c.http),
+        c.settings.clone(),
+        c.host.clone(),
+        stop,
+        |_| Ok(()),
+        Duration::from_millis(10),
+        Duration::from_secs(5),
+    )
+    .await;
     assert_eq!(r, Err("cancelled".into()));
 }
 

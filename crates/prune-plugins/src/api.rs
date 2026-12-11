@@ -20,8 +20,16 @@ pub struct PluginMeta {
 #[derive(Clone, Debug)]
 pub enum SettingKind {
     Toggle,
-    Text { secret: bool, placeholder: &'static str },
-    Number { min: f64, max: f64, step: f64, unit: &'static str },
+    Text {
+        secret: bool,
+        placeholder: &'static str,
+    },
+    Number {
+        min: f64,
+        max: f64,
+        step: f64,
+        unit: &'static str,
+    },
     Choice(&'static [(&'static str, &'static str)]),
     /// A button; pressing it calls `Plugin::action(key)`.
     Action,
@@ -43,15 +51,42 @@ impl SettingSpec {
         Self { key, label, help, kind: SettingKind::Toggle, default: Value::Bool(default) }
     }
     pub fn text(key: &'static str, label: &'static str, help: &'static str, default: &str) -> Self {
-        Self { key, label, help, kind: SettingKind::Text { secret: false, placeholder: "" }, default: Value::String(default.into()) }
+        Self {
+            key,
+            label,
+            help,
+            kind: SettingKind::Text { secret: false, placeholder: "" },
+            default: Value::String(default.into()),
+        }
     }
     pub fn secret(key: &'static str, label: &'static str, help: &'static str) -> Self {
-        Self { key, label, help, kind: SettingKind::Text { secret: true, placeholder: "" }, default: Value::String(String::new()) }
+        Self {
+            key,
+            label,
+            help,
+            kind: SettingKind::Text { secret: true, placeholder: "" },
+            default: Value::String(String::new()),
+        }
     }
-    pub fn number(key: &'static str, label: &'static str, help: &'static str, default: f64, min: f64, max: f64, step: f64, unit: &'static str) -> Self {
+    pub fn number(
+        key: &'static str,
+        label: &'static str,
+        help: &'static str,
+        default: f64,
+        min: f64,
+        max: f64,
+        step: f64,
+        unit: &'static str,
+    ) -> Self {
         Self { key, label, help, kind: SettingKind::Number { min, max, step, unit }, default: Value::from(default) }
     }
-    pub fn choice(key: &'static str, label: &'static str, help: &'static str, default: &str, options: &'static [(&'static str, &'static str)]) -> Self {
+    pub fn choice(
+        key: &'static str,
+        label: &'static str,
+        help: &'static str,
+        default: &str,
+        options: &'static [(&'static str, &'static str)],
+    ) -> Self {
         Self { key, label, help, kind: SettingKind::Choice(options), default: Value::String(default.into()) }
     }
     pub fn action(key: &'static str, label: &'static str, help: &'static str) -> Self {
@@ -178,7 +213,10 @@ pub trait Host: Send + Sync {
     fn audio(&self) -> Option<Arc<dyn AudioHost>>;
     fn player(&self) -> Option<Arc<dyn PlayerHost>>;
     /// A playable audio URL for a video id (downloader), with the headers to send.
-    fn resolve_stream(&self, video_id: &str) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>>;
+    fn resolve_stream(
+        &self,
+        video_id: &str,
+    ) -> BoxFuture<'static, Result<(String, Vec<(String, String)>, String), String>>;
     /// The YouTube Music catalog: track metadata by id (API server's queue endpoints, music-together).
     fn track(&self, video_id: &str) -> BoxFuture<'static, Result<prune_core::Track, String>>;
     /// Search, for the API server.
@@ -186,7 +224,12 @@ pub trait Host: Send + Sync {
     /// YouTube Music's raw InnerTube `search` response (with optional `params` filter and
     /// `continuation`), which Pear's `POST /api/v1/search` passes through to API clients.
     /// Default: `search(query)`, ignoring `params` and `continuation`.
-    fn search_raw(&self, query: &str, params: Option<&str>, continuation: Option<&str>) -> BoxFuture<'static, Result<Value, String>> {
+    fn search_raw(
+        &self,
+        query: &str,
+        params: Option<&str>,
+        continuation: Option<&str>,
+    ) -> BoxFuture<'static, Result<Value, String>> {
         let _ = (params, continuation);
         self.search(query)
     }

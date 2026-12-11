@@ -7,9 +7,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const EQ_BANDS: usize = 10;
-pub const EQ_FREQUENCIES: [f32; EQ_BANDS] = [
-    31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0,
-];
+pub const EQ_FREQUENCIES: [f32; EQ_BANDS] =
+    [31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0];
 /// One octave wide.
 const Q: f64 = std::f64::consts::SQRT_2;
 const MAX_CHANNELS: usize = 8;
@@ -165,9 +164,7 @@ impl Equalizer {
     }
 
     pub fn handle(&self) -> EqualizerHandle {
-        EqualizerHandle {
-            params: self.params.clone(),
-        }
+        EqualizerHandle { params: self.params.clone() }
     }
 
     fn update(&mut self) {
@@ -187,11 +184,7 @@ impl Equalizer {
     /// Combined magnitude response in dB at `freq` (preamp included).
     pub fn response_db(&mut self, freq: f64) -> f64 {
         self.update();
-        let bands: f64 = self
-            .coeffs
-            .iter()
-            .map(|c| c.response_db(self.sample_rate, freq))
-            .sum();
+        let bands: f64 = self.coeffs.iter().map(|c| c.response_db(self.sample_rate, freq)).sum();
         bands + 20.0 * f64::from(self.preamp).log10()
     }
 }
@@ -269,10 +262,7 @@ mod tests {
         gains[5] = 6.0; // 1 kHz
         gains[2] = -6.0; // 125 Hz
         eq.handle().set_gains(gains);
-        for (freq, expect) in [
-            (1_000.0f32, eq.response_db(1_000.0)),
-            (125.0, eq.response_db(125.0)),
-        ] {
+        for (freq, expect) in [(1_000.0f32, eq.response_db(1_000.0)), (125.0, eq.response_db(125.0))] {
             eq.reset();
             let mut buf: Vec<f32> = (0..48_000)
                 .flat_map(|i| {
@@ -283,10 +273,7 @@ mod tests {
             eq.process(&mut buf);
             let peak = buf[48_000..].iter().fold(0f32, |m, s| m.max(s.abs()));
             let got = 20.0 * f64::from(peak / 0.25).log10();
-            assert!(
-                (got - expect).abs() < 0.1,
-                "{freq} Hz: {got} dB vs {expect} dB"
-            );
+            assert!((got - expect).abs() < 0.1, "{freq} Hz: {got} dB vs {expect} dB");
         }
     }
 }

@@ -93,8 +93,13 @@ impl Drop for Group {
 }
 
 async fn run(name: &str, args: &[String], req: &Request, timeout: Duration) -> Result<Lyrics, Error> {
-    let query = serde_json::to_vec(&CommandQuery { title: &req.title, artist: &req.artist, album: &req.album, duration: req.seconds() })
-        .map_err(|e| Error::Command(e.to_string()))?;
+    let query = serde_json::to_vec(&CommandQuery {
+        title: &req.title,
+        artist: &req.artist,
+        album: &req.album,
+        duration: req.seconds(),
+    })
+    .map_err(|e| Error::Command(e.to_string()))?;
     let started = Instant::now();
     let mut cmd = tokio::process::Command::new(name);
     cmd.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
@@ -210,13 +215,22 @@ esac
         let client = Client::new(Options {
             cache_dir: Some(cache.path().to_path_buf()),
             resolve: Some(Arc::new(move |provider: &Provider| {
-                (provider == "plugin").then(|| Source { attribution: Default::default(), word_sync: false, fetch: fetch.clone() })
+                (provider == "plugin").then(|| Source {
+                    attribution: Default::default(),
+                    word_sync: false,
+                    fetch: fetch.clone(),
+                })
             })),
             ..Default::default()
         });
         let lookup = |title: &str| {
             let client = client.clone();
-            let req = Request { artist: "Artist".into(), title: title.into(), providers: Some(vec![Provider::new("plugin")]), ..Default::default() };
+            let req = Request {
+                artist: "Artist".into(),
+                title: title.into(),
+                providers: Some(vec![Provider::new("plugin")]),
+                ..Default::default()
+            };
             async move { client.lookup(&req).await }
         };
 
@@ -229,7 +243,14 @@ esac
 
         let started = Instant::now();
         let fetch = command_with_timeout(path, Vec::<String>::new(), Duration::from_millis(100));
-        let err = fetch(Request { artist: "Artist".into(), title: "Hang".into(), ..Default::default() }).await.unwrap_err();
-        assert!(err.is_timeout() && err.to_string().contains("timed out after") && started.elapsed() < Duration::from_secs(5), "hanging command = {err} after {:?}", started.elapsed());
+        let err =
+            fetch(Request { artist: "Artist".into(), title: "Hang".into(), ..Default::default() }).await.unwrap_err();
+        assert!(
+            err.is_timeout()
+                && err.to_string().contains("timed out after")
+                && started.elapsed() < Duration::from_secs(5),
+            "hanging command = {err} after {:?}",
+            started.elapsed()
+        );
     }
 }

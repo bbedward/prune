@@ -229,7 +229,8 @@ fn seek_keeps_fractions_and_publishes_once() {
     h.drain(Duration::from_millis(100));
     h.hub.send(Command::Seek(42.375));
     let seen = h.drain(Duration::from_millis(600));
-    let seeks: Vec<f64> = seen.iter().filter_map(|e| if let PlayerEvent::Seeked(s) = e { Some(*s) } else { None }).collect();
+    let seeks: Vec<f64> =
+        seen.iter().filter_map(|e| if let PlayerEvent::Seeked(s) = e { Some(*s) } else { None }).collect();
     assert_eq!(seeks, vec![42.375]);
     assert_eq!(h.st.lock().seeks, vec![42.375]);
 }

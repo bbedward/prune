@@ -110,7 +110,8 @@ fn register(c: &mut Controls, hub: &Hub) -> windows_core::Result<()> {
     let h = hub.clone();
     let t = smtc.PlaybackRateChangeRequested(&TypedEventHandler::new(
         move |_, args: Ref<PlaybackRateChangeRequestedEventArgs>| {
-            if let Some(cmd) = args.as_ref().and_then(|a| a.RequestedPlaybackRate().ok()).and_then(logic::rate_command) {
+            if let Some(cmd) = args.as_ref().and_then(|a| a.RequestedPlaybackRate().ok()).and_then(logic::rate_command)
+            {
                 h.send(cmd);
             }
             Ok(())
@@ -225,7 +226,11 @@ impl Session {
                 PlaybackStatus::Playing => MediaPlaybackStatus::Playing,
                 PlaybackStatus::Paused => MediaPlaybackStatus::Paused,
                 PlaybackStatus::Stopped => {
-                    if snap.track.is_some() { MediaPlaybackStatus::Stopped } else { MediaPlaybackStatus::Closed }
+                    if snap.track.is_some() {
+                        MediaPlaybackStatus::Stopped
+                    } else {
+                        MediaPlaybackStatus::Closed
+                    }
                 }
             }),
             Prop::Rate => smtc.SetPlaybackRate(logic::f32_to_f64(snap.rate)),

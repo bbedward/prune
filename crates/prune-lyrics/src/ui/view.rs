@@ -3,7 +3,10 @@
 
 use std::rc::Rc;
 
-use rune::{Align, Anim, AnimExt, Color, Curve, Cursor, Easing, El, ElementShader, Icon, Key, KeyEvent, ShaderSpec, Spring, TextStyle, Tx, el, icon, text};
+use rune::{
+    Align, Anim, AnimExt, Color, Cursor, Curve, Easing, El, ElementShader, Icon, Key, KeyEvent, ShaderSpec, Spring,
+    TextStyle, Tx, el, icon, text,
+};
 use rune_kit::{Kit, Menu, MenuItem};
 
 use super::metrics as m;
@@ -77,7 +80,11 @@ impl<S: 'static> LyricsView<S> {
     /// The sources menu: `list` runs when it opens (fetch [`crate::Client::choices`] and hand them
     /// to [`LyricsViewState::set_choices`]); `choose` gets the picked source, empty for Auto
     /// ([`crate::Client::choose`], then look the track up again). Without this there is no menu.
-    pub fn on_sources(mut self, list: impl Fn(&mut S, &mut Tx) + 'static, choose: impl Fn(&mut S, Provider, &mut Tx) + 'static) -> Self {
+    pub fn on_sources(
+        mut self,
+        list: impl Fn(&mut S, &mut Tx) + 'static,
+        choose: impl Fn(&mut S, Provider, &mut Tx) + 'static,
+    ) -> Self {
         self.on_list = Some(Rc::new(list));
         self.on_choose = Some(Rc::new(choose));
         self
@@ -128,7 +135,8 @@ impl<S: 'static> LyricsView<S> {
         if s.ready() && s.synced && !s.following {
             let label = if layout.compact { "" } else { "Follow playback" };
             let style = TextStyle::new(m::FONT_SIZE_MEDIUM, m::FONT_WEIGHT_MEDIUM);
-            let text_w = if label.is_empty() { 0.0 } else { rune::text::measure(label, &[], style, None).0 + m::SPACING_S };
+            let text_w =
+                if label.is_empty() { 0.0 } else { rune::text::measure(label, &[], style, None).0 + m::SPACING_S };
             let width = 12.0 + 18.0 + text_w + 14.0;
             let lens = self.lens.clone();
             let mut button = el()
@@ -309,7 +317,8 @@ impl<S: 'static> LyricsView<S> {
         let live = (i as isize - s.centre_item).abs() <= 1;
         let following = s.following;
         let shrunk = s.synced && following && !promoted;
-        let resting = o.palette.on_surface_variant.alpha(if s.synced && following { m::LINE_INACTIVE_ALPHA } else { 1.0 });
+        let resting =
+            o.palette.on_surface_variant.alpha(if s.synced && following { m::LINE_INACTIVE_ALPHA } else { 1.0 });
         let mv = item.mv as f32;
         let color_motion = if s.animations() { Spring::new(mv.max(0.05), 0.0) } else { Spring::NONE };
         let scale_anim: Anim = if s.animations() { Curve::tween(mv, track_easing()).into() } else { Anim::INSTANT };
@@ -342,7 +351,13 @@ impl<S: 'static> LyricsView<S> {
                 .round();
                 let mut cell = el().absolute(x, ri as f32 * pl.row_height).size(r.width, pl.row_height);
                 let glyphs = |color: Color| {
-                    text(r.text.clone()).font(style).color(color).motion(color_motion).nowrap().size(r.width, pl.row_height).absolute(0.0, 0.0)
+                    text(r.text.clone())
+                        .font(style)
+                        .color(color)
+                        .motion(color_motion)
+                        .nowrap()
+                        .size(r.width, pl.row_height)
+                        .absolute(0.0, 0.0)
                 };
                 let sweep = s.sweeps.get(i).and_then(|p| p.get(pi)).and_then(|rows| rows.get(ri));
                 match sweep {
@@ -357,7 +372,8 @@ impl<S: 'static> LyricsView<S> {
                                 .uniform_f32(invert)
                                 .clock(clocked)
                         };
-                        cell = cell.child(glyphs(row_rest).shader(mask(1.0))).child(glyphs(fill_color).shader(mask(0.0)));
+                        cell =
+                            cell.child(glyphs(row_rest).shader(mask(1.0))).child(glyphs(fill_color).shader(mask(0.0)));
                     }
                     _ => {
                         let color = if timed {
@@ -386,30 +402,28 @@ impl<S: 'static> LyricsView<S> {
         let promoted = s.promoted(i);
         let following = s.following;
         let shrunk = s.synced && following && !promoted;
-        let resting = o.palette.on_surface_variant.alpha(if s.synced && following { m::LINE_INACTIVE_ALPHA } else { 1.0 });
+        let resting =
+            o.palette.on_surface_variant.alpha(if s.synced && following { m::LINE_INACTIVE_ALPHA } else { 1.0 });
         let lead = s.accents.lead();
         let color = if lit { lead } else { resting };
         let track = if lit && following { lead.alpha(m::REST_ALPHA) } else { resting };
         let motion = if s.animations() { Spring::new((item.mv as f32).max(0.05), 0.0) } else { Spring::NONE };
-        let scale_anim: Anim = if s.animations() { Curve::tween(item.mv as f32, track_easing()).into() } else { Anim::INSTANT };
+        let scale_anim: Anim =
+            if s.animations() { Curve::tween(item.mv as f32, track_easing()).into() } else { Anim::INSTANT };
         let moving = promoted && s.playing && s.animations();
         let progress = s.rings.get(&i).cloned().unwrap_or_else(|| rune::Live::new(0.0));
         let ring = |track_layer: bool, fill: Color| {
-            el().size(size, size)
-                .absolute(0.0, 0.0)
-                .fill(fill)
-                .motion(motion)
-                .shader(
-                    ElementShader::new(ring_spec())
-                        .live_f32(&progress)
-                        .uniform_f32(if track_layer { 1.0 } else { 0.0 })
-                        .uniform_f32(m::RING_STROKE)
-                        .uniform_f32(m::RING_GAP)
-                        .uniform_f32(m::RING_WAVELENGTH)
-                        .uniform_f32(m::RING_AMPLITUDE)
-                        .uniform_f32(if moving { 1.0 } else { 0.0 })
-                        .clock(moving || (promoted && s.needs_clock())),
-                )
+            el().size(size, size).absolute(0.0, 0.0).fill(fill).motion(motion).shader(
+                ElementShader::new(ring_spec())
+                    .live_f32(&progress)
+                    .uniform_f32(if track_layer { 1.0 } else { 0.0 })
+                    .uniform_f32(m::RING_STROKE)
+                    .uniform_f32(m::RING_GAP)
+                    .uniform_f32(m::RING_WAVELENGTH)
+                    .uniform_f32(m::RING_AMPLITUDE)
+                    .uniform_f32(if moving { 1.0 } else { 0.0 })
+                    .clock(moving || (promoted && s.needs_clock())),
+            )
         };
         row.label("Instrumental").child(
             el().key(format!("{}/row/{i}/ring", o.key))
@@ -430,23 +444,39 @@ impl<S: 'static> LyricsView<S> {
             let mut t = text(label).font(style).color(o.palette.outline).nowrap().truncate();
             if !url.is_empty() {
                 let url = url.to_string();
-                t = t.cursor(Cursor::Pointer).role("link").help(if tip.is_empty() { url.clone() } else { tip.to_string() }).on_press(move |_: &mut S, tx: &mut Tx| {
-                    let _ = tx.open_url(&url);
-                });
+                t = t
+                    .cursor(Cursor::Pointer)
+                    .role("link")
+                    .help(if tip.is_empty() { url.clone() } else { tip.to_string() })
+                    .on_press(move |_: &mut S, tx: &mut Tx| {
+                        let _ = tx.open_url(&url);
+                    });
             }
             t
         };
-        let mut row = el().key(format!("{}/credits", o.key)).justify_center().items_center().gap(m::SPACING_XS).pt(m::SPACING_M);
+        let mut row =
+            el().key(format!("{}/credits", o.key)).justify_center().items_center().gap(m::SPACING_XS).pt(m::SPACING_M);
         if !a.name.is_empty() {
             row = row.child(link(a.name.clone(), &a.url, if a.text.is_empty() { &a.url } else { &a.text }));
         }
         if !a.contributor.is_empty() {
-            row = row.child(text("·").font(style).color(o.palette.outline)).child(link(format!("by {}", a.contributor), &a.contributor_url, &a.contributor_url));
+            row = row.child(text("·").font(style).color(o.palette.outline)).child(link(
+                format!("by {}", a.contributor),
+                &a.contributor_url,
+                &a.contributor_url,
+            ));
         }
         row
     }
 
-    fn sources_menu(&self, s: &LyricsViewState, k: &Kit, layer: &mut Vec<El>, list: OnTx<S>, choose: OnChoose<S>) -> El {
+    fn sources_menu(
+        &self,
+        s: &LyricsViewState,
+        k: &Kit,
+        layer: &mut Vec<El>,
+        list: OnTx<S>,
+        choose: OnChoose<S>,
+    ) -> El {
         let o = &s.options;
         let key = o.key;
         let [w0, _] = s.layout.as_ref().map_or([0.0; 2], |l| l.size);
@@ -482,7 +512,8 @@ impl<S: 'static> LyricsView<S> {
             None => menu = menu.item(MenuItem::new("Loading…").description("Asking every source")),
             Some(choices) if choices.is_empty() => menu = menu.item(MenuItem::new("No results")),
             Some(choices) => {
-                let chosen = if choices.iter().any(|c| c.source == s.chosen) { s.chosen.clone() } else { Provider::default() };
+                let chosen =
+                    if choices.iter().any(|c| c.source == s.chosen) { s.chosen.clone() } else { Provider::default() };
                 let entries = std::iter::once(None).chain(choices.iter().map(Some));
                 for choice in entries {
                     let source = choice.map(|c| c.source.clone()).unwrap_or_default();

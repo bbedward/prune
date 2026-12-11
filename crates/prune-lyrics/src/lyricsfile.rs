@@ -179,7 +179,9 @@ fn load(text: &str) -> Result<Node, Error> {
     }
     let first = events.next()?;
     let root = match first {
-        Event::DocumentEnd => Node { kind: Kind::Scalar { value: String::new(), tag: "!!null" }, tag: "!!null".into(), anchored: false },
+        Event::DocumentEnd => {
+            Node { kind: Kind::Scalar { value: String::new(), tag: "!!null" }, tag: "!!null".into(), anchored: false }
+        }
         event => {
             let root = build(&mut events, event, 1)?;
             match events.next()? {
@@ -577,7 +579,11 @@ impl Lyrics {
             if let Some(spans) = spans {
                 body += "    words:\n";
                 for span in spans {
-                    body += &format!("      - text: {}\n        start_ms: {}\n", scalar(&span.text), span.start_ms.unwrap_or(0));
+                    body += &format!(
+                        "      - text: {}\n        start_ms: {}\n",
+                        scalar(&span.text),
+                        span.start_ms.unwrap_or(0)
+                    );
                     if let Some(end) = span.end_ms {
                         body += &format!("        end_ms: {end}\n");
                     }
@@ -603,10 +609,10 @@ impl Lyrics {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::client::tests::{deny_network, isolate, stub, write_entry};
     use crate::cache::{CACHE_VERSION, CacheEntry, cache_key};
+    use crate::client::tests::{deny_network, isolate, stub, write_entry};
     use crate::lrc::parse_lrc;
-    use crate::lrc::tests::{assert_lines, line, nearly, word, wline};
+    use crate::lrc::tests::{assert_lines, line, nearly, wline, word};
     use crate::lrclib::{LrclibRecord, decode_lrclib};
     use crate::types::{Provider, Request};
     use std::sync::Arc;
@@ -639,22 +645,47 @@ plain: |
     #[tokio::test]
     async fn lookup_preserves_words_through_cache() {
         let client = isolate();
-        let payload = LrclibRecord { lyricsfile: WORD_LYRICSFILE.into(), synced_lyrics: "[00:01.20]Legacy line".into(), ..Default::default() };
-        stub(&client, Arc::new(move |_, _| {
-            let payload = payload.clone();
-            Box::pin(async move { decode_lrclib(payload) })
-        }));
-        let mut req = Request { artist: "Fixture".into(), title: "Fixture".into(), providers: Some(vec![Provider::LRCLIB]), ..Default::default() };
-        write_entry(&client, &cache_key(&req), &CacheEntry {
-            version: CACHE_VERSION - 1,
-            fetched: now(),
-            lyrics: Lyrics { plain: "old line-only result".into(), ..Default::default() },
+        let payload = LrclibRecord {
+            lyricsfile: WORD_LYRICSFILE.into(),
+            synced_lyrics: "[00:01.20]Legacy line".into(),
             ..Default::default()
-        });
+        };
+        stub(
+            &client,
+            Arc::new(move |_, _| {
+                let payload = payload.clone();
+                Box::pin(async move { decode_lrclib(payload) })
+            }),
+        );
+        let mut req = Request {
+            artist: "Fixture".into(),
+            title: "Fixture".into(),
+            providers: Some(vec![Provider::LRCLIB]),
+            ..Default::default()
+        };
+        write_entry(
+            &client,
+            &cache_key(&req),
+            &CacheEntry {
+                version: CACHE_VERSION - 1,
+                fetched: now(),
+                lyrics: Lyrics { plain: "old line-only result".into(), ..Default::default() },
+                ..Default::default()
+            },
+        );
         for i in 0..2 {
             let result = client.lookup(&req).await.unwrap();
-            assert!(result.found && result.cached == (i == 1) && result.source == "lrclib" && result.plain == "Hello world\n\nAnother verse\n", "lookup {i}: {result:?}");
-            assert_lines(&result.synced, &[wline(1.2, "Hello world", vec![word(1.2, 1.9, "Hello "), word(1.9, 2.8, "world")])]);
+            assert!(
+                result.found
+                    && result.cached == (i == 1)
+                    && result.source == "lrclib"
+                    && result.plain == "Hello world\n\nAnother verse\n",
+                "lookup {i}: {result:?}"
+            );
+            assert_lines(
+                &result.synced,
+                &[wline(1.2, "Hello world", vec![word(1.2, 1.9, "Hello "), word(1.9, 2.8, "world")])],
+            );
             deny_network(&client);
             req.cache_only = true;
         }
@@ -675,7 +706,11 @@ plain: |
             WORD_LYRICSFILE.replacen("end_ms: 2800", "end_ms: 100", 1),
         ] {
             assert!(parse_lyricsfile(document.as_bytes()).is_err(), "accepted {document:?}");
-            let payload = LrclibRecord { lyricsfile: document, synced_lyrics: "[00:02]Still readable".into(), ..Default::default() };
+            let payload = LrclibRecord {
+                lyricsfile: document,
+                synced_lyrics: "[00:02]Still readable".into(),
+                ..Default::default()
+            };
             let result = decode_lrclib(payload).unwrap();
             assert_lines(&result.synced, &[line(2.0, "Still readable")]);
         }
@@ -683,7 +718,10 @@ plain: |
 
     #[test]
     fn plain_and_instrumental() {
-        for document in ["version: '1.0'\nmetadata: {}\nplain: |\n  First\n\n  Last\n", "version: '1.0'\nmetadata: {instrumental: true}\n"] {
+        for document in [
+            "version: '1.0'\nmetadata: {}\nplain: |\n  First\n\n  Last\n",
+            "version: '1.0'\nmetadata: {instrumental: true}\n",
+        ] {
             let result = decode_lrclib(LrclibRecord { lyricsfile: document.into(), ..Default::default() }).unwrap();
             assert!(!result.is_empty() && result.synced.is_empty(), "Lyricsfile-only response: {result:?}");
             if !result.instrumental {
@@ -700,9 +738,13 @@ plain: |
         let path = dir.path().join("track.lyricsfile.yaml");
         std::fs::write(&path, WORD_LYRICSFILE).unwrap();
         std::fs::write(dir.path().join("track.lrc"), "[00:02]LRC fallback").unwrap();
-        let req = Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
+        let req =
+            Request { file_url: format!("file://{}", dir.path().join("track.flac").display()), ..Default::default() };
         let result = client.lookup(&req).await.unwrap();
-        assert!(result.source == "sidecar" && result.synced.len() == 1 && result.synced[0].words.len() == 2, "word sidecar: {result:?}");
+        assert!(
+            result.source == "sidecar" && result.synced.len() == 1 && result.synced[0].words.len() == 2,
+            "word sidecar: {result:?}"
+        );
         std::fs::write(&path, "invalid: [").unwrap();
         let result = client.lookup(&req).await.unwrap();
         assert_lines(&result.synced, &[line(2.0, "LRC fallback")]);
@@ -730,11 +772,19 @@ plain: |
         for document in [
             fields,
             format!("version: '1.0'\nlines:\n{}", "- {text: x, start_ms: 0}\n".repeat(MAX_LINES + 1)),
-            format!("version: '1.0'\nlines:\n- text: x\n  start_ms: 0\n  words:\n{}", "  - {text: x, start_ms: 0}\n".repeat(MAX_WORDS + 1)),
+            format!(
+                "version: '1.0'\nlines:\n- text: x\n  start_ms: 0\n  words:\n{}",
+                "  - {text: x, start_ms: 0}\n".repeat(MAX_WORDS + 1)
+            ),
             format!("version: '1.0'\nplain: |\n{}", "  line\n".repeat(MAX_LINES + 1)),
             format!("version: '1.0'\nextra: {}{}", "[".repeat(20), "]".repeat(20)),
         ] {
-            assert_eq!(parse_lyricsfile(document.as_bytes()).unwrap_err(), Error::TooLarge, "{:?}", &document[..document.len().min(60)]);
+            assert_eq!(
+                parse_lyricsfile(document.as_bytes()).unwrap_err(),
+                Error::TooLarge,
+                "{:?}",
+                &document[..document.len().min(60)]
+            );
         }
     }
 
@@ -745,19 +795,39 @@ plain: |
             artist: "Fixture".into(),
             album: "Fixture".into(),
             duration_ms: 30000,
-            synced: vec![Line { start: 1.2, end: 2.8, text: "Hello world".into(), words: vec![word(1.2, 1.9, "Hello "), word(1.9, 2.8, "world")], ..Default::default() }],
+            synced: vec![Line {
+                start: 1.2,
+                end: 2.8,
+                text: "Hello world".into(),
+                words: vec![word(1.2, 1.9, "Hello "), word(1.9, 2.8, "world")],
+                ..Default::default()
+            }],
             plain: "Hello world".into(),
             ..Default::default()
         };
         let out = source.as_lyricsfile().unwrap();
         let text = String::from_utf8(out.clone()).unwrap();
-        for want in ["title: Fixture", "artist: Fixture", "album: Fixture", "duration_ms: 30000", "start_ms: 1200", "end_ms: 2800", "words:"] {
+        for want in [
+            "title: Fixture",
+            "artist: Fixture",
+            "album: Fixture",
+            "duration_ms: 30000",
+            "start_ms: 1200",
+            "end_ms: 2800",
+            "words:",
+        ] {
             assert!(text.contains(want), "output missing {want:?}:\n{text}");
         }
         let mut again = parse_lyricsfile(&out).unwrap();
         assert_lines(&again.synced, &source.synced);
         assert!(again.synced.len() == 1 && nearly(again.synced[0].end, source.synced[0].end));
-        assert!(again.title == source.title && again.artist == source.artist && again.album == source.album && again.duration_ms == source.duration_ms && again.plain == source.plain);
+        assert!(
+            again.title == source.title
+                && again.artist == source.artist
+                && again.album == source.album
+                && again.duration_ms == source.duration_ms
+                && again.plain == source.plain
+        );
         again.source = SourceFormat::Unknown;
         again.raw = None;
         let second = again.as_lyricsfile().unwrap();
@@ -766,7 +836,13 @@ plain: |
 
     #[test]
     fn sorts_output() {
-        let source = Lyrics { title: "T".into(), artist: "A".into(), synced: vec![line(20.0, "Second"), line(10.0, "First")], plain: "First\nSecond".into(), ..Default::default() };
+        let source = Lyrics {
+            title: "T".into(),
+            artist: "A".into(),
+            synced: vec![line(20.0, "Second"), line(10.0, "First")],
+            plain: "First\nSecond".into(),
+            ..Default::default()
+        };
         let out = String::from_utf8(source.as_lyricsfile().unwrap()).unwrap();
         assert!(out.find("Second").unwrap() > out.find("First").unwrap(), "lines are not sorted by start:\n{out}");
         let back = parse_lyricsfile(out.as_bytes()).unwrap();
@@ -791,7 +867,8 @@ plain: |
             source.title = "T".into();
             source.artist = "A".into();
             let marshaled = source.as_lyricsfile().unwrap();
-            let back = parse_lyricsfile(&marshaled).unwrap_or_else(|e| panic!("{name}: {e}\n{}", String::from_utf8_lossy(&marshaled)));
+            let back = parse_lyricsfile(&marshaled)
+                .unwrap_or_else(|e| panic!("{name}: {e}\n{}", String::from_utf8_lossy(&marshaled)));
             assert_lines(&back.synced, &source.synced);
             assert_eq!(back.plain, source.plain, "{name}");
         }
@@ -799,7 +876,9 @@ plain: |
 
     #[test]
     fn instrumental_and_empty() {
-        let instrumental = Lyrics { instrumental: true, title: "T".into(), artist: "A".into(), ..Default::default() }.as_lyricsfile().unwrap();
+        let instrumental = Lyrics { instrumental: true, title: "T".into(), artist: "A".into(), ..Default::default() }
+            .as_lyricsfile()
+            .unwrap();
         let text = String::from_utf8(instrumental.clone()).unwrap();
         for unwanted in ["lines", "plain"] {
             assert!(!text.contains(unwanted), "instrumental document contains {unwanted:?}:\n{text}");
@@ -812,33 +891,127 @@ plain: |
     #[test]
     fn drops_broken_words() {
         for l in [
-            Line { start: 1.0, end: 2.0, text: "Hello world".into(), words: vec![word(1.0, 0.0, "Hello "), word(1.5, 0.0, "there")], ..Default::default() },
-            Line { start: 1.0, end: 2.0, text: "Hello world".into(), words: vec![word(1.0, 0.0, "Hello "), word(-1.0, 0.0, "world")], ..Default::default() },
+            Line {
+                start: 1.0,
+                end: 2.0,
+                text: "Hello world".into(),
+                words: vec![word(1.0, 0.0, "Hello "), word(1.5, 0.0, "there")],
+                ..Default::default()
+            },
+            Line {
+                start: 1.0,
+                end: 2.0,
+                text: "Hello world".into(),
+                words: vec![word(1.0, 0.0, "Hello "), word(-1.0, 0.0, "world")],
+                ..Default::default()
+            },
         ] {
-            let out = Lyrics { title: "T".into(), artist: "A".into(), synced: vec![l], plain: "Hello world".into(), ..Default::default() }.as_lyricsfile().unwrap();
+            let out = Lyrics {
+                title: "T".into(),
+                artist: "A".into(),
+                synced: vec![l],
+                plain: "Hello world".into(),
+                ..Default::default()
+            }
+            .as_lyricsfile()
+            .unwrap();
             let back = parse_lyricsfile(&out).unwrap();
-            assert_lines(&back.synced, &[Line { start: 1.0, end: 2.0, text: "Hello world".into(), ..Default::default() }]);
+            assert_lines(
+                &back.synced,
+                &[Line { start: 1.0, end: 2.0, text: "Hello world".into(), ..Default::default() }],
+            );
         }
     }
 
     #[test]
     fn invalid() {
         assert_eq!(Lyrics::default().as_lyricsfile().unwrap_err(), Error::Lyricsfile);
-        assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), duration_ms: -1, ..Default::default() }.as_lyricsfile().unwrap_err(), Error::Lyricsfile);
-        for l in [line(-1.0, "x"), Line { start: 2.0, end: 1.0, text: "x".into(), ..Default::default() }, line(f64::INFINITY, "x")] {
-            assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), synced: vec![l], ..Default::default() }.as_lyricsfile().unwrap_err(), Error::Lyricsfile);
+        assert_eq!(
+            Lyrics { title: "T".into(), artist: "A".into(), duration_ms: -1, ..Default::default() }
+                .as_lyricsfile()
+                .unwrap_err(),
+            Error::Lyricsfile
+        );
+        for l in [
+            line(-1.0, "x"),
+            Line { start: 2.0, end: 1.0, text: "x".into(), ..Default::default() },
+            line(f64::INFINITY, "x"),
+        ] {
+            assert_eq!(
+                Lyrics { title: "T".into(), artist: "A".into(), synced: vec![l], ..Default::default() }
+                    .as_lyricsfile()
+                    .unwrap_err(),
+                Error::Lyricsfile
+            );
         }
         let too_many = vec![Line::default(); MAX_LINES + 1];
-        assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), synced: too_many.clone(), ..Default::default() }.as_lyricsfile().unwrap_err(), Error::TooLarge);
-        assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), synced: too_many, plain: "short".into(), ..Default::default() }.as_lyricsfile().unwrap_err(), Error::TooLarge);
-        let one = Line { start: 1.0, text: "x".repeat(MAX_WORDS + 1), words: vec![Word::default(); MAX_WORDS + 1], ..Default::default() };
-        assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), synced: vec![one], ..Default::default() }.as_lyricsfile().unwrap_err(), Error::TooLarge);
-        assert_eq!(Lyrics { title: "T".into(), artist: "A".into(), plain: "line\n".repeat(MAX_LINES + 1), ..Default::default() }.as_lyricsfile().unwrap_err(), Error::TooLarge);
+        assert_eq!(
+            Lyrics { title: "T".into(), artist: "A".into(), synced: too_many.clone(), ..Default::default() }
+                .as_lyricsfile()
+                .unwrap_err(),
+            Error::TooLarge
+        );
+        assert_eq!(
+            Lyrics {
+                title: "T".into(),
+                artist: "A".into(),
+                synced: too_many,
+                plain: "short".into(),
+                ..Default::default()
+            }
+            .as_lyricsfile()
+            .unwrap_err(),
+            Error::TooLarge
+        );
+        let one = Line {
+            start: 1.0,
+            text: "x".repeat(MAX_WORDS + 1),
+            words: vec![Word::default(); MAX_WORDS + 1],
+            ..Default::default()
+        };
+        assert_eq!(
+            Lyrics { title: "T".into(), artist: "A".into(), synced: vec![one], ..Default::default() }
+                .as_lyricsfile()
+                .unwrap_err(),
+            Error::TooLarge
+        );
+        assert_eq!(
+            Lyrics {
+                title: "T".into(),
+                artist: "A".into(),
+                plain: "line\n".repeat(MAX_LINES + 1),
+                ..Default::default()
+            }
+            .as_lyricsfile()
+            .unwrap_err(),
+            Error::TooLarge
+        );
     }
 
     #[test]
     fn scalars_round_trip() {
-        for s in ["Hello", "true", "1.0", "123", "null", "", "a: b", "- x", "#tag", "it's", "say \"hi\"", "line\nbreak", " lead", "trail ", "~", "0x10", "2024-01-02", "日本語", "x #y", "ok:"] {
+        for s in [
+            "Hello",
+            "true",
+            "1.0",
+            "123",
+            "null",
+            "",
+            "a: b",
+            "- x",
+            "#tag",
+            "it's",
+            "say \"hi\"",
+            "line\nbreak",
+            " lead",
+            "trail ",
+            "~",
+            "0x10",
+            "2024-01-02",
+            "日本語",
+            "x #y",
+            "ok:",
+        ] {
             let doc = format!("version: \"1.0\"\nmetadata:\n  title: {}\n  artist: a\n", scalar(s));
             let parsed = parse_lyricsfile(doc.as_bytes()).unwrap_or_else(|e| panic!("{s:?}: {e}\n{doc}"));
             assert_eq!(parsed.title, s, "{doc}");

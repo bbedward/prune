@@ -10,8 +10,8 @@ use crate::lrc::{MAX_LINES, MAX_WORDS};
 use crate::providers::{Http, nullable};
 use crate::ttml::ttml_seconds;
 use crate::types::{
-    Line, Lyrics, Request, Voice, VoiceId, Word, bounded_voice_id, join_words, milliseconds, sort_lines, to_ms, trim_words,
-    voice_metadata,
+    Line, Lyrics, Request, Voice, VoiceId, Word, bounded_voice_id, join_words, milliseconds, sort_lines, to_ms,
+    trim_words, voice_metadata,
 };
 
 #[derive(Deserialize, Default, Clone)]
@@ -76,7 +76,8 @@ pub(crate) struct LyricsPlusWord {
 
 pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
     let query = req.query("title", "artist", "album", "duration");
-    let payload: LyricsPlusResponse = http.get_json("https://lyricsplus.binimum.org/v2/lyrics/get", &query, Duration::from_secs(4)).await?;
+    let payload: LyricsPlusResponse =
+        http.get_json("https://lyricsplus.binimum.org/v2/lyrics/get", &query, Duration::from_secs(4)).await?;
     decode_lyrics_plus(payload)
 }
 
@@ -95,7 +96,12 @@ pub(crate) fn decode_lyrics_plus(payload: LyricsPlusResponse) -> Result<Lyrics, 
             return Err(Error::TooLarge);
         }
         let Some(time) = source.time.filter(|t| timed && *t >= 0) else { continue };
-        let mut line = Line { start: milliseconds(time), text: source.text.clone(), voice: bounded_voice_id(&source.element.singer), ..Default::default() };
+        let mut line = Line {
+            start: milliseconds(time),
+            text: source.text.clone(),
+            voice: bounded_voice_id(&source.element.singer),
+            ..Default::default()
+        };
         if source.duration > 0 {
             line.end = line.start + milliseconds(source.duration);
         }
@@ -169,7 +175,8 @@ fn split_background(line: &Line, source: &[LyricsPlusWord]) -> Vec<Line> {
     let mut parts = Vec::new();
     for background in [false, true] {
         let mut part = Line { voice: line.voice.clone(), background, ..Default::default() };
-        part.words = line.words.iter().zip(source).filter(|(_, s)| s.background == background).map(|(w, _)| w.clone()).collect();
+        part.words =
+            line.words.iter().zip(source).filter(|(_, s)| s.background == background).map(|(w, _)| w.clone()).collect();
         part.words = trim_words(part.words);
         if part.words.is_empty() {
             continue;
@@ -201,7 +208,10 @@ mod tests {
         assert_eq!(result.synced[0].words, vec![w(1.2, 1.6, "Hello "), w(1.75, 2.5, "world")]);
         payload.lyrics[0].words[0].text = "wrong text".into();
         let result = decode_lyrics_plus(payload).unwrap();
-        assert!(result.synced[0].words.is_empty() && result.synced[0].text == "Hello world", "invalid word timing did not retain the original line");
+        assert!(
+            result.synced[0].words.is_empty() && result.synced[0].text == "Hello world",
+            "invalid word timing did not retain the original line"
+        );
     }
 
     #[test]
@@ -209,8 +219,24 @@ mod tests {
         let payload: LyricsPlusResponse = serde_json::from_str(r#"{"type":"Word","metadata":{"agents":{"voice1":{"type":"person","name":"Singer","alias":"v1"}}},"lyrics":[{"time":1000,"duration":4000,"text":"Lead Echo","element":{"singer":"v1"},"syllabus":[{"time":2000,"duration":2000,"text":"Lead "},{"time":1000,"duration":4000,"text":"Echo","isBackground":true}]}]}"#).unwrap();
         let result = decode_lyrics_plus(payload).unwrap();
         let want = vec![
-            Line { start: 1.0, end: 5.0, text: "Echo".into(), voice: "v1".into(), background: true, group: 1, words: vec![w(1.0, 5.0, "Echo")] },
-            Line { start: 2.0, end: 4.0, text: "Lead".into(), voice: "v1".into(), group: 1, words: vec![w(2.0, 4.0, "Lead")], ..Default::default() },
+            Line {
+                start: 1.0,
+                end: 5.0,
+                text: "Echo".into(),
+                voice: "v1".into(),
+                background: true,
+                group: 1,
+                words: vec![w(1.0, 5.0, "Echo")],
+            },
+            Line {
+                start: 2.0,
+                end: 4.0,
+                text: "Lead".into(),
+                voice: "v1".into(),
+                group: 1,
+                words: vec![w(2.0, 4.0, "Lead")],
+                ..Default::default()
+            },
         ];
         assert_eq!(result.synced, want);
         assert_eq!(result.voices["v1"].name, "Singer");

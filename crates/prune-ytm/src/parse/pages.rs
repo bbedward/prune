@@ -20,9 +20,7 @@ pub fn continuation(v: &Value) -> Option<String> {
 pub fn item_continuation(items: &[Value]) -> Option<String> {
     items.iter().rev().find_map(|i| {
         let ep = &i["continuationItemRenderer"]["continuationEndpoint"];
-        ep["continuationCommand"]["token"]
-            .as_str()
-            .map(str::to_owned)
+        ep["continuationCommand"]["token"].as_str().map(str::to_owned)
     })
 }
 
@@ -33,15 +31,9 @@ pub fn feed(v: &Value) -> Feed {
     } else {
         find_key(&v["contents"], "sectionListRenderer").unwrap_or(&Value::Null)
     };
-    let sections = list["contents"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or(&[]);
+    let sections = list["contents"].as_array().map(Vec::as_slice).unwrap_or(&[]);
     let shelves = sections.iter().filter_map(shelf).collect();
-    Feed {
-        shelves,
-        continuation: continuation(list).or_else(|| item_continuation(sections)),
-    }
+    Feed { shelves, continuation: continuation(list).or_else(|| item_continuation(sections)) }
 }
 
 /// One carousel/shelf section; `None` for sections we don't show (tastebuilder, empty).
@@ -49,21 +41,14 @@ pub fn shelf(section: &Value) -> Option<Shelf> {
     let (r, header) = if let Some(r) = section.get("musicCarouselShelfRenderer") {
         (r, &r["header"]["musicCarouselShelfBasicHeaderRenderer"])
     } else if let Some(r) = section.get("musicImmersiveCarouselShelfRenderer") {
-        (
-            r,
-            &r["header"]["musicImmersiveCarouselShelfBasicHeaderRenderer"],
-        )
+        (r, &r["header"]["musicImmersiveCarouselShelfBasicHeaderRenderer"])
     } else if let Some(r) = section.get("gridRenderer") {
         (r, &r["header"]["gridHeaderRenderer"])
     } else {
         let r = section.get("musicShelfRenderer")?;
         (r, &r["title"])
     };
-    let title = if header.get("title").is_some() {
-        text(&header["title"])
-    } else {
-        text(header)
-    };
+    let title = if header.get("title").is_some() { text(&header["title"]) } else { text(header) };
     let list = r.get("contents").or_else(|| r.get("items"))?.as_array()?;
     let items: Vec<_> = list.iter().filter_map(item).collect();
     (!items.is_empty()).then_some(Shelf { title, items })
@@ -96,8 +81,7 @@ pub fn next(v: &Value) -> NextPage {
             if let Some(t) = panel_video(i) {
                 p.tracks.push(t);
             } else if let Some(a) =
-                i["automixPreviewVideoRenderer"]["content"]["automixPlaylistVideoRenderer"]
-                    .get("navigationEndpoint")
+                i["automixPreviewVideoRenderer"]["content"]["automixPlaylistVideoRenderer"].get("navigationEndpoint")
             {
                 let ep = &a["watchPlaylistEndpoint"];
                 if let Some(id) = ep["playlistId"].as_str() {
@@ -140,15 +124,8 @@ pub fn account(v: &Value) -> Option<Account> {
         return None;
     }
     let handle = super::opt_text(&h["channelHandle"]);
-    let avatar_url = thumbnails(&h["accountPhoto"])
-        .into_iter()
-        .max_by_key(|t| t.width)
-        .map(|t| t.url);
-    Some(Account {
-        name,
-        handle,
-        avatar_url,
-    })
+    let avatar_url = thumbnails(&h["accountPhoto"]).into_iter().max_by_key(|t| t.width).map(|t| t.url);
+    Some(Account { name, handle, avatar_url })
 }
 
 /// Lyrics from a lyrics browse: timed lines (Android client) or the plain text shelf.
@@ -157,15 +134,9 @@ pub fn lyrics(v: &Value) -> Option<Lyrics> {
         let lines: Vec<LyricLine> = lines
             .iter()
             .filter_map(|l| {
-                let ms: f64 = l["cueRange"]["startTimeMilliseconds"]
-                    .as_str()?
-                    .parse()
-                    .ok()?;
+                let ms: f64 = l["cueRange"]["startTimeMilliseconds"].as_str()?.parse().ok()?;
                 let text = l["lyricLine"].as_str()?.to_owned();
-                Some(LyricLine {
-                    start: ms / 1000.0,
-                    text,
-                })
+                Some(LyricLine { start: ms / 1000.0, text })
             })
             .collect();
         if !lines.is_empty() {
@@ -196,22 +167,13 @@ pub fn set_video_ids(v: &Value) -> (Vec<(String, String)>, Option<String>) {
     find_all(scope, "playlistItemData", &mut found);
     let pairs = found
         .into_iter()
-        .filter_map(|d| {
-            Some((
-                d["videoId"].as_str()?.to_owned(),
-                d["playlistSetVideoId"].as_str()?.to_owned(),
-            ))
-        })
+        .filter_map(|d| Some((d["videoId"].as_str()?.to_owned(), d["playlistSetVideoId"].as_str()?.to_owned())))
         .collect();
     let mut items = Vec::new();
     find_all(scope, "continuationItemRenderer", &mut items);
     let token = items
         .iter()
-        .find_map(|c| {
-            find_key(&c["continuationEndpoint"], "token")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        })
+        .find_map(|c| find_key(&c["continuationEndpoint"], "token").and_then(Value::as_str).map(str::to_owned))
         .or_else(|| continuation(scope));
     (pairs, token)
 }
@@ -225,11 +187,7 @@ pub fn created_playlist_id(v: &Value) -> Option<String> {
 /// with `actions` (likes). Anything with an `error` failed.
 pub fn write_ok(v: &Value) -> Result<(), String> {
     if let Some(s) = v["status"].as_str() {
-        return if s.contains("SUCCEEDED") {
-            Ok(())
-        } else {
-            Err(s.to_owned())
-        };
+        return if s.contains("SUCCEEDED") { Ok(()) } else { Err(s.to_owned()) };
     }
     if v.get("error").is_some() {
         return Err(v["error"]["message"].as_str().unwrap_or("error").to_owned());

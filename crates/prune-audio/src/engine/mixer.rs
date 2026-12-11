@@ -80,12 +80,7 @@ impl Mixer {
             return;
         }
         let len = ((secs * self.rate) as usize).max(1);
-        self.outgoing = Some(Outgoing {
-            deck: old,
-            t: 0,
-            len,
-            curve,
-        });
+        self.outgoing = Some(Outgoing { deck: old, t: 0, len, curve });
     }
 
     /// Makes `deck` current.
@@ -177,9 +172,7 @@ impl Mixer {
                 break;
             };
             let (got, st) = cur.read(&mut out[w * 2..], &mut meta[w..]);
-            let skipping = self
-                .skip
-                .filter(|s| !(s.only_beginning && self.heard_sound) && self.outgoing.is_none());
+            let skipping = self.skip.filter(|s| !(s.only_beginning && self.heard_sound) && self.outgoing.is_none());
             if let Some(cfg) = skipping {
                 let thr = crate::dsp::db_to_gain(cfg.threshold_db);
                 let min = (cfg.min_duration * self.rate) as usize;
@@ -237,12 +230,8 @@ impl Mixer {
         let Some(o) = self.outgoing.as_mut() else {
             return;
         };
-        let (got, _) = o
-            .deck
-            .read(&mut self.scratch[..n * 2], &mut self.scratch_meta[..n]);
-        self.scratch[got * 2..n * 2]
-            .iter_mut()
-            .for_each(|s| *s = 0.0);
+        let (got, _) = o.deck.read(&mut self.scratch[..n * 2], &mut self.scratch_meta[..n]);
+        self.scratch[got * 2..n * 2].iter_mut().for_each(|s| *s = 0.0);
         for f in 0..n {
             let t = (o.t as f32 / o.len as f32).min(1.0);
             let (g_out, g_in) = o.curve.gains(t);
@@ -271,13 +260,7 @@ impl FrameSource for Mixer {
             if w > 0 {
                 self.last = m[w - 1];
             }
-            let idle = self.current.as_ref().map_or(
-                FrameMeta {
-                    live: false,
-                    ..self.last
-                },
-                |c| c.idle_meta(),
-            );
+            let idle = self.current.as_ref().map_or(FrameMeta { live: false, ..self.last }, |c| c.idle_meta());
             o[w * 2..].iter_mut().for_each(|s| *s = 0.0);
             m[w..].iter_mut().for_each(|x| *x = idle);
             self.mix_outgoing(o);
@@ -328,10 +311,7 @@ mod tests {
     #[test]
     fn crossfade_gains_sum_to_one() {
         let mut m = mixer();
-        m.crossfade = Some(CrossfadeConfig {
-            duration: 0.1,
-            curve: CrossfadeCurve::Linear,
-        });
+        m.crossfade = Some(CrossfadeConfig { duration: 0.1, curve: CrossfadeCurve::Linear });
         // 0.5 s and 0.5 s of DC: the mix stays at 1.0 through the fade.
         m.set_current(test_deck(1, 24_000, |_| 1.0), Switch::Cut);
         m.set_next(Some(test_deck(2, 24_000, |_| 1.0)));
@@ -342,28 +322,16 @@ mod tests {
             out.iter().cloned().fold(2.0f32, f32::min)
         );
         // The new track took over 0.1 s before the old one's end.
-        let first_new = meta
-            .iter()
-            .position(|x| tag_id(x.tag) == LoadId(2))
-            .unwrap();
-        assert!(
-            (first_new as i64 - 19_200).abs() <= 512,
-            "crossfade started at {first_new}"
-        );
+        let first_new = meta.iter().position(|x| tag_id(x.tag) == LoadId(2)).unwrap();
+        assert!((first_new as i64 - 19_200).abs() <= 512, "crossfade started at {first_new}");
 
         // Different levels: out = a·g_out + b·g_in, checked mid-fade.
         let mut m = mixer();
-        m.crossfade = Some(CrossfadeConfig {
-            duration: 0.1,
-            curve: CrossfadeCurve::EqualPower,
-        });
+        m.crossfade = Some(CrossfadeConfig { duration: 0.1, curve: CrossfadeCurve::EqualPower });
         m.set_current(test_deck(1, 24_000, |_| 0.8), Switch::Cut);
         m.set_next(Some(test_deck(2, 24_000, |_| 0.2)));
         let (out, meta) = pull(&mut m, 30_000);
-        let start = meta
-            .iter()
-            .position(|x| tag_id(x.tag) == LoadId(2))
-            .unwrap();
+        let start = meta.iter().position(|x| tag_id(x.tag) == LoadId(2)).unwrap();
         // The fade is timed to finish exactly as the old track ends.
         let len = 24_000 - start;
         let mid = start + len / 2;
@@ -374,21 +342,11 @@ mod tests {
     #[test]
     fn skips_long_silences() {
         let mut m = mixer();
-        m.skip = Some(SkipSilenceConfig {
-            threshold_db: -50.0,
-            min_duration: 0.25,
-            only_beginning: false,
-        });
+        m.skip = Some(SkipSilenceConfig { threshold_db: -50.0, min_duration: 0.25, only_beginning: false });
         // 1 s tone, 2 s silence, 1 s tone.
         let tone = |i: usize| (i as f32 * 0.05).sin() * 0.5;
         m.set_current(
-            test_deck(1, 192_000, move |i| {
-                if (48_000..144_000).contains(&i) {
-                    0.0
-                } else {
-                    tone(i)
-                }
-            }),
+            test_deck(1, 192_000, move |i| if (48_000..144_000).contains(&i) { 0.0 } else { tone(i) }),
             Switch::Cut,
         );
         let (_, meta) = pull(&mut m, 120_000);
@@ -396,10 +354,7 @@ mod tests {
         let live = meta.iter().take_while(|x| x.live).count();
         assert!((live as i64 - 108_000).abs() < 600, "played {live} frames");
         // The track position jumps over the skipped silence.
-        let jump = meta
-            .windows(2)
-            .position(|w| w[1].pos - w[0].pos > 0.5)
-            .unwrap();
+        let jump = meta.windows(2).position(|w| w[1].pos - w[0].pos > 0.5).unwrap();
         assert!(
             (meta[jump].pos - 1.25).abs() < 0.01 && (meta[jump + 1].pos - 3.0).abs() < 0.01,
             "{:?} -> {:?}",
@@ -409,19 +364,9 @@ mod tests {
 
         // only_beginning: leading silence goes, the middle stays.
         let mut m = mixer();
-        m.skip = Some(SkipSilenceConfig {
-            threshold_db: -50.0,
-            min_duration: 0.0,
-            only_beginning: true,
-        });
+        m.skip = Some(SkipSilenceConfig { threshold_db: -50.0, min_duration: 0.0, only_beginning: true });
         m.set_current(
-            test_deck(1, 96_000, move |i| {
-                if i < 24_000 || (48_000..60_000).contains(&i) {
-                    0.0
-                } else {
-                    tone(i)
-                }
-            }),
+            test_deck(1, 96_000, move |i| if i < 24_000 || (48_000..60_000).contains(&i) { 0.0 } else { tone(i) }),
             Switch::Cut,
         );
         let (_, meta) = pull(&mut m, 96_000);

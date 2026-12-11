@@ -26,7 +26,13 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { play_on_button: true, hide_github_button: false, hide_duration_left: false, status_display_type: 2, activity_timeout: Some(Duration::from_secs(600)) }
+        Self {
+            play_on_button: true,
+            hide_github_button: false,
+            hide_duration_left: false,
+            status_display_type: 2,
+            activity_timeout: Some(Duration::from_secs(600)),
+        }
     }
 }
 
@@ -56,7 +62,11 @@ impl NowPlaying {
             video_id: t.id.to_string(),
             title: t.title.clone(),
             artist,
-            artist_url: t.artists.first().and_then(|a| a.id.as_ref()).map(|id| format!("https://music.youtube.com/channel/{id}")),
+            artist_url: t
+                .artists
+                .first()
+                .and_then(|a| a.id.as_ref())
+                .map(|id| format!("https://music.youtube.com/channel/{id}")),
             album: t.album.as_ref().map(|a| a.name.clone()).filter(|a| !a.is_empty()),
             image: t.art_url(544),
             url: t.watch_url(),
@@ -101,7 +111,7 @@ pub fn buttons(cfg: &Config, info: &NowPlaying) -> Option<Value> {
     if !cfg.hide_github_button {
         b.push(json!({ "label": "View App On GitHub", "url": "https://github.com/bbedward/prune" }));
     }
-    (!b.is_empty()).then(|| Value::Array(b))
+    (!b.is_empty()).then_some(Value::Array(b))
 }
 
 /// The raw `activity` object for `SET_ACTIVITY`. `now_unix` is the wall clock in seconds; the
@@ -132,7 +142,10 @@ pub fn build_activity(info: &NowPlaying, cfg: &Config, now_unix: f64) -> Value {
         }
         if !cfg.hide_duration_left && info.duration > 0.0 {
             let start = now_unix - info.elapsed;
-            a.insert("timestamps".into(), json!({ "start": start.floor() as i64, "end": (start + info.duration).floor() as i64 }));
+            a.insert(
+                "timestamps".into(),
+                json!({ "start": start.floor() as i64, "end": (start + info.duration).floor() as i64 }),
+            );
         }
     }
     if !assets.is_empty() {
@@ -306,7 +319,8 @@ mod tests {
 
     #[test]
     fn hide_duration_and_buttons() {
-        let cfg = Config { hide_duration_left: true, hide_github_button: true, play_on_button: false, ..Default::default() };
+        let cfg =
+            Config { hide_duration_left: true, hide_github_button: true, play_on_button: false, ..Default::default() };
         let a = build_activity(&info(), &cfg, 1_700_000_000.0);
         assert!(a.get("timestamps").is_none());
         assert!(a.get("buttons").is_none());

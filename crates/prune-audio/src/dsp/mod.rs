@@ -62,11 +62,7 @@ pub(crate) struct Ramp {
 
 impl Ramp {
     pub(crate) fn new(value: f32, frames: f32) -> Self {
-        Self {
-            value,
-            target: value,
-            step: 1.0 / frames.max(1.0),
-        }
+        Self { value, target: value, step: 1.0 / frames.max(1.0) }
     }
 
     pub(crate) fn set(&mut self, target: f32) {
@@ -79,11 +75,7 @@ impl Ramp {
     pub(crate) fn next(&mut self, span: f32) -> f32 {
         let d = self.target - self.value;
         let s = self.step * span;
-        self.value = if d.abs() <= s {
-            self.target
-        } else {
-            self.value + s * d.signum()
-        };
+        self.value = if d.abs() <= s { self.target } else { self.value + s * d.signum() };
         self.value
     }
 }
