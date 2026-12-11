@@ -13,6 +13,7 @@ type Reader = fn(Option<Vec<String>>) -> rookie::Result<Vec<rookie::enums::Cooki
 
 #[cfg(not(windows))]
 fn browsers() -> Vec<(&'static str, Reader)> {
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut v: Vec<(&'static str, Reader)> = vec![
         ("Chrome", rookie::chrome),
         ("Arc", rookie::arc),
