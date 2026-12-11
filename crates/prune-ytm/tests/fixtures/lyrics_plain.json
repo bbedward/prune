@@ -1,0 +1,35 @@
+{
+ "contents": {
+  "sectionListRenderer": {
+   "contents": [
+    {
+     "musicDescriptionShelfRenderer": {
+      "description": {
+       "runs": [
+        {
+         "text": "In the deepest ocean\r\nThe bottom of the sea\r\nYour eyes\r\nThey turn me\r\n\r\nWhy should I stay here?\r\nWhy should I stay?\r\n\r\nI'd be crazy not to follow\r\nFollow where you lead\r\nYour eyes\r\nThey turn me\r\n\r\nTurn me on to phantoms (way out)\r\nI follow to the edge of the Earth (way out, way out)\r\nAnd fall off\r\nYeah, everybody leaves (way out)\r\nIf they get the chance (way out)\r\nAnd this is my chance (way out)\r\n\r\nI get eaten by the worms\r\nAnd weird fishes\r\nPicked over by the worms\r\nAnd weird fishes\r\nWeird fishes\r\nWeird fishes\r\n\r\nI'll hit the bottom\r\nHit the bottom and escape\r\nEscape\r\n\r\nI'll hit the bottom\r\nHit the bottom and escape\r\nEscape"
+        }
+       ]
+      },
+      "maxCollapsedLines": 0,
+      "maxExpandedLines": 0,
+      "onShowCommands": [
+       {
+        "logLyricEventCommand": {
+         "serializedLyricInfo": "CgowMDItNzA4MjA2Eg90X1I2QzlsVTRRRWcyLTQYASIKMDAyLTcwODIwNg=="
+        }
+       }
+      ],
+      "footer": {
+       "runs": [
+        {
+         "text": "Source: LyricFind"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

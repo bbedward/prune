@@ -1,0 +1,294 @@
+{
+ "contents": {
+  "elementRenderer": {
+   "newElement": {
+    "type": {
+     "componentType": {
+      "templateConfig": {
+       "uriTemplateConfig": {
+        "uri": "timed_lyrics.eml-ja|bde2b18a95c48c7e"
+       }
+      },
+      "model": {
+       "timedLyricsModel": {
+        "lyricsData": {
+         "timedLyricsData": [
+          {
+           "lyricLine": "♪",
+           "cueRange": {
+            "startTimeMilliseconds": "0",
+            "endTimeMilliseconds": "57690",
+            "metadata": {
+             "id": "0"
+            }
+           }
+          },
+          {
+           "lyricLine": "In the deepest ocean",
+           "cueRange": {
+            "startTimeMilliseconds": "57690",
+            "endTimeMilliseconds": "63770",
+            "metadata": {
+             "id": "1"
+            }
+           }
+          },
+          {
+           "lyricLine": "The bottom of the sea",
+           "cueRange": {
+            "startTimeMilliseconds": "63770",
+            "endTimeMilliseconds": "69480",
+            "metadata": {
+             "id": "2"
+            }
+           }
+          },
+          {
+           "lyricLine": "Your eyes",
+           "cueRange": {
+            "startTimeMilliseconds": "69480",
+            "endTimeMilliseconds": "75400",
+            "metadata": {
+             "id": "3"
+            }
+           }
+          },
+          {
+           "lyricLine": "They turn me",
+           "cueRange": {
+            "startTimeMilliseconds": "75400",
+            "endTimeMilliseconds": "82470",
+            "metadata": {
+             "id": "4"
+            }
+           }
+          },
+          {
+           "lyricLine": "Why should I stay here?",
+           "cueRange": {
+            "startTimeMilliseconds": "82470",
+            "endTimeMilliseconds": "88590",
+            "metadata": {
+             "id": "5"
+            }
+           }
+          }
+         ],
+         "sourceMessage": "Source: LyricFind",
+         "loggingCommand": {
+          "logLyricEventCommand": {
+           "serializedLyricInfo": "Eg90X1I2QzlsVTRRRWcyLTQYASIKMDAyLTcwODIwNigCMNL0sMwH"
+          }
+         },
+         "colorSamplePaletteEntityKey": "EipZVE1fUExBWUVSX0NPTE9SX1NBTVBMRV9QQUxFVFRFX0VOVElUWV9LRVkgiwMoAQ%3D%3D",
+         "backgroundImage": {
+          "sources": [
+           {
+            "url": "https://yt3.googleusercontent.com/BAl1FqoDaFrpWSSrr95Yjii4fJSeitdRcVt7f-uOVrhxQfmo5ActMNysFErQfI-CiOZR4GH2fePoVQtd=w544-h544-l90-rj"
+           }
+          ]
+         },
+         "timedLyricsCommand": {
+          "logLyricEventCommand": {
+           "serializedLyricInfo": "Eg90X1I2QzlsVTRRRWcyLTQYASIKMDAyLTcwODIwNigDMNL0sMwH"
+          }
+         },
+         "collectionKey": "lyrics_collection584400528",
+         "experiments": {
+          "enableAsyncInitController": false,
+          "enableLyricLine": false,
+          "updatedLyricTimeMs": 0,
+          "enableLyricsTextDirectionOverride": false,
+          "enableScreenAlwaysOn": false,
+          "enableTextWithTranslation": false,
+          "enableFixedBackgroundHeight": false,
+          "enableLyricsEpSplitView": false,
+          "enableTimedLyricsWhileCasting": false,
+          "enableUnifiedTimedLyricsScreenAlwaysOn": false,
+          "enableLyricsShareLanguageSettingsFix": false,
+          "enableLyricsSharingSplitSmallTonalButton": false
+         }
+        },
+        "context": {
+         "staticDeviceEnvDataContext": {
+          "clientName": "ANDROID_MUSIC",
+          "platformName": "PLATFORM_NAME_ANDROID"
+         },
+         "typographyContext": {
+          "experiments": {
+           "enableStyleRunFontNameWeightResolution": true
+          }
+         },
+         "experiments": {},
+         "mainAppContext": {
+          "experiments": {
+           "enableModernButtons": true,
+           "enableRoundedThumbs": true,
+           "enableModernChipsV1": true,
+           "enableRoundedBadgesForServer": true,
+           "enableBuenosAiresListOptionPattern": true,
+           "enableVideoLockupMetadataModernTypeServer": true,
+           "enableResponsiveAvatarRowBreakpoint": 840,
+           "enableCairoRefresh": true,
+           "enableCairoRefreshRingo2": true,
+           "enableModernDialog": true,
+           "showVideoCollaborators": true,
+           "enableIconCustomImageMigrationBatch1": true,
+           "enableIconCustomImageMigrationBatch2": true,
+           "enableIconCustomImageMigrationBatch3": true,
+           "enableIconCustomImageMigrationBatch4": true,
+           "enableIconCustomImageMigrationBatch5": true,
+           "enableIconCustomImageMigrationBatch6": true,
+           "enableIconCustomImageMigrationBatch7": true,
+           "enableIconCustomImageMigrationBatch8": true,
+           "enableIconCustomImageMigrationBatch9": true,
+           "enableButtonIconDelhiSize": true,
+           "enableIconCustomImageMigrationBatch10": true,
+           "enableAvatarStackStandardizedBorderWidth": true
+          }
+         },
+         "javascriptContext": {
+          "moduleSetVersion": "12296771528849408387"
+         },
+         "themeKey": "\n\u0016theme|d786f4d12030dd4d",
+         "shoppingAppContext": {
+          "experiments": {
+           "enableMetadataRearrangementForFeaturedProductBanner": true
+          }
+         },
+         "adsContext": {
+          "experimentFlags": {
+           "enablePivotButtonOnElements": true,
+           "enableFeedCompactSurvey": true,
+           "stickyBottomCtaLandscapeEp": true,
+           "stickyBottomCtaShoppingLandscapeEp": true,
+           "enablePartnershipAdsInStream": true,
+           "enablePivotButtonAndKeepRhsAndThreeDotsPositionOnElements": true,
+           "enableFeedCompactSurveyColorSampling": true,
+           "enableCardifiedBasicImmersive": true,
+           "enableAiDisclosureForAdTextImageInnertube": true,
+           "enablePanelCarouselAdAvatarLockupRtlFix": true,
+           "enableProgressiveUiOnFeedAds": true,
+           "enableRtlFlipForImageAdsOnIos": true,
+           "enableEngagementHeaderFocusableA11yFix": true,
+           "reelsAdButtonLargeDelaySeconds": 3,
+           "reelsAdButtonLargeColorDelaySeconds": 4,
+           "reelsAdButtonExpandedDelaySeconds": 9,
+           "enableReelsProgressiveCta": true,
+           "enableWrappedSponsoredBadgeFoldable": true,
+           "enableConditionalRenderingForDelayedDescription": true,
+           "enableCompactSurveyA11yFix": true,
+           "enableCohesiveSeleneSurveyWithOrganic": true,
+           "enableDarkInstreamCompactSurveyInLightMode": true,
+           "enableMinWindowHeightGateOnReelsAdFlexCard": true,
+           "simplifyReelsAdFlexCardTransition": true,
+           "reelsAdFlexCardClickCloseDelaySeconds": 1,
+           "enableFixAdAvatarMonogramFontSize": true,
+           "enableFixMiniAppAdCompanionBannerPopulator": true,
+           "enableSwapCarouselAndMetadataForImageInfeedLayouts": true,
+           "enableFeedCompactSurveyA11yFix": true,
+           "enableWatchWhileFeedMutationAnimation": true,
+           "enableProgressiveCtaA11yFixes": true
+          }
+         },
+         "channelsContext": {
+          "experimentFlags": {
+           "enableViewPronounsOnMainApp": true
+          }
+         },
+         "musicContext": {
+          "experiments": {
+           "enableEmlCollectionScalingWithFontScaleAndroid": true,
+           "allowMusicListItemFlexGrow": true,
+           "enableYoutubeLoggingDirectivesMusicListItem": true
+          }
+         }
+        },
+        "loggingDirectives": {
+         "visibility": {
+          "types": "12"
+         }
+        }
+       }
+      },
+      "subscriptionConfig": {
+       "dataStoreSubscriptionConfig": {
+        "mappings": [
+         {
+          "identifier": "EipZVE1fUExBWUVSX0NPTE9SX1NBTVBMRV9QQUxFVFRFX0VOVElUWV9LRVkgiwMoAQ%3D%3D",
+          "resultField": 7,
+          "resultPath": [
+           7
+          ]
+         }
+        ],
+        "resultField": 465160965
+       },
+       "environmentSubscriptionConfig": {
+        "resultField": 465160965,
+        "environmentDataField": 6,
+        "subscription": {
+         "environmentDataFilter": [
+          "SUBSCRIPTION_WINDOW_SIZE",
+          "SUBSCRIPTION_DEVICE_ORIENTATION",
+          "SUBSCRIPTION_IS_SCREEN_READER_ACTIVE"
+         ]
+        }
+       },
+       "controllerSubscriptionConfig": {
+        "modelExtension": 465160965,
+        "stateField": 3,
+        "stateExtension": 465353514,
+        "createControllerCommand": {
+         "moduleIdentifier": "timed_lyrics_controller|1ecab0bb01bd6c6f",
+         "functionName": "createTimedLyricsController|91d5f07a98218013",
+         "persistentContextEffect": "PERSISTENT_CONTEXT_EFFECT_NONE",
+         "moduleSetVersion": "12296771528849408387"
+        },
+        "destroyControllerCommand": {
+         "moduleIdentifier": "timed_lyrics_controller|1ecab0bb01bd6c6f",
+         "functionName": "destroyTimedLyricsController|91d5f07a98218013",
+         "persistentContextEffect": "PERSISTENT_CONTEXT_EFFECT_CLEAR",
+         "moduleSetVersion": "12296771528849408387"
+        },
+        "notifyModelUpdateControllerCommand": {
+         "moduleIdentifier": "timed_lyrics_controller|1ecab0bb01bd6c6f",
+         "functionName": "notifyModelUpdateTimedLyricsController|91d5f07a98218013",
+         "persistentContextEffect": "PERSISTENT_CONTEXT_EFFECT_NONE",
+         "moduleSetVersion": "12296771528849408387"
+        },
+        "skipModelUpdates": true
+       },
+       "themeSubscriptionConfig": {
+        "mappings": [
+         {
+          "identifier": "\n\u0016theme|d786f4d12030dd4d",
+          "resultPath": [
+           2
+          ]
+         }
+        ],
+        "resultField": 465160965
+       },
+       "capabilitiesSubscriptionConfig": {
+        "mappings": {
+         "identifier": "capabilities|8a8dcf37c2f2aed4",
+         "resultPath": [
+          1
+         ]
+        },
+        "resultField": 465160965
+       }
+      }
+     }
+    },
+    "properties": {
+     "identifierProperties": {
+      "identifier": "timed_lyrics.eml-ja|bde2b18a95c48c7e",
+      "uniqueLoggingIdentifier": "1797014952646777792"
+     }
+    }
+   }
+  }
+ }
+}
