@@ -17,6 +17,7 @@ mod lyrics;
 mod menu;
 mod route;
 mod state;
+mod tray;
 mod update;
 mod views;
 
@@ -304,6 +305,15 @@ fn main() {
         ..AppSpec::new("Prune", (1280.0, 820.0), state::init, views::view)
     })
     .chrome(chrome);
+    if !demo {
+        let handle = app.handle();
+        let tray_slot = Arc::new(parking_lot::Mutex::new(None));
+        let ts = tray_slot.clone();
+        app = app.on_ready(move |_: &rune::WindowHandle| {
+            *ts.lock() = tray::install(handle.clone());
+        });
+        std::mem::forget(tray_slot);
+    }
     for m in menu::items() {
         app = app.menu_item(m);
     }
