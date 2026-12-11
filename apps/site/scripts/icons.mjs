@@ -31,17 +31,23 @@ const shapes = (ink) =>
 const markShapes = shapes(INK)
 
 /** The mark centred in a `canvas`-wide square, `ratio` of its width. */
+// The mark's own bounds on its 24 grid, so it is placed by what's drawn, not by the empty grid.
+const BOX = { x: 4.7, y: 0.75, w: 15.95, h: 21.75 }
+
 function mark(canvas, ratio) {
-  const size = canvas * ratio
-  const offset = Number(((canvas - size) / 2).toFixed(2))
-  return `<g transform="translate(${offset} ${offset}) scale(${Number((size / 24).toFixed(4))})">${markShapes}</g>`
+  const scale = (canvas * ratio) / BOX.h
+  const x = (canvas - BOX.w * scale) / 2 - BOX.x * scale
+  const y = (canvas - BOX.h * scale) / 2 - BOX.y * scale
+  const n = (v) => Number(v.toFixed(3))
+  return `<g transform="translate(${n(x)} ${n(y)}) scale(${n(scale)})">${markShapes}</g>`
 }
 
 const svg = (canvas, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${canvas} ${canvas}">${body}</svg>\n`
 
 /** The mark alone, for the site's header: black, like wonnet's and motile's. */
-const bare = () => svg(24, shapes("#000"))
+const bare = () =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${BOX.x} ${BOX.y} ${BOX.w} ${BOX.h}">${shapes("#000")}</svg>\n`
 
 /** A rounded tile, for places that show the icon as it is. */
 const tile = (ratio) => svg(32, `<rect width="32" height="32" rx="8" fill="${TILE}"/>${mark(32, ratio)}`)
@@ -51,18 +57,18 @@ const square = (ratio) => svg(32, `<rect width="32" height="32" fill="${TILE}"/>
 
 /** The Mac's icon grid: an 824 tile in 1024, with the system's soft shadow under it. */
 const mac = () =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="${TILE}" filter="url(#shadow)"/><g transform="translate(100 100)">${mark(824, 0.6)}</g></svg>\n`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="${TILE}" filter="url(#shadow)"/><g transform="translate(100 100)">${mark(824, 0.68)}</g></svg>\n`
 
 // How much of a tile's width the mark takes up.
-const MARK_IN_TILE = 22 / 32
+const MARK_IN_TILE = 0.7
 const MARK_IN_APPLE_TILE = 680 / 1024
 
 /** Rasterised at twice the size it is asked for, then scaled down. */
 function png(source, size) {
-  const canvas = Number(source.match(/viewBox="0 0 (\d+)/)[1])
-  const density = (72 * 2 * size) / canvas
+  const [, , w, h] = source.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number)
+  const density = (72 * 2 * size) / Math.max(w, h)
   return sharp(Buffer.from(source), { density })
-    .resize(size, size)
+    .resize(size, size, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer()
 }
@@ -136,7 +142,7 @@ const site = {
   "logo.svg": bare(),
   "favicon.svg": tile(MARK_IN_TILE),
   "favicon.ico": await icoOf(tile(MARK_IN_TILE), [16, 32, 48]),
-  "apple-touch-icon.png": await opaque(square(MARK_IN_APPLE_TILE), 180),
+  "apple-touch-icon.png": await opaque(square(0.68), 180),
   "icon-192.png": await png(tile(MARK_IN_TILE), 192),
   "icon-512.png": await png(tile(MARK_IN_TILE), 512),
   // A launcher may crop this one to a circle 80% of its width.
