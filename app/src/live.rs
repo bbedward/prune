@@ -56,26 +56,17 @@ pub fn set_quality(settings: &prune_core::Settings, q: &str) {
     }
 }
 
-pub fn set_resolver(r: Resolver) {
-    let _ = RESOLVER.set(r);
-    crate::extras_cookies::set_exporter(export_cookies);
+/// From now on the resolver signs in with this cookies.txt too (Premium formats, age-gated tracks).
+pub fn use_cookies_file(path: std::path::PathBuf) {
+    if let Some(r) = RESOLVER.get() {
+        let mut cfg = (*r.config()).clone();
+        cfg.cookies_file = Some(path);
+        r.set_config(cfg);
+    }
 }
 
-/// Reads a browser's YouTube cookies through yt-dlp into a cookies.txt string.
-fn export_cookies(browser: &'static str) -> BoxFuture<'static, Result<String, String>> {
-    async move {
-        let r = RESOLVER.get().ok_or("resolver not ready")?.clone();
-        let dir = prune_core::data_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        let out = dir.join("cookies.txt");
-        r.export_browser_cookies(browser, &out).await.map_err(|e| e.to_string())?;
-        // From now on the resolver signs in with them too (Premium formats).
-        let mut cfg = (*r.config()).clone();
-        cfg.cookies_file = Some(out.clone());
-        r.set_config(cfg);
-        std::fs::read_to_string(&out).map_err(|e| e.to_string())
-    }
-    .boxed()
+pub fn set_resolver(r: Resolver) {
+    let _ = RESOLVER.set(r);
 }
 
 // ---- YouTube Music ----
@@ -195,6 +186,14 @@ impl Api for YtmApi {
         let y = self.0.clone();
         async move {
             y.set_cookies_txt(&cookies_txt).await.map_err(err)?;
+            Ok(y.account().await.map(acct))
+        }
+        .boxed()
+    }
+    fn sign_in_header(&self, cookie_header: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
+        let y = self.0.clone();
+        async move {
+            y.set_cookie_header(&cookie_header).await.map_err(err)?;
             Ok(y.account().await.map(acct))
         }
         .boxed()

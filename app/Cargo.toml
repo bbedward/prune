@@ -5,6 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+open = "5"
 rune = { workspace = true }
 rune-kit = { workspace = true }
 prune-core = { workspace = true }
@@ -28,3 +29,9 @@ futures-util = "0.3"
 
 [build-dependencies]
 winresource = "0.1"
+
+# Reads the YouTube sign-in from installed browsers. Not on Windows: there it pulls in an LGPL
+# library (libesedb), and Chromium's app-bound encryption blocks it anyway.
+[target.'cfg(not(windows))'.dependencies]
+rookie = "0.5"
+

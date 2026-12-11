@@ -36,21 +36,66 @@ pub fn setting_row(k: &Kit, key: &str, title: &str, desc: &str, control: El) -> 
 pub fn settings(s: &App, k: &Kit) -> El {
     let c = &k.c;
     let account = match &s.account {
-        Some(a) => setting_row(k, "acct", &format!("Signed in as {}", a.name), a.handle.as_deref().unwrap_or(""),
-            Button::new("Sign out").on_press(|s: &mut App| crate::actions::sign_out(s)).build(k).key("signout")),
-        None => col().w_full().gap(10.0)
-            .child(text("Sign in with your browser's YouTube Music cookies. Prune reads them from Chrome, Firefox, Safari or Edge, or you can paste a cookies.txt.").font(k.ty.body).color(c.text_muted).wrap())
-            .child(row().gap(8.0)
-                .child(Button::new("From Chrome").on_press(|s: &mut App| crate::actions::sign_in_browser(s, "chrome")).build(k).key("si-chrome"))
-                .child(Button::new("From Firefox").on_press(|s: &mut App| crate::actions::sign_in_browser(s, "firefox")).build(k).key("si-firefox"))
-                .child(Button::new("From Safari").on_press(|s: &mut App| crate::actions::sign_in_browser(s, "safari")).build(k).key("si-safari"))
-                .child(Button::new("From Edge").on_press(|s: &mut App| crate::actions::sign_in_browser(s, "edge")).build(k).key("si-edge")))
-            .child(
-                text_input(&s.cookies, k.ty.mono).key("cookies-input").label("cookies.txt").placeholder("…or paste cookies.txt here", c.text_faint)
-                    .color(c.text_base).w_full().h(80.0).padding(10.0).radius(8.0).fill(c.layer_02)
-                    .on_edit(|s: &mut App| &mut s.cookies),
-            )
-            .child(Button::new("Sign in").variant(ButtonVariant::Contrast).on_press(|s: &mut App| crate::actions::sign_in_paste(s)).build(k).key("si-paste")),
+        Some(a) => setting_row(
+            k,
+            "acct",
+            &format!("Signed in as {}", a.name),
+            a.handle.as_deref().unwrap_or(""),
+            Button::new("Sign out").on_press(|s: &mut App| crate::actions::sign_out(s)).build(k).key("signout"),
+        ),
+        None => {
+            let mut col_el = col()
+                .w_full()
+                .gap(10.0)
+                .child(
+                    text("Sign in to see your library, likes and mixes. Prune uses the YouTube Music sign-in from your browser; if it doesn't find one, it opens YouTube Music for you to sign in there.")
+                        .font(k.ty.body)
+                        .color(c.text_muted)
+                        .wrap(),
+                )
+                .child(
+                    row()
+                        .gap(10.0)
+                        .center_y()
+                        .child(
+                            Button::new(if s.signing_in { "Looking for your sign-in…" } else { "Sign in" })
+                                .variant(ButtonVariant::Contrast)
+                                .disabled(s.signing_in)
+                                .on_press(|s: &mut App| crate::signin::start(s))
+                                .build(k)
+                                .key("sign-in"),
+                        )
+                        .child(
+                            text(if s.paste_cookies { "Hide" } else { "Paste cookies instead" })
+                                .font(k.ty.small)
+                                .color(c.text_faint)
+                                .on_press(|s: &mut App| s.paste_cookies = !s.paste_cookies),
+                        ),
+                );
+            if s.paste_cookies {
+                col_el = col_el
+                    .child(
+                        text_input(&s.cookies, k.ty.mono)
+                            .key("cookies-input")
+                            .label("cookies.txt")
+                            .placeholder("A cookies.txt, or a Cookie header from music.youtube.com", c.text_faint)
+                            .color(c.text_base)
+                            .w_full()
+                            .h(80.0)
+                            .padding(10.0)
+                            .radius(8.0)
+                            .fill(c.layer_02)
+                            .on_edit(|s: &mut App| &mut s.cookies),
+                    )
+                    .child(
+                        Button::new("Use these cookies")
+                            .on_press(|s: &mut App| crate::actions::sign_in_paste(s))
+                            .build(k)
+                            .key("si-paste"),
+                    );
+            }
+            col_el
+        }
     };
     let opts = crate::actions::player_options(s);
     let toggle =

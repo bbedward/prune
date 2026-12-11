@@ -210,6 +210,9 @@ impl Api for DemoApi {
     fn sign_in_cookies(&self, _c: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
         async { Err("demo mode".to_string()) }.boxed()
     }
+    fn sign_in_header(&self, _c: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
+        async { Err("demo mode".to_string()) }.boxed()
+    }
     fn sign_out(&self) -> BoxFuture<'static, ApiResult<()>> {
         async { Ok(()) }.boxed()
     }

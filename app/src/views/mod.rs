@@ -47,6 +47,8 @@ fn plugin_f64(s: &App, id: &str, key: &str) -> f64 {
 }
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    // Everything you can press shows the pointing hand, like a web page.
+    cx.press_cursor(rune::Cursor::Pointer);
     let dark = cx.system_dark();
     let art_color = now_color(s);
     let k = match art_color.filter(|_| plugin_on(s, "album-color-theme")) {
@@ -87,7 +89,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .pane_motion(PaneMotion::new().spring(Spring::new(0.3, 0.0)))
         .reduced_motion(cx.is_reduced_motion())
         .build(&k);
-    let mut bar = chrome::player_bar(s, &k);
+    let mut bar = chrome::player_bar(s, &k, cx.layout_size("seek-track").map(|[w, _]| w));
     if let Some(glow) = art_color.filter(|_| plugin_on(s, "ambient-mode")) {
         // The cover art's light spills from the player bar's left edge.
         let strength = plugin_f64(s, "ambient-mode", "strength").clamp(0.0, 1.0) as f32;

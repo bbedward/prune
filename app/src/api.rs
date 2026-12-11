@@ -41,5 +41,7 @@ pub trait Api: Send + Sync + 'static {
     fn radio(&self, video_id: String) -> BoxFuture<'static, ApiResult<Vec<Track>>>;
     fn account(&self) -> BoxFuture<'static, Option<Account>>;
     fn sign_in_cookies(&self, cookies_txt: String) -> BoxFuture<'static, ApiResult<Option<Account>>>;
+    /// Signs in with a Cookie header for music.youtube.com.
+    fn sign_in_header(&self, cookie_header: String) -> BoxFuture<'static, ApiResult<Option<Account>>>;
     fn sign_out(&self) -> BoxFuture<'static, ApiResult<()>>;
 }

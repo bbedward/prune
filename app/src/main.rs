@@ -9,7 +9,6 @@ mod audio;
 mod builtin;
 mod demo;
 mod extras;
-mod extras_cookies;
 mod host;
 mod icons;
 mod inbox;
@@ -17,6 +16,7 @@ mod live;
 mod lyrics;
 mod menu;
 mod route;
+mod signin;
 mod state;
 mod tray;
 mod update;
@@ -116,6 +116,12 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
                 }
             }
             Msg::Toast(t) => s.toast(t),
+            Msg::SignInDone(m) => {
+                s.signing_in = false;
+                if let Some(m) = m {
+                    s.toast(m);
+                }
+            }
             Msg::Refresh => {}
         }
     }
@@ -134,10 +140,6 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
     if s.visualizer && s.snap.status == prune_core::PlaybackStatus::Playing {
         tx.wake_after(std::time::Duration::from_millis(33));
         changed = true;
-    }
-    if s.search.text != s.last_query {
-        s.last_query = s.search.text.clone();
-        s.search_changed();
     }
     if let Some((_, at)) = &s.toast {
         let left = std::time::Duration::from_secs(3).saturating_sub(at.elapsed());

@@ -49,7 +49,6 @@ pub struct App {
     pub nav: Nav,
     pub pages: HashMap<Route, Load<Page>>,
     pub search: TextEdit,
-    pub last_query: String,
     pub suggestions: Vec<String>,
     pub snap: PlayerSnapshot,
     pub side: Side,
@@ -66,6 +65,10 @@ pub struct App {
     pub fields: HashMap<String, TextEdit>,
     /// The visualizer plugin is on (checked in `poll`, which then animates it).
     pub visualizer: bool,
+    /// The sign-in search is running.
+    pub signing_in: bool,
+    /// The "paste cookies" fallback is open.
+    pub paste_cookies: bool,
     pub lyrics_client: prune_lyrics::Client,
     pub lyrics_view: prune_lyrics::ui::LyricsViewState,
     pub lyrics_key: Option<String>,
@@ -84,7 +87,6 @@ pub fn init() -> App {
         nav: Nav::default(),
         pages: HashMap::new(),
         search: TextEdit::new(""),
-        last_query: String::new(),
         suggestions: Vec::new(),
         snap: sv.hub.snapshot(),
         side: Side::Queue,
@@ -98,6 +100,8 @@ pub fn init() -> App {
         scale: 2.0,
         fields: HashMap::new(),
         visualizer: false,
+        signing_in: false,
+        paste_cookies: false,
         lyrics_client: crate::lyrics::client(),
         lyrics_view: crate::lyrics::view_state(),
         lyrics_key: None,
