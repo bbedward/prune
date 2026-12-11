@@ -25,6 +25,12 @@ export const PLATFORMS: {
   { platform: "linux", name: "Linux", command: INSTALL_SH },
 ]
 
+/** The iPhone app, unsigned, to sideload with AltStore or SideStore (they sign it with the
+ * reader's own Apple ID). */
+export const IPA_URL = `${LATEST_RELEASE}/Prune.ipa`
+export const ALTSTORE_URL = "https://altstore.io"
+export const SIDESTORE_URL = "https://sidestore.io"
+
 export type Download = {
   platform: Platform
   /** The processor it is built for. */
