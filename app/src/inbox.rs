@@ -25,6 +25,8 @@ pub enum Msg {
     Suggestions(String, Vec<String>),
     Account(Option<Account>),
     Toast(String),
+    /// The sign-in search finished, with a message to show.
+    SignInDone(Option<String>),
     /// Something outside the UI changed (plugins, updater); just redraw.
     Refresh,
 }

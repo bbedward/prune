@@ -9,7 +9,6 @@ mod audio;
 mod builtin;
 mod demo;
 mod extras;
-mod extras_cookies;
 mod host;
 mod icons;
 mod inbox;
@@ -17,6 +16,7 @@ mod live;
 mod lyrics;
 mod menu;
 mod route;
+mod signin;
 mod state;
 mod tray;
 mod update;
@@ -116,6 +116,12 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
                 }
             }
             Msg::Toast(t) => s.toast(t),
+            Msg::SignInDone(m) => {
+                s.signing_in = false;
+                if let Some(m) = m {
+                    s.toast(m);
+                }
+            }
             Msg::Refresh => {}
         }
     }
