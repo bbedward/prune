@@ -8,6 +8,7 @@ mod extras;
 mod extras_cookies;
 mod icons;
 mod inbox;
+mod live;
 mod route;
 mod state;
 mod views;
@@ -153,19 +154,42 @@ fn scene_playing(s: &mut App) {
 
 fn main() {
     rune::prewarm_gpu();
-    let demo = std::env::args().any(|a| a == "--demo") || std::env::args().any(|a| a == "--snap" || a == "--tree");
+    let demo = std::env::args().any(|a| a == "--demo")
+        || (std::env::var_os("PRUNE_LIVE").is_none() && std::env::args().any(|a| a == "--snap" || a == "--tree"));
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().thread_name("prune-io").build().expect("tokio runtime");
     let settings = if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
     let hub = Hub::new();
-    let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
+    let data = prune_core::data_dir();
+    let (api, resolve, catalog): (Arc<dyn api::Api>, Arc<dyn prune_player::Resolve>, Arc<dyn prune_player::Catalog>) = if demo {
+        let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
+        (api.clone(), Arc::new(demo::DemoResolve), Arc::new(demo::ApiCatalog(api)))
+    } else {
+        let ytm = prune_ytm::Ytm::new(&data);
+        let mut cfg = prune_resolve::ResolverConfig::new(&data);
+        let cookies = data.join("cookies.txt");
+        if cookies.exists() {
+            cfg.cookies_file = Some(cookies);
+        }
+        let resolver = {
+            let _g = rt.enter();
+            prune_resolve::Resolver::new(cfg)
+        };
+        let r2 = resolver.clone();
+        rt.spawn(async move {
+            let _ = r2.ensure_ytdlp().await;
+        });
+        live::set_resolver(resolver.clone());
+        (Arc::new(live::YtmApi(ytm.clone())), Arc::new(live::ResolveAdapter(resolver)), Arc::new(live::YtmCatalog(ytm)))
+    };
     let player = prune_player::Player::spawn(prune_player::PlayerDeps {
         hub: hub.clone(),
         audio: Box::new(demo::SilentAudio::new()),
-        resolve: Arc::new(demo::DemoResolve),
-        catalog: Arc::new(demo::ApiCatalog(api.clone())),
+        resolve,
+        catalog,
         runtime: rt.handle().clone(),
         settings: settings.clone(),
     });
+    let _session = if demo { None } else { prune_session::start(hub.clone(), prune_session::SessionOptions::default()).ok() };
     let extras = extras::Extras { player_options: Some(player.options_handle()) };
     let _ = SERVICES.set(Services { hub, settings: settings.clone(), rt: rt.handle().clone(), api, extras });
 

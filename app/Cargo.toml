@@ -9,6 +9,9 @@ rune = { workspace = true }
 rune-kit = { workspace = true }
 prune-core = { workspace = true }
 prune-player = { workspace = true }
+prune-ytm = { workspace = true }
+prune-resolve = { workspace = true }
+prune-session = { workspace = true }
 tokio = { workspace = true }
 reqwest = { workspace = true }
 crossbeam-channel = { workspace = true }
