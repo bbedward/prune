@@ -57,10 +57,10 @@ const square = (ratio) => svg(32, `<rect width="32" height="32" fill="${TILE}"/>
 
 /** The Mac's icon grid: an 824 tile in 1024, with the system's soft shadow under it. */
 const mac = () =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="${TILE}" filter="url(#shadow)"/><g transform="translate(100 100)">${mark(824, 0.68)}</g></svg>\n`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.28"/></filter></defs><rect x="100" y="100" width="824" height="824" rx="185" fill="${TILE}" filter="url(#shadow)"/><g transform="translate(100 100)">${mark(824, 0.78)}</g></svg>\n`
 
 // How much of a tile's width the mark takes up.
-const MARK_IN_TILE = 0.7
+const MARK_IN_TILE = 0.8
 const MARK_IN_APPLE_TILE = 680 / 1024
 
 /** Rasterised at twice the size it is asked for, then scaled down. */
@@ -142,7 +142,7 @@ const site = {
   "logo.svg": bare(),
   "favicon.svg": tile(MARK_IN_TILE),
   "favicon.ico": await icoOf(tile(MARK_IN_TILE), [16, 32, 48]),
-  "apple-touch-icon.png": await opaque(square(0.68), 180),
+  "apple-touch-icon.png": await opaque(square(0.78), 180),
   "icon-192.png": await png(tile(MARK_IN_TILE), 192),
   "icon-512.png": await png(tile(MARK_IN_TILE), 512),
   // A launcher may crop this one to a circle 80% of its width.
