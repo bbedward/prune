@@ -46,13 +46,21 @@ pub fn settings(s: &App, k: &Kit) -> El {
     };
     let playback = col().w_full().gap(8.0)
         .child(toggle("opt-radio", "Keep playing", "When the queue ends, continue with similar songs.", opts.autoplay_radio, |o, v| o.autoplay_radio = v))
-        .child(toggle("opt-skip", "Skip disliked songs", "Never play songs you've disliked.", opts.skip_disliked, |o, v| o.skip_disliked = v))
-        .child(toggle("opt-paused", "Start paused", "Songs you pick load paused instead of playing.", opts.start_paused, |o, v| o.start_paused = v))
-        .child(toggle("opt-expvol", "Exponential volume", "Makes low volumes easier to pick.", matches!(opts.volume_curve, prune_player::VolumeCurve::Exponential(_)), |o, v| {
-            o.volume_curve = if v { prune_player::VolumeCurve::Exponential(3.0) } else { prune_player::VolumeCurve::Linear }
-        }));
-    let about = col().w_full().gap(6.0)
-        .child(text(format!("Prune {}", crate::VERSION)).font(k.ty.ui_medium).color(c.text_base))
+        .child(setting_row(k, "opt-more", "More playback options", "Equalizer, crossfade, speed, skipping disliked songs and the rest are plugins.",
+            Button::new("Plugins").on_press(|s: &mut App| s.go(crate::route::Route::Plugins)).build(k).key("to-plugins")));
+    let (update_status, ready) = {
+        let st = crate::update::state().lock();
+        (st.status.clone(), st.staged.is_some())
+    };
+    let mut about = col().w_full().gap(6.0)
+        .child(text(format!("Prune {}", crate::VERSION)).font(k.ty.ui_medium).color(c.text_base));
+    if !update_status.is_empty() {
+        about = about.child(text(update_status).font(k.ty.small).color(c.text_muted));
+    }
+    if ready {
+        about = about.child(Button::new("Restart to update").variant(ButtonVariant::Contrast).on_press(|_: &mut App| crate::update::restart()).build(k).key("restart-update"));
+    }
+    let about = about
         .child(text("Unofficial. Not affiliated with YouTube or Google. MIT licensed.").font(k.ty.small).color(c.text_muted));
     col().w_full().gap(32.0)
         .child(text("Settings").font(TITLE_XL).color(c.text_base))

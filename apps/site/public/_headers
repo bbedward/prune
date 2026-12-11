@@ -1,0 +1,14 @@
+# For Cloudflare, when the site is served from there: the install scripts are read as text, and
+# files with a hash in their name never change (server.toml says the same to static-web-server).
+/install
+  Content-Type: text/plain; charset=utf-8
+/install.sh
+  Content-Type: text/plain; charset=utf-8
+/linux
+  Content-Type: text/plain; charset=utf-8
+/mac
+  Content-Type: text/plain; charset=utf-8
+/install.ps1
+  Content-Type: text/plain; charset=utf-8
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

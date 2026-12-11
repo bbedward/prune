@@ -84,12 +84,14 @@ pub fn player_bar(s: &App, k: &Kit) -> El {
 
     let now = match &snap.track {
         Some(t) => {
+            let art = artwork(s, &t.thumbnails, &t.id, 56.0, 6.0);
+            let art = if s.visualizer && playing { visualizer(s, k, art) } else { art };
             let liked = t.like == LikeStatus::Like;
             let disliked = t.like == LikeStatus::Dislike;
             let album = t.album.clone();
             let artist = t.artists.first().and_then(|a| a.id.clone());
             row().gap(12.0).center_y().w(320.0).shrink()
-                .child(artwork(s, &t.thumbnails, &t.id, 56.0, 6.0))
+                .child(art)
                 .child(
                     col().gap(3.0).grow(1.0).shrink()
                         .child(text(t.title.clone()).font(k.ty.ui_medium).color(c.text_base).truncate()
@@ -256,4 +258,15 @@ impl TextStyleExt {
     fn lyric(on: bool) -> rune::TextStyle {
         rune::TextStyle::new(20.0, if on { 700.0 } else { 600.0 })
     }
+}
+
+/// Pear's visualizer: spectrum bars rising behind the cover art.
+fn visualizer(s: &App, k: &Kit, art: El) -> El {
+    let bands = s.sv.extras.host.as_ref().and_then(|h| h.audio.as_ref()).map(|a| a.spectrum(14)).unwrap_or_default();
+    let mut bars = row().key("viz").absolute(0.0, 0.0).size(56.0, 56.0).gap(1.0).items_end().radius(6.0).clip_rounded(6.0);
+    for (i, v) in bands.iter().enumerate() {
+        let h = (v.powf(0.6) * 56.0).clamp(2.0, 56.0);
+        bars = bars.child(el().key(format!("viz-{i}")).w(3.0).h(h).radius(1.5).fill(k.c.text_accent.alpha(0.85)));
+    }
+    el().size(56.0, 56.0).child(art.layer_opacity(0.55)).child(bars)
 }

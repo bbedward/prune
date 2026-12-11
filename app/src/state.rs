@@ -65,6 +65,8 @@ pub struct App {
     pub mini: bool,
     /// Plugin text fields being edited, by "plugin.key".
     pub fields: HashMap<String, TextEdit>,
+    /// The visualizer plugin is on (checked in `poll`, which then animates it).
+    pub visualizer: bool,
 }
 
 pub fn init() -> App {
@@ -92,6 +94,7 @@ pub fn init() -> App {
         scale: 2.0,
         mini: false,
         fields: HashMap::new(),
+        visualizer: false,
     }
 }
 

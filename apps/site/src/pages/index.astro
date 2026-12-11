@@ -1,0 +1,187 @@
+---
+import {
+  LibraryIcon,
+  MicVocalIcon,
+  PuzzleIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  ZapIcon,
+} from "lucide-react"
+import Layout from "@/layouts/main.astro"
+import GithubIcon from "@/components/github-icon.astro"
+import LinkButton from "@/components/link-button.astro"
+import Player from "@/components/player.astro"
+import { DownloadButton, InstallCommands } from "@/components/download-button"
+import {
+  DESCRIPTION,
+  GITHUB_URL,
+  ISSUES_URL,
+  PEAR_URL,
+  TAGLINE,
+} from "@/lib/links"
+
+const features = [
+  {
+    icon: ZapIcon,
+    title: "No browser inside",
+    text: "Prune draws its own window on the GPU and plays the audio itself. It opens at once and uses a fraction of the memory of a tab of YouTube Music.",
+  },
+  {
+    icon: LibraryIcon,
+    title: "Your library",
+    text: "Sign in with your YouTube Music account: your home, playlists, likes and radio are all there, and stay in step with your phone.",
+  },
+  {
+    icon: MicVocalIcon,
+    title: "Synced lyrics",
+    text: "Lyrics follow the song line by line, from LRCLib, YouTube Music or Genius, and are kept for the next time it plays.",
+  },
+  {
+    icon: PuzzleIcon,
+    title: "Pear's plugins, built in",
+    text: "Discord status, Last.fm and ListenBrainz scrobbling, SponsorBlock, notifications and the API server. Turn them on in the settings; there is nothing to install.",
+  },
+  {
+    icon: SlidersHorizontalIcon,
+    title: "A real audio engine",
+    text: "Equalizer, compressor, crossfade, gapless playback, skipped silences and playback speed, worked on the sound itself.",
+  },
+  {
+    icon: ShieldCheckIcon,
+    title: "Quiet by design",
+    text: "No telemetry and no account of ours. Prune talks to YouTube, to GitHub for its updates, and to the services you turn on. Nothing else.",
+  },
+]
+
+const plugins = [
+  "Synced lyrics",
+  "Discord Rich Presence",
+  "Last.fm",
+  "ListenBrainz",
+  "SponsorBlock",
+  "Equalizer",
+  "Crossfade",
+  "Compressor",
+  "Skip silences",
+  "Playback speed",
+  "Exponential volume",
+  "Output device",
+  "API server",
+  "Downloader",
+  "Notifications",
+  "Visualizer",
+  "Ambient mode",
+  "Album colour theme",
+  "Picture-in-picture",
+  "Music together",
+  "Skip disliked songs",
+  "Media keys",
+]
+---
+
+<Layout>
+  <main class="overflow-x-clip pb-24">
+    <section class="mx-auto flex max-w-5xl flex-col items-center px-6 pt-10 text-center sm:pt-14">
+      <h1 class="max-w-[16ch] text-4xl leading-[1.05] font-medium tracking-tight text-balance sm:text-6xl">
+        {TAGLINE}
+      </h1>
+      <p class="mt-5 max-w-md text-lg text-pretty text-muted-foreground">
+        {DESCRIPTION}
+      </p>
+      <DownloadButton client:load>
+        <LinkButton href={GITHUB_URL} size="lg" variant="outline">
+          <GithubIcon />
+          View the source
+        </LinkButton>
+      </DownloadButton>
+      <p class="mt-4 text-sm text-muted-foreground">
+        Free and open source. It updates itself.
+      </p>
+    </section>
+
+    <section class="mx-auto mt-10 max-w-[1248px] px-3 sm:mt-14 sm:px-6">
+      <div data-demo-frame>
+        <Player />
+      </div>
+      <script is:inline>
+        // Safari can paint a stale cqw, so the player's scale is measured before the first paint.
+        {
+          const frame = document.querySelector("[data-demo-frame]")
+          const fit = () =>
+            frame.style.setProperty(
+              "--demo-fit",
+              Math.min(1, frame.clientWidth / 1200)
+            )
+          fit()
+          new ResizeObserver(fit).observe(frame)
+        }
+      </script>
+      <p class="mt-5 text-center text-sm text-pretty text-muted-foreground">
+        Prune on a Mac, with the lyrics open. The music here is made up.
+      </p>
+    </section>
+
+    <section class="mx-auto mt-24 grid max-w-5xl gap-x-10 gap-y-12 px-6 sm:mt-32 sm:grid-cols-2 lg:grid-cols-3">
+      {features.map((feature) => (
+        <div>
+          <feature.icon className="size-5" />
+          <h2 class="mt-4 font-medium">{feature.title}</h2>
+          <p class="mt-1.5 text-pretty text-muted-foreground">{feature.text}</p>
+        </div>
+      ))}
+    </section>
+
+    <section class="mx-auto mt-24 flex max-w-3xl flex-col items-center px-6 text-center sm:mt-32">
+      <h2 class="text-2xl font-medium tracking-tight">
+        Pear, without Electron
+      </h2>
+      <p class="mt-3 max-w-md text-pretty text-muted-foreground">
+        Prune is a rewrite of{" "}
+        <a href={PEAR_URL} class="text-foreground underline underline-offset-4">
+          Pear Desktop
+        </a>{" "}
+        in Rust. The plugins you liked there are part of the app here, each a
+        switch in the settings.
+      </p>
+      <ul class="mt-6 flex flex-wrap justify-center gap-2">
+        {plugins.map((plugin) => (
+          <li class="flex h-8 items-center rounded-full border px-3 text-sm text-muted-foreground">
+            {plugin}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section
+      id="install"
+      class="mx-auto mt-24 flex max-w-3xl scroll-mt-8 flex-col px-6 sm:mt-32"
+    >
+      <h2 class="text-center text-2xl font-medium tracking-tight">Install</h2>
+      <p class="mx-auto mt-3 max-w-md text-center text-pretty text-muted-foreground">
+        One command finds the build for your system, puts Prune with your apps
+        and opens it. From then on it updates itself.
+      </p>
+      <div class="mt-10">
+        <InstallCommands client:load />
+      </div>
+    </section>
+
+    <section class="mx-auto mt-24 flex max-w-5xl flex-col items-center px-6 text-center sm:mt-32">
+      <h2 class="text-2xl font-medium tracking-tight">Open source</h2>
+      <p class="mt-3 max-w-md text-pretty text-muted-foreground">
+        Prune is MIT licensed. It is an unofficial client: Google and YouTube
+        don't make it or endorse it. Read the code, report a problem or send a
+        fix.
+      </p>
+      <div class="mt-6 flex flex-wrap justify-center gap-3">
+        <LinkButton href={GITHUB_URL} variant="outline">
+          <GithubIcon />
+          bbedward/prune
+        </LinkButton>
+        <LinkButton href={ISSUES_URL} variant="ghost">
+          Report a problem
+        </LinkButton>
+      </div>
+    </section>
+  </main>
+</Layout>

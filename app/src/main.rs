@@ -1,4 +1,5 @@
 //! Prune: a native YouTube Music player.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actions;
 mod api;
@@ -15,6 +16,7 @@ mod live;
 mod menu;
 mod route;
 mod state;
+mod update;
 mod views;
 
 use inbox::{Inbox, Msg};
@@ -36,6 +38,9 @@ fn setup(s: &mut App, waker: rune::Waker) {
     s.inbox = Some(inbox.clone());
     if let Some(h) = &s.sv.extras.host {
         *h.inbox.lock() = Some(inbox.clone());
+        if h.resolver.is_some() {
+            update::start(inbox.clone());
+        }
     }
     s.rx = Some(rx);
     s.ensure_loaded();
@@ -99,6 +104,11 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
             Msg::Toast(t) => s.toast(t),
             Msg::Refresh => {}
         }
+    }
+    s.visualizer = views::plugin_on(s, "visualizer");
+    if s.visualizer && s.snap.status == prune_core::PlaybackStatus::Playing {
+        tx.wake_after(std::time::Duration::from_millis(33));
+        changed = true;
     }
     if s.search.text != s.last_query {
         s.last_query = s.search.text.clone();

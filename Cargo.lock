@@ -3521,6 +3521,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "futures-util",
+ "image",
  "parking_lot",
  "prune-audio",
  "prune-core",
@@ -3528,9 +3529,11 @@ dependencies = [
  "prune-plugins",
  "prune-resolve",
  "prune-session",
+ "prune-update",
  "prune-ytm",
  "reqwest",
  "rune",
+ "rune-core",
  "rune-kit",
  "rune-notify",
  "serde_json",
@@ -3626,10 +3629,12 @@ dependencies = [
  "parking_lot",
  "prune-core",
  "reqwest",
+ "rustls-pki-types",
  "serde",
  "serde_json",
  "sha2",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite 0.26.2",
  "tracing",
  "webrtc",
@@ -3672,6 +3677,21 @@ dependencies = [
  "windows",
  "windows-core",
  "zbus",
+]
+
+[[package]]
+name = "prune-update"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "crossbeam-channel",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tracing",
+ "zip",
 ]
 
 [[package]]
