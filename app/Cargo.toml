@@ -17,8 +17,8 @@ prune-plugins = { workspace = true }
 prune-audio = { workspace = true }
 prune-update = { workspace = true }
 prune-lyrics = { workspace = true, features = ["ui"] }
-rune-core = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-rune-notify = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
 serde_json = { workspace = true }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 tokio = { workspace = true }

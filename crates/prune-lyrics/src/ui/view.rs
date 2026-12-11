@@ -244,7 +244,7 @@ impl<S: 'static> LyricsView<S> {
         let o = &s.options;
         let key = o.key;
         let layout = s.layout.as_ref().expect("laid out");
-        let [_, _, vw, _] = layout.viewport;
+        let [_, _, vw, vh] = layout.viewport;
         let lens = self.lens.clone();
         let drag_lens = self.lens.clone();
         let mut viewport = el()
@@ -262,9 +262,8 @@ impl<S: 'static> LyricsView<S> {
                 tx.instant();
             });
         if s.synced && layout.edge_fade > 0.0 {
-            // A clip fade, not a mask: a mask isolates the transcript in a layer, which redraws
-            // the whole window every frame.
-            viewport = viewport.clip_fade_linear(0.0, layout.edge_fade, 0.0, layout.edge_fade);
+            let f = layout.edge_fade / vh;
+            viewport = viewport.mask_fade_y(f, f);
         }
         let sweep_feathered = s.sweep();
         for (i, item) in s.items.iter().enumerate() {

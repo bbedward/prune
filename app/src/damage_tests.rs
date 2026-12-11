@@ -1,8 +1,8 @@
 //! How much of the window a frame redraws while lyrics play, measured headlessly the way Rune's
 //! damage planner (`window/surface/damage.rs`) sees it: the instances that differ from the last
 //! frame's, gathered into at most eight rectangles, or the whole window when a layer that moves
-//! pixels its instances don't say (an element shader, a mask, a turn, a blur) is on screen or
-//! the change covers most of it.
+//! pixels its instances don't say (a turn, a blur, a shadow) is on screen or the change covers
+//! most of it. Element shaders and masks redraw only their own bounds (anomalyco/rune#6502).
 
 use crate::{launch, scene_lyrics};
 use rune::Env;
@@ -33,8 +33,6 @@ fn bits(i: &Instance) -> [u32; 32] {
 /// Why Rune would draw the whole window for these instances, as `Layers::in_place` says.
 fn whole_layer(instances: &[Instance]) -> Option<&'static str> {
     instances.iter().filter(|i| i.kind() == Some(Kind::Layer)).find_map(|i| match i.params[3] {
-        2.0 => Some("element shader"),
-        4.0 => Some("mask"),
         3.0 | 5.0 => Some("transform"),
         6.0 | 7.0 => Some("blur"),
         8.0 => Some("drop shadow"),
