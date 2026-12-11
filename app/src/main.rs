@@ -324,7 +324,17 @@ fn main() {
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(on_key),
-        scenes: &[("playing", scene_playing)],
+        scenes: &[
+            ("playing", scene_playing),
+            ("lyrics", |s| s.side = state::Side::Lyrics),
+            ("album", |s| s.nav.go(route::Route::Album("MPREb_R6C9lU4QEg2".into()))),
+            ("artist", |s| s.nav.go(route::Route::Artist("UCr_iyUANcn9OX_yy9piYoLw".into()))),
+            ("search", |s| {
+                s.search = rune::TextEdit::new("radiohead");
+                s.nav.go(route::Route::Search("radiohead".into()));
+            }),
+            ("plugins", |s| s.nav.go(route::Route::Plugins)),
+        ],
         min_size: Some((900.0, 560.0)),
         ..AppSpec::new("Prune", (1280.0, 820.0), state::init, views::view)
     })

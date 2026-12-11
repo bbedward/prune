@@ -72,8 +72,31 @@ pub fn landed(s: &mut App, key: String, r: Result<prune_lyrics::LyricsResult, St
 
 /// Colours the lyrics from the cover art once its pixels are here.
 pub fn accents(s: &mut App, rgba: &[u8], w: u32, h: u32) {
-    let palette = s.lyrics_view.options().palette;
+    // The panel takes the cover's colour too: a deep tint of its average, so the lyrics sit in
+    // the album's light rather than on grey.
+    let mut options = s.lyrics_view.options().clone();
+    options.palette.background = tint(rgba, options.palette.light);
+    let palette = options.palette;
+    s.lyrics_view.set_options(options);
     s.lyrics_view.set_accents(Accents::from_art(&palette, rgba, w, h));
+}
+
+/// A dark (or, in light mode, pale) version of the cover's saturated average, in OKLab.
+fn tint(rgba: &[u8], light: bool) -> rune::Color {
+    let (mut r, mut g, mut b, mut n) = (0f32, 0f32, 0f32, 0f32);
+    for px in rgba.chunks_exact(4) {
+        let [pr, pg, pb] = [px[0], px[1], px[2]].map(|v| f32::from(v) / 255.0);
+        let w = (pr.max(pg).max(pb) - pr.min(pg).min(pb)) + 0.05;
+        r += pr * w;
+        g += pg * w;
+        b += pb * w;
+        n += w;
+    }
+    let hex = format!("#{:02x}{:02x}{:02x}", (r / n * 255.0) as u8, (g / n * 255.0) as u8, (b / n * 255.0) as u8);
+    let avg = rune_core::color::hex(&hex).unwrap_or(rune::Color::BLACK);
+    let [_, a, bb, _] = avg.to_oklab();
+    let l = if light { 0.96 } else { 0.2 };
+    rune::Color::from_oklab_mapped([l, a * 0.32, bb * 0.32, 1.0])
 }
 
 pub fn view(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
