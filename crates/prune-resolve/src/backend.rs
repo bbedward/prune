@@ -1,5 +1,6 @@
-//! The extraction backend seam. Today there is one ([`YtDlpBackend`](crate::YtDlpBackend)); a native
-//! in-process extractor can be added later and tried first, with yt-dlp as the fallback.
+//! The extraction backend seam: [`NativeBackend`](crate::NativeBackend) (InnerTube, in-process)
+//! and, with the `ytdlp` feature, `YtDlpBackend` (a yt-dlp sidecar). The resolver tries them in
+//! order.
 
 use crate::config::ResolverConfig;
 use crate::stream::{ResolveError, StreamInfo};
@@ -20,8 +21,19 @@ pub struct ExtractRequest<'a> {
 /// Turns video ids into every audio format each video offers. The resolver picks one
 /// ([`select_format`](crate::select_format)), caches, dedupes and prefetches.
 pub trait StreamBackend: Send + Sync + 'static {
-    /// Short name for logs and status (`yt-dlp`).
+    /// Short name for logs and status (`native`, `yt-dlp`).
     fn name(&self) -> &'static str;
+
+    /// Whether the resolver should try this backend under `config`.
+    fn enabled(&self, _config: &ResolverConfig) -> bool {
+        true
+    }
+
+    /// Whether this backend signs in with `config.cookies_file`. The resolver tries the backends
+    /// that do first, for Premium formats and age-restricted tracks.
+    fn signs_in(&self, _config: &ResolverConfig) -> bool {
+        false
+    }
 
     /// One result per id, in the same order. Backends should batch where they can and return
     /// only URLs they believe play to the end. A permanent error
@@ -34,4 +46,10 @@ pub trait StreamBackend: Send + Sync + 'static {
 
     /// Called when the configuration changes.
     fn config_changed(&self, _config: &ResolverConfig) {}
+
+    /// The yt-dlp backend, which the resolver also uses to install yt-dlp and export cookies.
+    #[cfg(feature = "ytdlp")]
+    fn ytdlp(&self) -> Option<&crate::YtDlpBackend> {
+        None
+    }
 }

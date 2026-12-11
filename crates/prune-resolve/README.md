@@ -2,30 +2,31 @@
 
 Turns a YouTube video id into a playable audio stream URL. It caches each URL until shortly
 before it expires, shares one extraction among concurrent callers, prefetches upcoming tracks and
-falls back across extraction strategies. Extraction runs yt-dlp as a sidecar process, installed
-into and kept updated in `data_dir/bin`, behind a `StreamBackend` trait so a native in-process
-extractor can be added later.
+falls back across extraction backends. The native backend asks InnerTube for the formats itself,
+in-process, as yt-dlp's `visionos` client. yt-dlp, run as a sidecar process that is installed into
+and kept updated in `data_dir/bin`, is the fallback; it sits behind the `ytdlp` cargo feature (on
+by default) so mobile builds leave it out.
 
 ## API
 
 ```rust
 #[derive(Clone)] pub struct Resolver;
 impl Resolver {
-    pub fn new(cfg: ResolverConfig) -> Resolver;                       // yt-dlp backend
-    pub fn with_backends(cfg: ResolverConfig, backends: Vec<Arc<dyn StreamBackend>>,
-                         ytdlp: Option<Arc<YtDlpBackend>>) -> Resolver;  // tried in order
+    pub fn new(cfg: ResolverConfig) -> Resolver;                       // native, then yt-dlp (feature)
+    pub fn with_backends(cfg: ResolverConfig, backends: Vec<Arc<dyn StreamBackend>>) -> Resolver;
     pub async fn resolve(&self, video_id: &str) -> Result<ResolvedStream, ResolveError>;
     pub fn prefetch(&self, video_ids: &[&str]);
     pub fn invalidate(&self, video_id: &str);
     pub fn set_config(&self, cfg: ResolverConfig);
     pub fn config(&self) -> Arc<ResolverConfig>;
     pub async fn status(&self) -> ResolverStatus;
-    pub async fn ensure_ytdlp(&self) -> Result<PathBuf, ResolveError>;
-    pub async fn export_browser_cookies(&self, browser: &str, out: &Path) -> Result<(), ResolveError>;
+    #[cfg(feature = "ytdlp")] pub async fn ensure_ytdlp(&self) -> Result<PathBuf, ResolveError>;
+    #[cfg(feature = "ytdlp")] pub async fn export_browser_cookies(&self, browser: &str, out: &Path) -> Result<(), ResolveError>;
 }
 
 pub struct ResolverConfig { pub data_dir: PathBuf, pub cookies_file: Option<PathBuf>, pub quality: Quality,
-                            pub prefer: CodecPreference, pub proxy: Option<String>, pub js_runtime: Option<String> }
+                            pub prefer: CodecPreference, pub proxy: Option<String>, pub js_runtime: Option<String>,
+                            pub native: bool /* try the native backend first; default true */ }
 pub enum Quality { Best, High, Low, Custom(Vec<u32>) }
 pub enum CodecPreference { Opus, Aac }
 
@@ -38,11 +39,16 @@ pub enum Codec { Opus, Aac, Other(String) }
 
 pub trait StreamBackend: Send + Sync + 'static {
     fn name(&self) -> &'static str;
+    fn enabled(&self, _config: &ResolverConfig) -> bool { true }     // native: `config.native`
+    fn signs_in(&self, _config: &ResolverConfig) -> bool { false }   // tried first when true
     fn extract<'a>(&'a self, req: ExtractRequest<'a>) -> BoxFuture<'a, Vec<Result<StreamInfo, ResolveError>>>;
     fn url_rejected(&self, _info: &StreamInfo) {}
     fn config_changed(&self, _config: &ResolverConfig) {}
+    #[cfg(feature = "ytdlp")] fn ytdlp(&self) -> Option<&YtDlpBackend> { None }
 }
+pub struct NativeBackend;   // NativeBackend::new() -> Arc<Self>; extract_one(&self, id, &cfg)
 pub fn select_format<'a>(formats: &'a [AudioFormat], quality: &Quality, prefer: CodecPreference) -> Option<&'a AudioFormat>;
+pub fn http_client(proxy: Option<&str>) -> reqwest::Client;   // verifies TLS on iOS and Android too
 ```
 
 `ResolveError` has these variants: `InvalidId`, `Unavailable`, `LoginRequired`, `Blocked`,
@@ -57,10 +63,15 @@ Behaviour:
 - **Dedupe.** Concurrent `resolve`s for one id share one extraction. The extraction runs as a
   detached task, so a caller that gives up doesn't cancel it for the others. Errors are shared but
   not cached.
+- **Backends.** The enabled backends are tried in order for the ids still failing: native, then
+  yt-dlp. With a cookies file (and a JS runtime) yt-dlp goes first, because it signs in (Premium
+  774, age-restricted tracks) and the native backend can't. An error about the video itself
+  (`is_permanent()`) stops there; any other error moves on to the next backend.
 - **Prefetch.** `prefetch` skips ids that are cached or in flight and batches the rest, up to 4
-  per yt-dlp process (4 ids take 0.8 s in one process, against 0.42 s each on their own). At most
-  2 run at once, and they re-check the cache once they get a slot. A foreground `resolve` never
-  queues behind a prefetch: it joins a running job or starts its own.
+  per batch: one yt-dlp process (4 ids take 0.8 s in one process, against 0.42 s each on their
+  own), or 4 concurrent player requests in the native backend. At most 2 batches run at once, and
+  they re-check the cache once they get a slot. A foreground `resolve` never queues behind a
+  prefetch: it joins a running job or starts its own.
 - **`available_at`.** TV-client URLs answer 403 until a pre-roll ad would have finished. If only
   a TV fallback worked, `resolve` sleeps until the URL is live.
 - **Fetching.** Use `stream.range_url(a, b)` (`&range=a-b`) and send `stream.headers`. A Range
@@ -70,11 +81,91 @@ Behaviour:
   the highest bitrate (774/141 with Premium, else 251/140), `High` the best at or under 192 kbps
   (251/140), `Low` the lowest (249/139). `Custom` takes the first listed itag that is offered, else
   falls back to `Best`.
-- **Loudness.** yt-dlp's JSON has no loudness, so we run it with `--write-pages` in a scratch dir
-  and read `loudnessDb` from the player response it dumps (6.84 dB for `LUjGtyYEi90`). This needs
-  no extra request.
+- **Loudness.** The native backend reads it from the player response: each format's
+  `loudnessDb`, else `playerConfig.audioConfig.loudnessDb`, else its `perceptualLoudnessDb` minus
+  `loudnessTargetLkfs` (6.84 dB for `LUjGtyYEi90`). yt-dlp's JSON has no loudness, so we run it
+  with `--write-pages` in a scratch dir and read the same fields from the player response it
+  dumps. Neither needs an extra request.
 
-## How extraction works (and why it's fast)
+## The native backend
+
+`NativeBackend` makes the one request yt-dlp's fast path makes, itself: a `POST` to
+`https://www.youtube.com/youtubei/v1/player?prettyPrint=false` with yt-dlp's `visionos` client
+(from `INNERTUBE_CLIENTS` in `yt_dlp/extractor/youtube/_base.py`): `clientName` `VISIONOS`,
+`clientVersion` `1.02`, `deviceMake` `Apple`, `deviceModel` `RealityDevice17,1`, `osName`
+`visionOS`, `osVersion` `26.5.23O471`, its Safari user agent, `hl` `en`, `timeZone` `UTC`, plus
+`playbackContext.contentPlaybackContext.html5Preference` `HTML5_PREF_WANTS`, `contentCheckOk` and
+`racyCheckOk`. Headers: `X-YouTube-Client-Name: 101`, `X-YouTube-Client-Version: 1.02`, `Origin`,
+`User-Agent` and `X-Goog-Visitor-Id` with the cached `sw.js_data` visitor token (the same store
+and file the yt-dlp backend uses, so a token one rotates is gone for the other). No API key, no
+watch page, no player JS.
+
+- **Formats.** `streamingData.adaptiveFormats` with an `audio/` `mimeType` and no `drmFamilies`:
+  itag, `mimeType` (codec from its `codecs=`), `averageBitrate` (else `bitrate`), `contentLength`,
+  `approxDurationMs`, `audioSampleRate`, `audioChannels`, `isDrc`, `audioTrack` (ranked like
+  yt-dlp: original, default, dubs, descriptive), `loudnessDb`, and `url` with its `expire=` (else
+  now + `expiresInSeconds`). Media requests send the visionos user agent.
+- **No deciphering.** A format with a `signatureCipher` instead of a `url`, or with an `n`
+  challenge, would need the player JS; it is left out. If none are left the error is retryable,
+  and the resolver moves on to yt-dlp. visionos has sent plain URLs for every video tried.
+- **Playability.** `OK` goes on. `ERROR` / `UNPLAYABLE` / `LOGIN_REQUIRED` reasons are classified
+  like yt-dlp's messages: "not a bot" is `Blocked`, "unavailable", "private", region locks are
+  `Unavailable`, age and members-only are `LoginRequired`; other `LOGIN_REQUIRED` and the
+  `AGE_*`/`CONTENT_CHECK_REQUIRED` statuses are `LoginRequired`, and reasons nobody recognises stay
+  retryable (`Extractor`). A response for some other video id (what a blocked IP gets) is `Blocked`.
+- **Probe and retry.** Like the yt-dlp path, it fetches the last byte of the URL it would play.
+  On 403 (a capped session), or on `Blocked`, it drops the visitor token and tries once more with
+  a fresh one, then gives up with a retryable error so yt-dlp gets a go. `invalidate()` after a
+  mid-play 403 rotates the token too.
+- A batch (prefetch) runs its ids as concurrent requests.
+
+Timings on the same Mac, today, to playable (the probe included), with `examples/bench.rs` and
+`tests/native_live.rs`. Other builds were running on the machine at the time, which is why the
+yt-dlp numbers come out slower than in the measurements below.
+
+| | native | yt-dlp `visionos-fast` | yt-dlp `visionos` | yt-dlp `default` |
+|---|---|---|---|---|
+| warm (cached visitor), median of 6, 4 videos | **0.12 s** (0.08–0.19) | 0.85 s (0.77–0.99) | 1.53 s (1.31–1.80) | 7.59 s (6.98–7.98) |
+| cold (new data dir, fetches `sw.js_data`), 5 runs | **0.22 s** (0.22–0.23) | 0.51 s (earlier measurement) | | |
+| `Resolver::resolve`, cold | 0.15–0.22 s | 0.42 s (earlier) | | |
+| prefetch of 4 ids | 0.16–0.19 s | 0.90 s (earlier), 1.36 s today | | |
+
+`LUjGtyYEi90` and `7fv84nPfTH0` both get all five audio formats (139, 140, 249, 250, 251), and the
+first and last 64 KiB through `&range=` answer 200. On an Android 16 (API 36) arm64 emulator, a
+debug build of the same live test took 1.2–1.6 s cold and 0.07–0.10 s warm.
+
+## Mobile (iOS, Android)
+
+```toml
+prune-resolve = { workspace = true, default-features = false }
+```
+
+Without the `ytdlp` feature there is no yt-dlp backend, installer, cookie export, `zip`, `sha2`,
+`tempfile` or tokio `process`; `Resolver::new` has just the native backend. Checked with
+`cargo check -p prune-resolve --no-default-features --target` `aarch64-apple-ios`,
+`aarch64-apple-ios-sim` and `aarch64-linux-android`.
+
+- **Building** needs a C compiler for the target, because rustls uses `ring`: on iOS, Xcode's
+  iPhoneOS/iPhoneSimulator SDK (`cargo check` worked here with `SDKROOT` set to the macOS SDK,
+  as Xcode wasn't installed); on Android, the NDK's clang (`CC_aarch64_linux_android=
+  $NDK/toolchains/llvm/prebuilt/darwin-x86_64/bin/aarch64-linux-android24-clang`,
+  `AR_aarch64_linux_android=…/llvm-ar`, and the same clang as the linker for test binaries).
+- **TLS.** The workspace's reqwest uses rustls with the system's roots through
+  rustls-native-certs, which on iOS and Android looks for OpenSSL-style CA files that aren't
+  there and comes back empty: every HTTPS request would fail. So `http_client` (which the
+  backend uses, and which the app should use for the media requests too) does this, behind
+  target cfgs:
+  - iOS: [rustls-platform-verifier](https://github.com/rustls/rustls-platform-verifier) (MIT/Apache),
+    which asks Security.framework, like the system does. It needs no setup on iOS.
+  - Android: the system CA store, read from `/apex/com.android.conscrypt/cacerts` (Android 14+,
+    updated through Play) or `/system/etc/security/cacerts`. That is what an Android app trusts by
+    default (apps targeting API 24+ ignore user-added CAs). rustls-platform-verifier would also do
+    revocation and honour the network security config, but on Android it needs a JNI call
+    (`init_with_env`) at startup and its Kotlin component in the Gradle build, and it panics on
+    first use without them. Verified on the emulator above: 149 certificates, and the live tests
+    pass.
+
+## How the yt-dlp backend works (and why it's fast)
 
 yt-dlp 2026.12.06 timings on this Mac (M-series, macOS 27, home broadband), measured with
 `examples/bench.rs` and a shell harness. "Playable" means the last 64 KiB of the file fetched
@@ -189,22 +280,30 @@ reading Safari's cookies needs Full Disk Access for Prune, and Chrome asks for K
 
 ```sh
 CARGO_TARGET_DIR=target-resolve cargo test -p prune-resolve                       # unit tests
+CARGO_TARGET_DIR=target-resolve cargo test -p prune-resolve --no-default-features # without yt-dlp
+CARGO_TARGET_DIR=target-resolve cargo test -p prune-resolve --test native_live -- --ignored --nocapture
 CARGO_TARGET_DIR=target-resolve cargo test -p prune-resolve --test live -- --ignored --nocapture
-CARGO_TARGET_DIR=target-resolve cargo run -p prune-resolve --example bench -- 6   # strategy timings
+CARGO_TARGET_DIR=target-resolve cargo run -p prune-resolve --example bench -- 6   # backend timings
 ```
 
 The unit tests cover:
 
+- The native backend's parsing of a captured visionos player response
+  (`tests/fixtures/native_visionos_player_LUjGtyYEi90.json`, trimmed, signatures and IPs redacted):
+  every field, ciphered and `n` formats left out, expiry from `expiresInSeconds`, DRC and audio
+  tracks, the playability statuses, and a response for another video.
+- Loading an Android-style CA directory (`tests/fixtures/android_cacerts`).
 - Format selection and expiry, against JSON captured from yt-dlp in `tests/fixtures/` (signatures
   and IPs trimmed): visionos, an ad-gated tv_samsung response with HLS, and AAC-only ios_producer.
 - Error classification and the visitor/sw.js_data parsers.
 - `SHA2-256SUMS` parsing, zip extraction (including a path-traversal entry) and cookie filtering.
-- The resolver's cache, dedupe, expiry margin, invalidation, config changes and prefetch
-  batching/concurrency, against a fake backend.
+- The resolver's cache, dedupe, expiry margin, invalidation, config changes, prefetch
+  batching/concurrency and backend order (signed in first, `native: false`), against fake backends.
 
-The live tests resolve `LUjGtyYEi90`, fetch `&range=0-65535` (HTTP 200, 65536 bytes) and the
-last 64 KiB (HTTP 200), check the cache, and run concurrent resolves, prefetch and an
-unavailable id.
+`native_live` resolves `LUjGtyYEi90` and `7fv84nPfTH0` with the native backend alone, cold and
+warm, fetches the first and last 64 KiB of each (HTTP 200, 65536 bytes), and runs the resolver
+with only that backend (cache, a prefetch of 4, an unavailable id). `live` does the same through
+`Resolver::new` (native first, yt-dlp installed for the fallback), plus 10 concurrent resolves.
 
 ## Open issues
 
@@ -212,15 +311,20 @@ unavailable id.
   Premium itag 774 and `export_browser_cookies` against a real browser are untested. Reading a
   browser's cookie store needs the user's consent. Non-Premium accounts may get the TV ad wait on
   that path.
-- **visionos is the whole fast path.** If YouTube closes it or puts it behind a PO token, resolves
-  fall back to `default`, which takes ~8 s. A native backend, or a PO token provider plugin for
-  yt-dlp, would be the next step.
-- **Capped visitor sessions are caught after the fact,** by the probe, which costs one extra yt-dlp
-  run (`visionos`, ~1.3 s) for that resolve.
+- **visionos is the whole fast path,** for both backends. If YouTube closes it or puts it behind a
+  PO token, desktop resolves fall back to yt-dlp's `default` (~8 s), and mobile builds, which have
+  no yt-dlp, stop resolving. The client version in `native/player.rs` has to follow yt-dlp's.
+- **The native backend can't decipher.** Formats with a `signatureCipher` or an `n` challenge
+  are dropped; on mobile, a video with only those fails.
+- **Capped visitor sessions are caught after the fact,** by the probe. The native backend's retry
+  with a fresh token costs ~0.2 s; it wasn't seen live (no capped token turned up in these runs).
+- **Signed-in users** go to yt-dlp first (Premium 774), so they don't get the native speed.
 - **HLS** is returned only when nothing else exists, and the URL is a playlist; prune-audio must
   handle it or report it as unsupported.
 - **Linux and Windows** asset names come from the 2026.12.06 release list and haven't been run.
   Musl distros would need the `_musllinux` assets.
-- **Loudness** depends on yt-dlp's `--write-pages` dump format.
+- **Loudness** on the yt-dlp path depends on its `--write-pages` dump format.
+- **Android TLS** reads the system CA files and does no revocation checks (nor does rustls on
+  the desktop).
 - **Disk.** The onedir build takes 124 MB against 37 MB. Old versions are deleted after an
   update; on Windows they stay until the running process exits.

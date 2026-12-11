@@ -28,7 +28,7 @@ pub enum CodecPreference {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResolverConfig {
-    /// Prune's data directory. yt-dlp is installed in `data_dir/bin`.
+    /// Prune's data directory: the visitor session lives here, and yt-dlp is installed in `data_dir/bin`.
     pub data_dir: PathBuf,
     /// A Netscape `cookies.txt` for a signed-in session (Premium formats, age-restricted tracks).
     pub cookies_file: Option<PathBuf>,
@@ -40,6 +40,14 @@ pub struct ResolverConfig {
     /// path, or `none`. When unset: deno > bun > node > quickjs, searched in `data_dir/bin`, on
     /// `PATH` and in the usual install dirs.
     pub js_runtime: Option<String>,
+    /// Try the native backend (InnerTube in-process) before yt-dlp. Signed-in sessions still go
+    /// to yt-dlp first, since the native backend doesn't take cookies.
+    #[serde(default = "yes")]
+    pub native: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl ResolverConfig {
@@ -51,6 +59,7 @@ impl ResolverConfig {
             prefer: CodecPreference::Opus,
             proxy: None,
             js_runtime: None,
+            native: true,
         }
     }
 

@@ -1,6 +1,6 @@
 //! The [`Engine`] handle. Work happens on internal threads: a control thread (decks, transport,
-//! events), one decode thread and one download thread per loaded track, and Rune's audio
-//! worker running the render callback.
+//! events), one decode thread and one download thread per loaded track, and the output's audio
+//! thread running the render callback.
 
 mod control;
 mod deck;
@@ -9,7 +9,7 @@ mod render;
 
 use crate::dsp::{AtomicF32, ProcessorChain};
 use crate::output::analyser::{Analyser, Tap};
-use crate::output::{self, Timeline};
+use crate::output::{self, OutputSink, RenderInfo, Renderer, Timeline};
 use crate::source::{DiskCache, Source, SourceOptions, SourceProgress};
 use crate::{
     CrossfadeConfig, EngineConfig, EngineError, EngineEvent, LoadId, OutputDevice, SkipSilenceConfig, StreamSource,
@@ -22,7 +22,6 @@ use mixer::Mixer;
 use parking_lot::Mutex;
 use prune_core::PositionClock;
 use render::{Render, RenderCtrl, RenderParts, RenderStatus};
-use rune_media::AudioOutput;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -88,7 +87,7 @@ struct Inner {
     ctl: Sender<Ctl>,
     shared: Arc<EngineShared>,
     ctrl: Arc<RenderCtrl>,
-    output: AudioOutput,
+    output: Arc<dyn OutputSink>,
     timeline: Arc<Timeline>,
     chain: ProcessorChain,
     analyser: Analyser,
@@ -114,7 +113,7 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(config: EngineConfig) -> Result<Engine, EngineError> {
-        let sr = config.sample_rate;
+        let sr = output::sample_rate(&config);
         let (chain, chain_rt) = ProcessorChain::new(sr, 2);
         let deck_garbage = Arc::new(ArrayQueue::new(64));
         let cmds = Arc::new(ArrayQueue::new(64));
@@ -138,13 +137,14 @@ impl Engine {
             tap: tap.clone(),
             sample_rate: sr,
         }));
-        let output = output::open(&config, move |out, info| match render.try_lock() {
+        let render: Renderer = Arc::new(move |out: &mut [f32], info: RenderInfo| match render.try_lock() {
             Some(mut r) => r.render(out, info),
             None => {
                 out.iter_mut().for_each(|s| *s = 0.0);
-                out.len() / usize::from(info.channels()).max(1)
+                out.len() / usize::from(info.channels).max(1)
             }
-        })?;
+        });
+        let output = output::open(&config, sr, render)?;
 
         let shared = Arc::new(EngineShared {
             current: Mutex::new(Current::default()),
@@ -180,6 +180,7 @@ impl Engine {
             next: None,
             retiring: Vec::new(),
             output_paused: true,
+            resume_after_interruption: false,
             near_end_sent: false,
             crossfade: None,
             loudness: None,
@@ -325,7 +326,7 @@ impl Engine {
     /// Where playback is, from the output's latency-adjusted heard-frame counter. `rate` is 0
     /// while paused, buffering, ended, or before a new track or seek target is heard.
     pub fn clock(&self) -> PositionClock {
-        let heard = self.inner.output.position().heard_frames();
+        let heard = self.inner.output.heard_frames();
         clock_at(&self.inner.timeline, &self.inner.shared, heard, Instant::now())
     }
 
@@ -366,7 +367,7 @@ impl Engine {
     /// Audio accepted by the device but not heard yet; [`clock`](Self::clock) already
     /// subtracts it.
     pub fn output_latency(&self) -> std::time::Duration {
-        self.inner.output.position().latency()
+        self.inner.output.latency()
     }
 
     /// Output sample rate.
@@ -374,8 +375,8 @@ impl Engine {
         self.inner.output.sample_rate()
     }
 
-    /// Output devices. Rune's `AudioOutput` plays to the system default device only (following
-    /// it when it changes), so this lists just that.
+    /// Output devices. The outputs play to the system default device only (following it when it
+    /// changes), so this lists just that.
     pub fn output_devices() -> Vec<OutputDevice> {
         output::output_devices()
     }

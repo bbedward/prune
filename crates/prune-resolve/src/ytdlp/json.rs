@@ -1,7 +1,9 @@
 //! Parsing yt-dlp's `-j` output, its error lines and the player responses it dumps.
 
-use crate::select::{parse_expire, percent_decode, url_param};
+use crate::native::player::track_loudness;
+use crate::select::{parse_expire, url_param};
 use crate::stream::{AudioFormat, Codec, Protocol, ResolveError, StreamInfo, from_unix_secs};
+pub use crate::stream::{classify_error, is_video_id};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -122,48 +124,6 @@ pub fn parse_errors(stderr: &str) -> HashMap<String, String> {
     out
 }
 
-/// Sorts a yt-dlp error message into the error kinds the resolver acts on.
-pub fn classify_error(msg: &str) -> ResolveError {
-    let l = msg.to_lowercase();
-    let has = |s: &str| l.contains(s);
-    if has("not a bot") || has("confirm you") && has("bot") {
-        ResolveError::Blocked(msg.to_owned())
-    } else if has("confirm your age")
-        || has("age-restricted")
-        || has("age restricted")
-        || has("members-only")
-        || has("join this channel")
-        || has("channel's members")
-        || has("requires payment")
-        || has("premium members")
-    {
-        ResolveError::LoginRequired(msg.to_owned())
-    } else if has("video unavailable")
-        || has("video is unavailable")
-        || has("private video")
-        || has("video is private")
-        || has("has been removed")
-        || has("no longer available")
-        || has("not available in your country")
-        || has("not made this video available")
-        || has("does not exist")
-        || has("premieres in")
-        || has("live event will begin")
-        || has("copyright")
-        || has("terminated")
-    {
-        ResolveError::Unavailable(msg.to_owned())
-    } else if has("requested format is not available") || has("no video formats found") {
-        ResolveError::NoAudioFormat
-    } else {
-        ResolveError::Extractor(msg.to_owned())
-    }
-}
-
-pub fn is_video_id(s: &str) -> bool {
-    s.len() == 11 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-}
-
 /// Loudness from a player API response that yt-dlp wrote with `--write-pages`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerLoudness {
@@ -176,13 +136,7 @@ pub struct PlayerLoudness {
 pub fn parse_player_dump(text: &str) -> Option<PlayerLoudness> {
     let v: Value = serde_json::from_str(text.trim_start_matches(")]}'").trim_start()).ok()?;
     let video_id = v.pointer("/videoDetails/videoId")?.as_str()?.to_owned();
-    let ac = v.pointer("/playerConfig/audioConfig");
-    let f32_at = |v: Option<&Value>, k: &str| v.and_then(|v| v.get(k)).and_then(Value::as_f64).map(|x| x as f32);
-    let track_db = f32_at(ac, "loudnessDb").or_else(|| {
-        let perceptual = f32_at(ac, "perceptualLoudnessDb")?;
-        let target = f32_at(ac, "loudnessTargetLkfs").unwrap_or(-14.0);
-        Some(perceptual - target)
-    });
+    let track_db = track_loudness(&v);
     let mut per_itag = HashMap::new();
     for key in ["/streamingData/adaptiveFormats", "/streamingData/formats"] {
         for f in v.pointer(key).and_then(Value::as_array).into_iter().flatten() {
@@ -208,4 +162,40 @@ pub fn apply_loudness(info: &mut StreamInfo, dumps: &[PlayerLoudness]) {
             }
         }
     }
+}
+
+/// Percent-decodes a query value (`audio%2Fwebm` → `audio/webm`).
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b'%' => {
+                let hex = b
+                    .get(i + 1..i + 3)
+                    .and_then(|h| std::str::from_utf8(h).ok())
+                    .and_then(|h| u8::from_str_radix(h, 16).ok());
+                match hex {
+                    Some(v) => {
+                        out.push(v);
+                        i += 3;
+                    }
+                    None => {
+                        out.push(b'%');
+                        i += 1;
+                    }
+                }
+            }
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            c => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }

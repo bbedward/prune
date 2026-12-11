@@ -2,12 +2,14 @@
 
 use crate::backend::{ExtractRequest, StreamBackend};
 use crate::config::ResolverConfig;
+use crate::native::NativeBackend;
 use crate::select::{is_fresh, select_format, to_resolved};
-use crate::stream::{ResolveError, ResolvedStream, ResolverStatus, StreamInfo};
+use crate::stream::{ResolveError, ResolvedStream, ResolverStatus, StreamInfo, is_video_id};
+#[cfg(feature = "ytdlp")]
 use crate::ytdlp::YtDlpBackend;
-use crate::ytdlp::json::is_video_id;
 use parking_lot::{Mutex, RwLock};
 use std::collections::HashMap;
+#[cfg(feature = "ytdlp")]
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -35,7 +37,6 @@ struct Inner {
     /// Bumped when cookies/proxy/data dir change; older cache entries and results are ignored.
     epoch: Mutex<u64>,
     backends: Vec<Arc<dyn StreamBackend>>,
-    ytdlp: Option<Arc<YtDlpBackend>>,
     cache: Mutex<Cache>,
     inflight: Mutex<HashMap<Arc<str>, watch::Receiver<Shared>>>,
     prefetch_slots: Arc<Semaphore>,
@@ -51,30 +52,27 @@ struct StatusNotes {
 }
 
 impl Resolver {
-    /// A resolver backed by yt-dlp.
+    /// A resolver that tries the native backend first (unless `cfg.native` is off) and, with the
+    /// `ytdlp` feature, yt-dlp after it.
     pub fn new(cfg: ResolverConfig) -> Resolver {
-        let ytdlp = YtDlpBackend::new();
-        Self::build(cfg, vec![ytdlp.clone() as Arc<dyn StreamBackend>], Some(ytdlp))
+        let backends: Vec<Arc<dyn StreamBackend>> = vec![
+            NativeBackend::new(),
+            #[cfg(feature = "ytdlp")]
+            YtDlpBackend::new(),
+        ];
+        Self::with_backends(cfg, backends)
     }
 
-    /// A resolver that tries `backends` in order (a native extractor first, yt-dlp as the
-    /// fallback, say). yt-dlp management (`ensure_ytdlp`, cookie export) works only if one of
-    /// them is a [`YtDlpBackend`]; pass it as `ytdlp` too.
-    pub fn with_backends(
-        cfg: ResolverConfig,
-        backends: Vec<Arc<dyn StreamBackend>>,
-        ytdlp: Option<Arc<YtDlpBackend>>,
-    ) -> Resolver {
-        Self::build(cfg, backends, ytdlp)
-    }
-
-    fn build(cfg: ResolverConfig, backends: Vec<Arc<dyn StreamBackend>>, ytdlp: Option<Arc<YtDlpBackend>>) -> Resolver {
+    /// A resolver that tries `backends` in order, skipping the ones not
+    /// [`enabled`](StreamBackend::enabled) and trying the ones that sign in first when there are
+    /// cookies. yt-dlp management (`ensure_ytdlp`, cookie export) uses the first backend that is a
+    /// `YtDlpBackend`.
+    pub fn with_backends(cfg: ResolverConfig, backends: Vec<Arc<dyn StreamBackend>>) -> Resolver {
         Resolver {
             inner: Arc::new(Inner {
                 config: RwLock::new(Arc::new(cfg)),
                 epoch: Mutex::new(0),
                 backends,
-                ytdlp,
                 cache: Mutex::new(HashMap::new()),
                 inflight: Mutex::new(HashMap::new()),
                 prefetch_slots: Arc::new(Semaphore::new(PREFETCH_CONCURRENCY)),
@@ -86,6 +84,11 @@ impl Resolver {
 
     pub fn config(&self) -> Arc<ResolverConfig> {
         self.inner.config.read().clone()
+    }
+
+    #[cfg(feature = "ytdlp")]
+    fn ytdlp(&self) -> Option<&YtDlpBackend> {
+        self.inner.backends.iter().find_map(|b| b.ytdlp())
     }
 
     /// A playable stream for `video_id`. Cached until 60 s before the URL expires; concurrent
@@ -127,8 +130,8 @@ impl Resolver {
         Ok(to_resolved(&info, fmt))
     }
 
-    /// Resolves `video_ids` in the background, at most [`PREFETCH_CONCURRENCY`] yt-dlp runs at
-    /// once, batched. Already cached or in-flight ids are skipped. Needs a tokio runtime (the
+    /// Resolves `video_ids` in the background, at most [`PREFETCH_CONCURRENCY`] batches at
+    /// once. Already cached or in-flight ids are skipped. Needs a tokio runtime (the
     /// current one, or the one `new` was called in).
     pub fn prefetch(&self, video_ids: &[&str]) {
         let cfg = self.config();
@@ -197,9 +200,10 @@ impl Resolver {
     }
 
     pub async fn status(&self) -> ResolverStatus {
-        let cfg = self.config();
         let mut st = ResolverStatus::default();
-        if let Some(y) = &self.inner.ytdlp {
+        #[cfg(feature = "ytdlp")]
+        if let Some(y) = self.ytdlp() {
+            let cfg = self.config();
             if let Some(inst) = y.tool().current(&cfg.bin_dir()) {
                 st.ytdlp_version = match inst.version {
                     Some(v) => Some(v),
@@ -231,8 +235,9 @@ impl Resolver {
     }
 
     /// Installs yt-dlp into `data_dir/bin` if missing; checks for a newer release at most once a day.
+    #[cfg(feature = "ytdlp")]
     pub async fn ensure_ytdlp(&self) -> Result<PathBuf, ResolveError> {
-        let y = self.inner.ytdlp.as_ref().ok_or_else(|| ResolveError::NotInstalled("no yt-dlp backend".into()))?;
+        let y = self.ytdlp().ok_or_else(|| ResolveError::NotInstalled("no yt-dlp backend".into()))?;
         let r = y.ensure_ytdlp(&self.config()).await;
         if let Err(e) = &r {
             self.inner.status.lock().last_error = Some(e.to_string());
@@ -243,8 +248,9 @@ impl Resolver {
     /// Exports the YouTube/Google cookies of a browser (`chrome`, `firefox`, `safari`, `edge`,
     /// `brave`, … with optional `:profile`) to a Netscape cookies file at `out`, for
     /// [`ResolverConfig::cookies_file`].
+    #[cfg(feature = "ytdlp")]
     pub async fn export_browser_cookies(&self, browser: &str, out: &Path) -> Result<(), ResolveError> {
-        let y = self.inner.ytdlp.as_ref().ok_or_else(|| ResolveError::NotInstalled("no yt-dlp backend".into()))?;
+        let y = self.ytdlp().ok_or_else(|| ResolveError::NotInstalled("no yt-dlp backend".into()))?;
         y.export_browser_cookies(&self.config(), browser, out).await
     }
 
@@ -323,7 +329,7 @@ impl Resolver {
     ) -> Vec<Result<StreamInfo, ResolveError>> {
         let mut results: Vec<Option<Result<StreamInfo, ResolveError>>> = vec![None; ids.len()];
         let mut last: Vec<ResolveError> = vec![ResolveError::NotInstalled("no backend".into()); ids.len()];
-        for backend in &self.inner.backends {
+        for backend in self.plan(cfg) {
             let pending: Vec<usize> = (0..ids.len()).filter(|&i| results[i].is_none()).collect();
             if pending.is_empty() {
                 break;
@@ -342,6 +348,16 @@ impl Resolver {
             }
         }
         results.into_iter().zip(last).map(|(r, e)| r.unwrap_or(Err(e))).collect()
+    }
+}
+
+impl Resolver {
+    /// The enabled backends in the order to try them: the ones that sign in first, then the rest
+    /// as given.
+    fn plan(&self, cfg: &ResolverConfig) -> Vec<&Arc<dyn StreamBackend>> {
+        let mut plan: Vec<_> = self.inner.backends.iter().filter(|b| b.enabled(cfg)).collect();
+        plan.sort_by_key(|b| !b.signs_in(cfg));
+        plan
     }
 }
 

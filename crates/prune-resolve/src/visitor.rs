@@ -1,11 +1,12 @@
-//! A reusable anonymous YouTube visitor session.
+//! A reusable anonymous YouTube visitor session, shared by both backends.
 //!
 //! yt-dlp normally downloads the ~1.5 MB watch page on every call just to learn a `visitorData`
 //! token (≈0.8 s). We fetch one from the tiny `sw.js_data` endpoint (≈0.1 s), keep it on disk, and
-//! pass it with `youtube:visitor_data=…;player_skip=webpage,…`, which cuts a resolve to ≈0.45 s.
+//! send it with the native backend's player requests, or pass it to yt-dlp with
+//! `youtube:visitor_data=…;player_skip=webpage,…`, which cuts a resolve to ≈0.45 s.
 //!
 //! YouTube buckets visitors: some sessions get URLs that stop at ~1 MiB unless a PO token is sent.
-//! The backend probes every URL past that point and rotates the session when it fails.
+//! The backends probe every URL past that point and rotate the session when it fails.
 
 use crate::stream::{ResolveError, unix_secs};
 use serde::{Deserialize, Serialize};
@@ -22,6 +23,12 @@ const BROWSER_UA: &str =
 pub struct Visitor {
     pub data: String,
     pub created: u64,
+}
+
+/// The store both backends use, so a session one of them rotates is gone for the other too.
+pub(crate) fn shared() -> &'static VisitorStore {
+    static STORE: std::sync::OnceLock<VisitorStore> = std::sync::OnceLock::new();
+    STORE.get_or_init(VisitorStore::default)
 }
 
 #[derive(Default)]

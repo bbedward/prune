@@ -145,7 +145,8 @@ pub enum ResolveError {
     Rejected(u16),
     #[error("yt-dlp is not available: {0}")]
     NotInstalled(String),
-    #[error("yt-dlp failed: {0}")]
+    /// The extractor (yt-dlp or the native backend) failed in a way not covered above.
+    #[error("extraction failed: {0}")]
     Extractor(String),
     #[error("timed out after {0:?}")]
     Timeout(Duration),
@@ -172,6 +173,49 @@ impl From<reqwest::Error> for ResolveError {
     fn from(e: reqwest::Error) -> Self {
         ResolveError::Network(e.to_string())
     }
+}
+
+/// Sorts a YouTube error message (from yt-dlp, or a player response's `playabilityStatus`) into
+/// the error kinds the resolver acts on.
+pub fn classify_error(msg: &str) -> ResolveError {
+    let l = msg.to_lowercase();
+    let has = |s: &str| l.contains(s);
+    if has("not a bot") || has("confirm you") && has("bot") {
+        ResolveError::Blocked(msg.to_owned())
+    } else if has("confirm your age")
+        || has("age-restricted")
+        || has("age restricted")
+        || has("members-only")
+        || has("join this channel")
+        || has("channel's members")
+        || has("requires payment")
+        || has("premium members")
+    {
+        ResolveError::LoginRequired(msg.to_owned())
+    } else if has("video unavailable")
+        || has("video is unavailable")
+        || has("private video")
+        || has("video is private")
+        || has("has been removed")
+        || has("no longer available")
+        || has("not available in your country")
+        || has("not made this video available")
+        || has("does not exist")
+        || has("premieres in")
+        || has("live event will begin")
+        || has("copyright")
+        || has("terminated")
+    {
+        ResolveError::Unavailable(msg.to_owned())
+    } else if has("requested format is not available") || has("no video formats found") {
+        ResolveError::NoAudioFormat
+    } else {
+        ResolveError::Extractor(msg.to_owned())
+    }
+}
+
+pub fn is_video_id(s: &str) -> bool {
+    s.len() == 11 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// A JS runtime yt-dlp can use to solve YouTube's signature and `n` challenges.

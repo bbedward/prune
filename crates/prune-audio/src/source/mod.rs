@@ -10,6 +10,7 @@
 pub mod cache;
 mod fetch;
 pub mod ranges;
+mod tls;
 
 pub use cache::DiskCache;
 pub use ranges::RangeSet;
@@ -57,15 +58,12 @@ pub struct SourceOptions {
 
 impl SourceOptions {
     pub fn new(user_agent: &str) -> Self {
-        let mut agent = ureq::AgentBuilder::new()
+        let agent = ureq::AgentBuilder::new()
             .user_agent(user_agent)
             .timeout_connect(Duration::from_secs(10))
             .timeout_read(Duration::from_secs(15));
-        match ureq::native_tls::TlsConnector::new() {
-            Ok(tls) => agent = agent.tls_connector(Arc::new(tls)),
-            Err(e) => tracing::error!("no TLS available, https streams will fail: {e}"),
-        }
-        Self { chunk_size: 1 << 20, retries: 3, cache: None, agent: agent.build(), on_status: None }
+        let agent = tls::with_tls(agent).build();
+        Self { chunk_size: 1 << 20, retries: 3, cache: None, agent, on_status: None }
     }
 }
 

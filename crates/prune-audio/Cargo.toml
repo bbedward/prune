@@ -3,7 +3,14 @@ name = "prune-audio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Prune's audio engine: HTTP range source, symphonia/opus decode, DSP chain, crossfade and gapless, played through Rune's AudioOutput."
+description = "Prune's audio engine: HTTP range source, symphonia/opus decode, DSP chain, crossfade and gapless, played through Rune's AudioOutput (desktop) or cpal (iOS, Android)."
+
+[features]
+default = ["rune-output"]
+# Rune's AudioOutput: the desktop output.
+rune-output = ["dep:rune-media"]
+# cpal: CoreAudio on iOS, AAudio on Android. Always on for iOS and Android, where it is the output.
+cpal-output = ["dep:cpal"]
 
 [dependencies]
 prune-core = { workspace = true }
@@ -14,15 +21,37 @@ thiserror = { workspace = true }
 # `cargo build -p prune-audio` build on its own.
 serde = { workspace = true, features = ["rc"] }
 tracing = { workspace = true }
-rune-media = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94", default-features = false }
+rune-media = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94", default-features = false, optional = true }
+cpal = { version = "0.18.2", optional = true }
 symphonia = { version = "0.5.5", default-features = false, features = ["mkv", "isomp4", "aac"] }
 opuscule = "0.2.2"
 rubato = "0.16"
 rustfft = "6"
 rtrb = "0.3"
 crossbeam-queue = "0.3"
-# native-tls, not rustls: ureq's rustls feature pulls webpki-roots (CDLA-Permissive-2.0).
+ureq = { version = "2.12", default-features = false }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# native-tls, not ureq's rustls feature: that pulls webpki-roots (CDLA-Permissive-2.0).
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+cpal = "0.18.2"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["block2", "NSDictionary", "NSNotification", "NSOperation", "NSString", "NSValue"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+block2 = "0.6"
+
+# native-tls is OpenSSL on Android, which the NDK doesn't have: rustls (ring) with the system's CAs.
+[target.'cfg(target_os = "android")'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = { version = "1", features = ["std"] }
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true }
+
+[[test]]
+name = "cpal_output"
+required-features = ["cpal-output"]

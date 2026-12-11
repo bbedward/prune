@@ -1,4 +1,4 @@
-//! Times each extraction strategy and checks the URLs play to the end.
+//! Times the native backend and each yt-dlp strategy, and checks the URLs play to the end.
 //!
 //! ```sh
 //! cargo run -p prune-resolve --example bench -- [rounds] [video ids...]
@@ -6,7 +6,10 @@
 //!
 //! Uses `$PRUNE_RESOLVE_LIVE_DIR` (default `$TMPDIR/prune-resolve-live`) as the data dir.
 
-use prune_resolve::{CodecPreference, Quality, ResolverConfig, Strategy, YtDlpBackend, select_format};
+use prune_resolve::{
+    CodecPreference, NativeBackend, Quality, ResolveError, ResolverConfig, Strategy, StreamInfo, YtDlpBackend,
+    select_format,
+};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -27,21 +30,32 @@ async fn main() {
     let exe = backend.ensure_ytdlp(&cfg).await.expect("yt-dlp");
     println!("yt-dlp: {}  js runtime: {:?}", exe.display(), backend.js_runtime(&cfg).map(|r| r.path));
     let http = reqwest::Client::new();
+    let native = NativeBackend::new();
 
-    for strategy in [Strategy::VisionosFast, Strategy::Visionos, Strategy::Default, Strategy::IosProducer] {
+    for strategy in [
+        None,
+        Some(Strategy::VisionosFast),
+        Some(Strategy::Visionos),
+        Some(Strategy::Default),
+        Some(Strategy::IosProducer),
+    ] {
+        let name = strategy.map_or("native", Strategy::name);
         let mut times = Vec::new();
         let mut ok = 0;
         let mut total = 0;
         for round in 0..rounds {
             let id = ids[round % ids.len()].clone();
             let t = Instant::now();
-            let r = backend.extract_with(std::slice::from_ref(&id), &cfg, &[strategy]).await.pop().unwrap();
+            let r: Result<StreamInfo, ResolveError> = match strategy {
+                None => native.extract_one(&id, &cfg).await,
+                Some(s) => backend.extract_with(std::slice::from_ref(&id), &cfg, &[s]).await.pop().unwrap(),
+            };
             let mut elapsed = t.elapsed();
             total += 1;
             let info = match r {
                 Ok(i) => i,
                 Err(e) => {
-                    println!("  {:<14} {id}: error: {e}", strategy.name());
+                    println!("  {name:<14} {id}: error: {e}");
                     times.push(elapsed);
                     continue;
                 }
@@ -63,18 +77,12 @@ async fn main() {
             if status == 200 || status == 206 {
                 ok += 1;
             }
-            println!(
-                "  {:<14} {id}: {:>6.2}s itag {} tail HTTP {status}",
-                strategy.name(),
-                elapsed.as_secs_f64(),
-                f.itag
-            );
+            println!("  {name:<14} {id}: {:>6.2}s itag {} tail HTTP {status}", elapsed.as_secs_f64(), f.itag);
         }
         times.sort();
         let med = times.get(times.len() / 2).copied().unwrap_or_default();
         println!(
-            "{:<14} median {:.2}s  min {:.2}s  max {:.2}s  playable {ok}/{total}\n",
-            strategy.name(),
+            "{name:<14} median {:.2}s  min {:.2}s  max {:.2}s  playable {ok}/{total}\n",
             med.as_secs_f64(),
             times.first().copied().unwrap_or_default().as_secs_f64(),
             times.last().copied().unwrap_or_default().as_secs_f64()
