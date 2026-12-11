@@ -42,6 +42,20 @@ impl Resolve for ResolveAdapter {
 
 static RESOLVER: OnceLock<Resolver> = OnceLock::new();
 
+/// Changes the audio quality new streams resolve at (Pear's quality-changer), and remembers it.
+pub fn set_quality(settings: &prune_core::Settings, q: &str) {
+    settings.set_value("audio.quality", serde_json::Value::String(q.to_owned()));
+    if let Some(r) = RESOLVER.get() {
+        let mut cfg = (*r.config()).clone();
+        cfg.quality = match q {
+            "high" => prune_resolve::Quality::High,
+            "low" => prune_resolve::Quality::Low,
+            _ => prune_resolve::Quality::Best,
+        };
+        r.set_config(cfg);
+    }
+}
+
 pub fn set_resolver(r: Resolver) {
     let _ = RESOLVER.set(r);
     crate::extras_cookies::set_exporter(export_cookies);

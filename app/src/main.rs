@@ -213,6 +213,11 @@ fn main() {
     } else {
         let ytm = prune_ytm::Ytm::new(&data);
         let mut cfg = prune_resolve::ResolverConfig::new(&data);
+        cfg.quality = match settings.get_value("audio.quality").and_then(|v| v.as_str().map(str::to_owned)).as_deref() {
+            Some("high") => prune_resolve::Quality::High,
+            Some("low") => prune_resolve::Quality::Low,
+            _ => prune_resolve::Quality::Best,
+        };
         let cookies = data.join("cookies.txt");
         if cookies.exists() {
             cfg.cookies_file = Some(cookies);

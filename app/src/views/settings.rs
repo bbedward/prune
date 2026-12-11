@@ -46,6 +46,21 @@ pub fn settings(s: &App, k: &Kit) -> El {
     };
     let playback = col().w_full().gap(8.0)
         .child(toggle("opt-radio", "Keep playing", "When the queue ends, continue with similar songs.", opts.autoplay_radio, |o, v| o.autoplay_radio = v))
+        .child(setting_row(k, "opt-quality", "Audio quality", "Best uses 256 kbps Opus with YouTube Music Premium, about 160 kbps otherwise. Applies from the next song.", {
+            let cur = s.sv.settings.get_value("audio.quality").and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_else(|| "best".into());
+            let mut r = row().gap(4.0);
+            for (val, label) in [("best", "Best"), ("high", "High"), ("low", "Data saver")] {
+                let on = cur == val;
+                r = r.child(
+                    rune::el().key(format!("q-{val}")).h(28.0).px(12.0).center().radius(14.0)
+                        .fill(if on { c.bg_contrast } else { c.layer_02 }).hover_fill(if on { c.bg_contrast } else { c.hover })
+                        .role("radio").checked(on).label(label)
+                        .child(text(label).font(k.ty.small_medium).color(if on { c.text_contrast } else { c.text_base }))
+                        .on_press(move |s: &mut App| crate::live::set_quality(&s.sv.settings, val)),
+                );
+            }
+            r
+        }))
         .child(setting_row(k, "opt-more", "More playback options", "Equalizer, crossfade, speed, skipping disliked songs and the rest are plugins.",
             Button::new("Plugins").on_press(|s: &mut App| s.go(crate::route::Route::Plugins)).build(k).key("to-plugins")));
     let (update_status, ready) = {
