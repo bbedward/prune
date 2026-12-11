@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins", "crates/prune-update", "crates/prune-lyrics"]
+members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins", "crates/prune-update", "crates/prune-mobile", "crates/prune-lyrics"]
 default-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins"]
 
 [workspace.package]
