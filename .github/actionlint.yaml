@@ -1,0 +1,4 @@
+self-hosted-runner:
+  # The Mac mini (see AGENTS.md).
+  labels:
+    - macmini

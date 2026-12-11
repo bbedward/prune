@@ -19,8 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-26]
-    runs-on: ${{ matrix.runner }}
+        runner: [ubuntu-24.04, macos]
+    # Pushes to main build on the Mac mini (self-hosted, label `macmini`); pull requests stay on
+    # GitHub's Macs, so code from a pull request never runs on the Mac mini.
+    runs-on: ${{ matrix.runner != 'macos' && matrix.runner || (github.event_name == 'push' && fromJSON('["self-hosted", "macmini"]') || 'macos-26') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +37,11 @@ jobs:
             libfontconfig-dev mesa-vulkan-drivers libvulkan1
 
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
-      # Only main saves its caches: a pull request's would push main's out.
+        if: runner.environment == 'github-hosted'
+      # Only main saves its caches: a pull request's would push main's out. The Mac mini keeps
+      # its target dir between runs, so it needs none.
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check

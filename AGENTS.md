@@ -113,3 +113,12 @@ The parts are the crates without `prune-` (`core`, `ytm`, `resolve`, `audio`, `p
 
 The title should be concise. The description explains the work in more detail (only if
 required) while still being concise. Use simple language, do not try to sound smart.
+
+## The Mac mini runner
+
+A self-hosted GitHub Actions runner on the owner's Mac mini (label `macmini`, installed in
+`~/actions-runner/prune` as a launchd agent) builds the macOS release jobs and CI's macOS job on
+pushes to main. Pull requests never run on it: CI picks `macos-26` for them, and fork pull
+requests need approval to run workflows at all. Its target dir persists between runs, so it
+skips rust-cache and never updates the machine's Rust toolchain.
+

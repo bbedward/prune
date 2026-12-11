@@ -38,7 +38,9 @@ jobs:
     strategy:
       matrix:
         arch: [arm64, x86_64]
-    runs-on: macos-26
+    # The Mac mini (self-hosted, label `macmini`): warm target dir, no queue. Release only runs
+    # for commits CI passed on main, never for pull requests, so nothing untrusted runs there.
+    runs-on: [self-hosted, macmini]
     timeout-minutes: 60
     env:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -55,13 +57,17 @@ jobs:
       - name: Version
         run: scripts/release-version.sh
 
+      # The Mac mini keeps its own toolchain and target dir; don't update the machine's Rust from CI.
       - name: Toolchain
         run: |
-          rustup update stable --no-self-update
-          rustup default stable
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            rustup update stable --no-self-update
+            rustup default stable
+          fi
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           key: macos-${{ matrix.arch }}
 
@@ -88,6 +94,13 @@ jobs:
           scripts/notarize-macos.sh target/dist/Prune.app
           rm target/dist/Prune-macos-${{ matrix.arch }}.zip
           ditto -c -k --keepParent target/dist/Prune.app target/dist/Prune-macos-${{ matrix.arch }}.zip
+
+      # Put the machine's keychain search list back (it matters on the self-hosted Mac mini).
+      - name: Remove the signing keychain
+        if: always() && env.APPLE_CERTIFICATE != ''
+        run: |
+          security list-keychains -d user -s login.keychain-db
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
       - uses: actions/upload-artifact@v4
         with:
