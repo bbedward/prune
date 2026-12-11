@@ -21,7 +21,7 @@ sha256() {
 }
 
 assets=""
-for file in "$DIR"/Prune-*; do
+for file in "$DIR"/Prune-* "$DIR"/Prune.apk; do
     [ -f "$file" ] || continue
     name="$(basename "$file")"
     sha="$(sha256 "$file")"
@@ -32,7 +32,7 @@ for file in "$DIR"/Prune-*; do
     \"$name\": { \"sha256\": \"$sha\", \"signature\": \"$signature\" }"
     echo "Signed $name" >&2
 done
-[ -n "$assets" ] || { echo "sign-release: no Prune-* files in $DIR" >&2; exit 1; }
+[ -n "$assets" ] || { echo "sign-release: no Prune-* or Prune.apk files in $DIR" >&2; exit 1; }
 
 cat > "$DIR/latest.json" <<JSON
 {

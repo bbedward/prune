@@ -1,7 +1,7 @@
 name: Release
 
 # After CI passes on main (tests, clippy, fmt, install scripts, site): builds Prune for Macs (Apple silicon and Intel),
-# Linux (x86_64 and aarch64), Windows (x86_64) and iPhones (an unsigned IPA to sideload), signs
+# Linux (x86_64 and aarch64), Windows (x86_64), Android and iPhones (an unsigned IPA to sideload), signs
 # latest.json with the update key and publishes them together as a GitHub release. With the App
 # Store secrets set, the iOS app also goes to TestFlight. The version is the one scripts/release-version.sh
 # gives the commit. The install scripts on prune.eat download from the latest release, and
@@ -300,10 +300,61 @@ jobs:
           apps/ios/scripts/build-core.sh device
           apps/ios/scripts/testflight.sh
 
+  # Signed with the release keystore: an APK signed with any other key can't update the copies
+  # already installed.
+  android:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRUNE_COMMIT }}
+          fetch-depth: 0
+
+      - name: Version
+        run: scripts/release-version.sh
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+
+      # Shared with the Android workflow's pull requests.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android
+
+      - name: Build and sign the app
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE" ] || { echo "ANDROID_KEYSTORE is missing"; exit 1; }
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          apps/android/scripts/build-apk.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: apps/android/build/Prune.apk
+          retention-days: 1
+
   # One release with every file, or none: the install scripts download from the latest release, so
   # it must never be missing a system's file.
   publish:
-    needs: [macos, linux, windows, ios]
+    needs: [macos, linux, windows, ios, android]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -330,7 +381,7 @@ jobs:
       - name: Check the files
         run: |
           for name in Prune-macos-arm64.zip Prune-macos-x86_64.zip Prune-linux-x86_64.AppImage \
-            Prune-linux-aarch64.AppImage Prune-windows-x86_64.zip Prune.ipa latest.json; do
+            Prune-linux-aarch64.AppImage Prune-windows-x86_64.zip Prune.ipa Prune.apk latest.json; do
             [ -s "release/$name" ] || { echo "release/$name is missing"; exit 1; }
           done
 
