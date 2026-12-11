@@ -31,8 +31,7 @@ impl std::io::Write for Logcat {
     }
 }
 
-/// Logs to logcat, and lets rustls-native-certs (prune-ytm's and prune-lyrics' clients) find the
-/// system's CA store, which it doesn't look for on Android.
+/// Sends the core's tracing to logcat. (`Running::start` points rustls at the system's CAs.)
 fn prepare() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
@@ -42,14 +41,6 @@ fn prepare() {
             .without_time()
             .with_writer(|| Logcat)
             .try_init();
-        let store = ["/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts"]
-            .into_iter()
-            .find(|dir| std::fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some()));
-        if let Some(dir) = store
-            && std::env::var_os("SSL_CERT_DIR").is_none()
-        {
-            unsafe { std::env::set_var("SSL_CERT_DIR", dir) };
-        }
     });
 }
 
