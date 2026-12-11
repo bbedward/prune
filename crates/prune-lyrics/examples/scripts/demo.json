@@ -1,0 +1,124 @@
+{
+ "events": [
+  {
+   "t": 6.0,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "began"
+  },
+  {
+   "t": 6.03,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.06,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.09,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.12,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.15,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.18,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.21,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.24,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.27,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.3,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "moved"
+  },
+  {
+   "t": 6.33,
+   "type": "wheel",
+   "x": 280,
+   "y": 420,
+   "dx": 0,
+   "dy": 40,
+   "phase": "ended"
+  },
+  {
+   "t": 8.4,
+   "type": "tap",
+   "key": "lyrics/follow",
+   "hold": 0.05
+  },
+  {
+   "t": 10.6,
+   "type": "tap",
+   "x": 280, "y": 640,
+   "hold": 0.05
+  }
+ ]
+}
