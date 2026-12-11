@@ -348,6 +348,10 @@ fn launch(demo: bool) -> Launch {
         });
     }
     let chrome = Chrome { full_size_content: true, traffic_lights: Some((16.0, 25.0)), drag_regions: true };
+    // The id Wayland and X11 windows report (app_id, WM_CLASS): docks and taskbars match it to
+    // the install script's prune.desktop (StartupWMClass=prune) for the icon. Without it the
+    // window has none and shows a generic icon.
+    rune::set_app_id("prune");
     let mut app = rune::App::new(AppSpec {
         setup: Some(setup),
         poll: Some(poll),
