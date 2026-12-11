@@ -28,8 +28,22 @@ jobs:
   gate:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
     steps:
       - run: echo "Releasing $PRUNE_COMMIT"
+      # The Mac mini when its heartbeat (scripts/macmini-heartbeat.sh, every minute) says it's
+      # online and idle within the last 3 minutes; GitHub's Mac otherwise.
+      - id: pick
+        env:
+          MACMINI: ${{ vars.MACMINI }}
+        run: |
+          read -r seen status busy <<< "${MACMINI:-0 offline true}"
+          if [ $(( $(date +%s) - seen )) -lt 180 ] && [ "$status" = online ] && [ "$busy" = false ]; then
+            echo 'mac=["self-hosted","macmini"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mac="macos-26"' >> "$GITHUB_OUTPUT"
+          fi
 
   # Signed with the Developer ID certificate and notarized when the Apple secrets are there;
   # signed ad hoc otherwise, which macOS runs once the quarantine is gone (the installer does that).
@@ -38,7 +52,10 @@ jobs:
     strategy:
       matrix:
         arch: [arm64, x86_64]
-    runs-on: macos-26
+    # Apple silicon builds on the Mac mini when it's free (warm target dir, no queue); Intel is
+    # cross-compiled on GitHub's Mac, which spares the Mac mini a second full build. Release only
+    # runs for commits CI passed on main, never for pull requests.
+    runs-on: ${{ matrix.arch == 'arm64' && fromJSON(needs.gate.outputs.mac) || 'macos-26' }}
     timeout-minutes: 60
     env:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -55,13 +72,17 @@ jobs:
       - name: Version
         run: scripts/release-version.sh
 
+      # The Mac mini keeps its own toolchain and target dir; don't update the machine's Rust from CI.
       - name: Toolchain
         run: |
-          rustup update stable --no-self-update
-          rustup default stable
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then
+            rustup update stable --no-self-update
+            rustup default stable
+          fi
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           key: macos-${{ matrix.arch }}
 
@@ -88,6 +109,13 @@ jobs:
           scripts/notarize-macos.sh target/dist/Prune.app
           rm target/dist/Prune-macos-${{ matrix.arch }}.zip
           ditto -c -k --keepParent target/dist/Prune.app target/dist/Prune-macos-${{ matrix.arch }}.zip
+
+      # Put the machine's keychain search list back (it matters on the self-hosted Mac mini).
+      - name: Remove the signing keychain
+        if: always() && env.APPLE_CERTIFICATE != ''
+        run: |
+          security list-keychains -d user -s login.keychain-db
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
 
       - uses: actions/upload-artifact@v4
         with:

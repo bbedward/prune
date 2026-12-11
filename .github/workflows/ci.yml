@@ -14,13 +14,35 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
+  # Where the macOS leg runs: the Mac mini for pushes to main when it's free, GitHub's Mac for
+  # everything else (pull requests never run on the Mac mini).
+  runner:
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      # The Mac mini when it's a push to main and its heartbeat (scripts/macmini-heartbeat.sh,
+      # every minute) says it's online and idle within the last 3 minutes; GitHub's Mac otherwise.
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          MACMINI: ${{ vars.MACMINI }}
+        run: |
+          read -r seen status busy <<< "${MACMINI:-0 offline true}"
+          if [ "$EVENT" = push ] && [ $(( $(date +%s) - seen )) -lt 180 ] && [ "$status" = online ] && [ "$busy" = false ]; then
+            echo 'mac=["self-hosted","macmini"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'mac="macos-26"' >> "$GITHUB_OUTPUT"
+          fi
+
   # Rune comes from github.com/anomalyco/rune (a git dependency), so cargo fetches it from there.
   rust:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, macos-26]
-    runs-on: ${{ matrix.runner }}
+        runner: [ubuntu-24.04, macos]
+    needs: runner
+    runs-on: ${{ matrix.runner != 'macos' && matrix.runner || fromJSON(needs.runner.outputs.mac) }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +57,11 @@ jobs:
             libfontconfig-dev mesa-vulkan-drivers libvulkan1
 
       - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
-      # Only main saves its caches: a pull request's would push main's out.
+        if: runner.environment == 'github-hosted'
+      # Only main saves its caches: a pull request's would push main's out. The Mac mini keeps
+      # its target dir between runs, so it needs none.
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all --check
