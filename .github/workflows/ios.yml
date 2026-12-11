@@ -1,0 +1,109 @@
+name: iOS
+
+# On pull requests that change what the iOS app is made of: builds the core for the simulator,
+# checks the model fixtures are the core's, runs the model tests and the UI test that goes round
+# the app against live YouTube Music, and uploads its screenshots. Main's app is built by
+# release.yml.
+on:
+  pull_request:
+    paths:
+      - apps/ios/**
+      - packages/apple/**
+      - crates/**
+      - Cargo.toml
+      - Cargo.lock
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          brew install xcodegen
+
+      # Only main saves its caches: a pull request's would push main's out.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ios
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # The Swift tests decode what the core writes here; they must be the core's current JSON.
+      - name: Model fixtures
+        run: |
+          cargo test -p prune-mobile --lib fixtures
+          git add -N packages/apple/Tests/ModelTests/Fixtures
+          git diff --exit-code packages/apple/Tests/ModelTests/Fixtures
+
+      - name: Build the core
+        run: apps/ios/scripts/build-core.sh simulator
+
+      - name: Pick a simulator
+        run: |
+          UDID="$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))]
+            | (map(select(.name | test("Pro") | not)) + .) | last.udid')"
+          xcrun simctl list devices available | grep "$UDID"
+          echo "DESTINATION=platform=iOS Simulator,id=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+
+      - name: Model tests
+        working-directory: packages/apple
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme PruneUI-Package -destination "$DESTINATION" -derivedDataPath build/DerivedData \
+            | grep -E "error|warning: .*PruneUI|Test Case|Executed|\*\* TEST" || true
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Generate the project
+        working-directory: apps/ios
+        run: xcodegen generate
+
+      - name: Build and run the UI test
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_PRUNE_SCREENSHOTS: ${{ github.workspace }}/screenshots
+        run: |
+          set -o pipefail
+          xcodebuild test -project Prune.xcodeproj -scheme Prune -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -resultBundlePath build/UITests.xcresult \
+            | grep -E "error|Test Case|Executed|\*\* TEST|XCTAssert" || true
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          if [ -d apps/ios/build/UITests.xcresult ] && [ -z "$(ls screenshots)" ]; then
+            xcrun xcresulttool export attachments --path apps/ios/build/UITests.xcresult --output-path screenshots || true
+          fi
+          ls -la screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: screenshots
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-test-results
+          path: apps/ios/build/UITests.xcresult
+          if-no-files-found: ignore

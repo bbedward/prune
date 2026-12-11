@@ -1,8 +1,9 @@
 name: Release
 
 # After CI passes on main (tests, clippy, fmt, install scripts, site): builds Prune for Macs (Apple silicon and Intel),
-# Linux (x86_64 and aarch64) and Windows (x86_64), signs latest.json with the update key and
-# publishes them together as a GitHub release. The version is the one scripts/release-version.sh
+# Linux (x86_64 and aarch64), Windows (x86_64) and iPhones (an unsigned IPA to sideload), signs
+# latest.json with the update key and publishes them together as a GitHub release. With the App
+# Store secrets set, the iOS app also goes to TestFlight. The version is the one scripts/release-version.sh
 # gives the commit. The install scripts on prune.eat download from the latest release, and
 # installed copies update themselves from its files, so their names never change.
 on:
@@ -169,10 +170,111 @@ jobs:
           path: target/dist/Prune-windows-x86_64.zip
           retention-days: 1
 
+  # Prune.ipa, unsigned: AltStore and SideStore sign it with the user's own Apple ID.
+  ios:
+    needs: gate
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRUNE_COMMIT }}
+          fetch-depth: 0
+
+      - name: Version
+        run: scripts/release-version.sh
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          brew install xcodegen
+
+      # Shared with the iOS workflow's pull requests.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ios
+
+      - name: Build Prune.ipa
+        run: |
+          apps/ios/scripts/ipa.sh
+          mkdir -p target/dist
+          cp apps/ios/build/Prune.ipa target/dist/Prune.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-ios
+          path: target/dist/Prune.ipa
+          retention-days: 1
+
+  # Signed for the App Store and uploaded to TestFlight, when its secrets and APPLE_TEAM_ID are set.
+  # Apart from the release, which never waits on it.
+  testflight:
+    needs: gate
+    if: vars.APPLE_TEAM_ID != ''
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+    steps:
+      - name: Check the secrets
+        run: |
+          for name in IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_PROVISIONING_PROFILE APPLE_API_KEY \
+            APPLE_API_KEY_ID APPLE_API_ISSUER_ID; do
+            [ -n "${!name}" ] || { echo "$name is not set"; exit 1; }
+          done
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRUNE_COMMIT }}
+          fetch-depth: 0
+
+      - name: Version
+        run: scripts/release-version.sh
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          brew install xcodegen
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ios
+          save-if: false
+
+      - name: Import the signing certificate
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$IOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+
+      - name: Upload to TestFlight
+        run: |
+          apps/ios/scripts/build-core.sh device
+          apps/ios/scripts/testflight.sh
+
   # One release with every file, or none: the install scripts download from the latest release, so
   # it must never be missing a system's file.
   publish:
-    needs: [macos, linux, windows]
+    needs: [macos, linux, windows, ios]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -199,7 +301,7 @@ jobs:
       - name: Check the files
         run: |
           for name in Prune-macos-arm64.zip Prune-macos-x86_64.zip Prune-linux-x86_64.AppImage \
-            Prune-linux-aarch64.AppImage Prune-windows-x86_64.zip latest.json; do
+            Prune-linux-aarch64.AppImage Prune-windows-x86_64.zip Prune.ipa latest.json; do
             [ -s "release/$name" ] || { echo "release/$name is missing"; exit 1; }
           done
 
