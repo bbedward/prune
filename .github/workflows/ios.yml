@@ -55,9 +55,11 @@ jobs:
 
       - name: Pick a simulator
         run: |
+          # The newest iOS's plain iPhone (not a Pro, Plus or Air), else any of its iPhones.
           UDID="$(xcrun simctl list devices available -j | jq -r '
-            [.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))]
-            | (map(select(.name | test("Pro") | not)) + .) | last.udid')"
+            [.devices | to_entries[] | select(.key | test("iOS"))
+              | .value |= map(select(.name | startswith("iPhone"))) | select(.value | length > 0)]
+            | last.value | (map(select(.name | test("Pro|Plus|Air") | not)) + .) | first.udid')"
           xcrun simctl list devices available | grep "$UDID"
           echo "DESTINATION=platform=iOS Simulator,id=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" || true
@@ -65,10 +67,13 @@ jobs:
       - name: Model tests
         working-directory: packages/apple
         run: |
-          set -o pipefail
-          xcodebuild test -scheme PruneUI-Package -destination "$DESTINATION" -derivedDataPath build/DerivedData \
-            | grep -E "error|warning: .*PruneUI|Test Case|Executed|\*\* TEST" || true
-          test "${PIPESTATUS[0]}" -eq 0
+          xcodebuild -list
+          # A package's tests are in its "-Package" scheme, or in its only product's when it has one.
+          SCHEME="$(xcodebuild -list -json | jq -r '.workspace.schemes | (map(select(endswith("-Package"))) + .)[0]')"
+          mkdir -p build
+          xcodebuild test -scheme "$SCHEME" -destination "$DESTINATION" -derivedDataPath build/DerivedData \
+            > build/test.log 2>&1 || { grep -E "error:|failed|XCTAssert" build/test.log | head -100; tail -60 build/test.log; exit 1; }
+          grep -E "Test Case|Executed" build/test.log | tail -40
 
       - name: Generate the project
         working-directory: apps/ios
@@ -79,11 +84,11 @@ jobs:
         env:
           TEST_RUNNER_PRUNE_SCREENSHOTS: ${{ github.workspace }}/screenshots
         run: |
-          set -o pipefail
+          mkdir -p build
           xcodebuild test -project Prune.xcodeproj -scheme Prune -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -resultBundlePath build/UITests.xcresult \
-            | grep -E "error|Test Case|Executed|\*\* TEST|XCTAssert" || true
-          test "${PIPESTATUS[0]}" -eq 0
+            > build/test.log 2>&1 || { grep -E "error:|failed|XCTAssert" build/test.log | head -100; tail -60 build/test.log; exit 1; }
+          grep -E "Test Case|Executed" build/test.log | tail -40
 
       - name: Collect the screenshots
         if: always()
@@ -105,5 +110,8 @@ jobs:
         if: failure()
         with:
           name: ios-test-results
-          path: apps/ios/build/UITests.xcresult
+          path: |
+            apps/ios/build/UITests.xcresult
+            apps/ios/build/test.log
+            packages/apple/build/test.log
           if-no-files-found: ignore
