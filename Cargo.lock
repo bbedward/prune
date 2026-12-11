@@ -3525,6 +3525,7 @@ dependencies = [
  "parking_lot",
  "prune-audio",
  "prune-core",
+ "prune-lyrics",
  "prune-player",
  "prune-plugins",
  "prune-resolve",
@@ -3628,6 +3629,7 @@ dependencies = [
  "open",
  "parking_lot",
  "prune-core",
+ "rcgen 0.13.2",
  "reqwest",
  "rustls-pki-types",
  "serde",
@@ -3959,6 +3961,19 @@ dependencies = [
 
 [[package]]
 name = "rcgen"
+version = "0.13.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
+dependencies = [
+ "pem 3.0.6",
+ "ring",
+ "rustls-pki-types",
+ "time",
+ "yasna 0.5.2",
+]
+
+[[package]]
+name = "rcgen"
 version = "0.14.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e"
@@ -3968,7 +3983,7 @@ dependencies = [
  "rustls-pki-types",
  "time",
  "x509-parser 0.18.1",
- "yasna",
+ "yasna 0.6.0",
 ]
 
 [[package]]
@@ -4192,7 +4207,7 @@ dependencies = [
  "log",
  "pem 3.0.6",
  "rand 0.10.5",
- "rcgen",
+ "rcgen 0.14.12",
  "rtc-crypto",
  "rtc-datachannel",
  "rtc-dtls",
@@ -4261,7 +4276,7 @@ dependencies = [
  "der-parser 9.0.0",
  "log",
  "pem 3.0.6",
- "rcgen",
+ "rcgen 0.14.12",
  "rkyv",
  "rtc-crypto",
  "rtc-shared",
@@ -7246,6 +7261,15 @@ dependencies = [
  "arraydeque",
  "encoding_rs",
  "hashlink",
+]
+
+[[package]]
+name = "yasna"
+version = "0.5.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e17bb3549cc1321ae1296b9cdc2698e2b6cb1992adfa19a8c72e5b7a738f44cd"
+dependencies = [
+ "time",
 ]
 
 [[package]]
