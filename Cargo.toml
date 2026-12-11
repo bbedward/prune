@@ -7,7 +7,6 @@ default-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/bbedward/prune"
 
 [workspace.dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
@@ -21,7 +20,6 @@ prune-plugins = { path = "crates/prune-plugins" }
 prune-player = { path = "crates/prune-player" }
 prune-update = { path = "crates/prune-update" }
 prune-lyrics = { path = "crates/prune-lyrics" }
-anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
