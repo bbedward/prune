@@ -116,9 +116,15 @@ required) while still being concise. Use simple language, do not try to sound sm
 
 ## The Mac mini runner
 
-A self-hosted GitHub Actions runner on the owner's Mac mini (label `macmini`, installed in
-`~/actions-runner/prune` as a launchd agent) builds the macOS release jobs and CI's macOS job on
-pushes to main. Pull requests never run on it: CI picks `macos-26` for them, and fork pull
-requests need approval to run workflows at all. Its target dir persists between runs, so it
-skips rust-cache and never updates the machine's Rust toolchain.
+A self-hosted GitHub Actions runner on the owner's Mac mini (label `macmini`, in
+`~/actions-runner/prune` as a launchd agent) is preferred when it's free, and GitHub's runners
+are used otherwise. `scripts/macmini-heartbeat.sh` runs every minute on the Mac mini and sets the
+repo variable `MACMINI` to "<unix time> <online|offline> <busy>"; a tiny job in each workflow
+reads it and picks `[self-hosted, macmini]` only if it's fresh (under 3 minutes), online and idle.
 
+- Release: the Apple silicon build prefers the Mac mini; the Intel build always cross-compiles on
+  GitHub's `macos-26`, so the Mac mini isn't tied up with a second full build.
+- CI: the macOS leg prefers the Mac mini on pushes to main. Pull requests always use GitHub's Mac,
+  so code from a pull request never runs on the Mac mini; fork PRs also need approval to run.
+- The Mac mini keeps its target dir between runs, so its jobs skip rust-cache and never update the
+  machine's Rust toolchain.
