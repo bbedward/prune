@@ -1,0 +1,33 @@
+{
+  "type": "reply",
+  "id": 7,
+  "ok": true,
+  "value": [
+    {
+      "items": [
+        {
+          "Playlist": {
+            "author": "Someone",
+            "id": "VLPLlist",
+            "name": "A Playlist",
+            "thumbnails": [
+              {
+                "height": 60,
+                "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+                "width": 60
+              },
+              {
+                "height": 544,
+                "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+                "width": 544
+              }
+            ],
+            "track_count": 42
+          }
+        }
+      ],
+      "title": "Chill"
+    }
+  ],
+  "error": null
+}

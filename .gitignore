@@ -1,2 +1,8 @@
 target/
 target-*/
+/apps/ios/build
+/apps/ios/Prune.xcodeproj
+/apps/ios/Prune/Info.plist
+/packages/apple/.build
+/packages/apple/.swiftpm
+/packages/apple/PruneCore.xcframework

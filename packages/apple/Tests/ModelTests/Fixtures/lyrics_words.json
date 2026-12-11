@@ -1,0 +1,84 @@
+{
+  "type": "lyrics",
+  "video_id": "dQw4w9WgXcQ",
+  "result": {
+    "attribution": {
+      "name": "A provider",
+      "url": "https://example.com"
+    },
+    "cached": false,
+    "found": true,
+    "instrumental": false,
+    "plain": "Every word fills\n(fills)\nThe answer",
+    "source": "unison",
+    "synced": [
+      {
+        "e": 4.25,
+        "group": 1,
+        "t": 1.5,
+        "voice": "v1",
+        "w": [
+          {
+            "e": 2.0,
+            "t": 1.5,
+            "x": "Every "
+          },
+          {
+            "e": 2.75,
+            "t": 2.0,
+            "x": "word "
+          },
+          {
+            "e": 4.25,
+            "t": 2.75,
+            "x": "fills"
+          }
+        ],
+        "x": "Every word fills"
+      },
+      {
+        "background": true,
+        "e": 4.0,
+        "group": 1,
+        "t": 3.0,
+        "voice": "v1",
+        "w": [
+          {
+            "e": 4.0,
+            "t": 3.0,
+            "x": "(fills)"
+          }
+        ],
+        "x": "(fills)"
+      },
+      {
+        "e": 8.0,
+        "t": 5.0,
+        "voice": "v2",
+        "w": [
+          {
+            "e": 6.0,
+            "t": 5.0,
+            "x": "The "
+          },
+          {
+            "e": 8.0,
+            "t": 6.0,
+            "x": "answer"
+          }
+        ],
+        "x": "The answer"
+      }
+    ],
+    "voices": {
+      "v1": {
+        "name": "Lead",
+        "type": "person"
+      },
+      "v2": {
+        "name": "Duet",
+        "type": "person"
+      }
+    }
+  }
+}

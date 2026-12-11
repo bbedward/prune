@@ -1,0 +1,108 @@
+{
+  "type": "reply",
+  "id": 7,
+  "ok": true,
+  "value": {
+    "charts": [
+      {
+        "items": [
+          {
+            "Track": {
+              "album": {
+                "id": "MPREb_album",
+                "name": "An Album"
+              },
+              "artists": [
+                {
+                  "id": "UCartist",
+                  "name": "An Artist"
+                },
+                {
+                  "id": null,
+                  "name": "A Guest"
+                }
+              ],
+              "duration": 215.5,
+              "explicit": true,
+              "id": "chart000001",
+              "kind": "Song",
+              "like": "Like",
+              "loudness_db": -6.5,
+              "thumbnails": [
+                {
+                  "height": 60,
+                  "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+                  "width": 60
+                },
+                {
+                  "height": 544,
+                  "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+                  "width": 544
+                }
+              ],
+              "title": "Charting",
+              "view_count": 1234567
+            }
+          }
+        ],
+        "title": "Top songs"
+      }
+    ],
+    "genres": [
+      {
+        "color": 4288243251,
+        "id": "genre",
+        "name": "Jazz"
+      }
+    ],
+    "moods": [
+      {
+        "color": 4281558681,
+        "id": "mood",
+        "name": "Chill"
+      }
+    ],
+    "new_albums": [
+      {
+        "artists": [
+          {
+            "id": "UCartist",
+            "name": "An Artist"
+          }
+        ],
+        "id": "MPREb_album",
+        "kind": "Album",
+        "name": "An Album",
+        "thumbnails": [
+          {
+            "height": 60,
+            "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+            "width": 60
+          },
+          {
+            "height": 544,
+            "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+            "width": 544
+          }
+        ],
+        "year": 2024
+      }
+    ],
+    "new_videos": [
+      {
+        "album": null,
+        "artists": [],
+        "duration": null,
+        "explicit": false,
+        "id": "bareVideo01",
+        "kind": "Video",
+        "like": "Indifferent",
+        "loudness_db": null,
+        "thumbnails": [],
+        "title": "A video",
+        "view_count": null
+      }
+    ]
+  },
+  "error": null
+}

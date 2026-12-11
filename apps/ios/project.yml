@@ -1,0 +1,75 @@
+# The iOS app's Xcode project: `xcodegen` makes Prune.xcodeproj from this file. The Rust core is
+# packages/apple/PruneCore.xcframework, which scripts/build-core.sh builds; build it first.
+name: Prune
+options:
+  bundleIdPrefix: eat.prune
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  PruneUI:
+    path: ../../packages/apple
+settings:
+  base:
+    # The app's bundle id; testflight.sh sets the one of its App Store Connect record.
+    APP_BUNDLE_ID: eat.prune.ios
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Prune:
+    type: application
+    platform: iOS
+    sources:
+      - Prune
+    dependencies:
+      - package: PruneUI
+    info:
+      path: Prune/Info.plist
+      properties:
+        CFBundleDisplayName: Prune
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.music
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        # Music keeps playing with the screen locked and the app in the background.
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: Prune
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Set by scripts/testflight.sh, which signs with the App Store profile it is given.
+        PROVISIONING_PROFILE_SPECIFIER: $(IOS_PROFILE_NAME)
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+  # Goes round the app against live YouTube Music and takes screenshots (CI uploads them).
+  PruneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - PruneUITests
+    dependencies:
+      - target: Prune
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+schemes:
+  Prune:
+    build:
+      targets:
+        Prune: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PruneUITests
+    archive:
+      config: Release

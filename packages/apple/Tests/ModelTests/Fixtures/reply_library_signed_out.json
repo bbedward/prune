@@ -1,0 +1,9 @@
+{
+  "type": "reply",
+  "id": 7,
+  "ok": true,
+  "value": {
+    "signed_in": false
+  },
+  "error": null
+}
