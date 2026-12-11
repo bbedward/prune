@@ -71,6 +71,8 @@ schemes:
     test:
       config: Debug
       targets:
+        # The models against the core's JSON (packages/apple/Tests/ModelTests), then the tour.
+        - package: PruneUI/ModelTests
         - PruneUITests
     archive:
       config: Release
