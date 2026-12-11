@@ -5,11 +5,10 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push replaces a pull request's run; on main every commit finishes its run, because a
-# passing run on main is what starts a release.
+# A newer push replaces the older run, on main too: only the newest commit gets released.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 # Debug info makes the builds slower and the caches bigger, and nothing here reads it.
 env:

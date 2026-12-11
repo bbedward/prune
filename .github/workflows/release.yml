@@ -15,9 +15,10 @@ on:
 permissions:
   contents: write
 
+# A newer passing commit replaces a release still building, so they never pile up.
 concurrency:
   group: release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 # The commit the updater reports, beside the version.
 env:
