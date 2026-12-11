@@ -6,7 +6,7 @@ use prune_core::{Command, PlaybackStatus, PlayerEvent};
 use rune::{AppHandle, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
 use std::sync::Arc;
 
-static ICON: &[u8] = include_bytes!("../assets/prune.png");
+static ICON: &[u8] = include_bytes!("../assets/tray.png");
 
 fn item(id: &str, label: &str) -> TrayItem {
     TrayItem::Action { id: id.into(), label: label.into(), enabled: true }
@@ -32,7 +32,7 @@ fn menu() -> Vec<TrayItem> {
 
 /// Installs the icon; call after the first frame.
 pub fn install<S: 'static>(handle: AppHandle<S>) -> Option<Arc<Mutex<Option<Tray>>>> {
-    let icon = TrayIcon::from_png_resized(ICON, 44).ok()?.point_size(22.0, 22.0);
+    let icon = TrayIcon::from_png_resized(ICON, 44).ok()?.point_size(18.0, 18.0).template(true);
     let spec = TraySpec::new("eat.prune.Prune", "Prune", icon).tooltip("Prune").menu(menu());
     let slot: Arc<Mutex<Option<Tray>>> = Arc::new(Mutex::new(None));
     let slot_cb = slot.clone();
