@@ -167,9 +167,9 @@ pub fn settings(s: &App, k: &Kit) -> El {
                 .build(k)
                 .key("to-plugins"),
         ));
-    let (update_status, ready) = {
+    let (update_status, ready, can_check) = {
         let st = crate::update::state().lock();
-        (st.status.clone(), st.staged.is_some())
+        (st.status.clone(), st.staged.is_some(), st.can_check())
     };
     let mut about = col()
         .w_full()
@@ -185,6 +185,13 @@ pub fn settings(s: &App, k: &Kit) -> El {
                 .on_press(|_: &mut App| crate::update::restart())
                 .build(k)
                 .key("restart-update"),
+        );
+    } else if can_check {
+        about = about.child(
+            Button::new("Check for updates")
+                .on_press(|_: &mut App| crate::update::check_now())
+                .build(k)
+                .key("check-update"),
         );
     }
     let about = about.child(

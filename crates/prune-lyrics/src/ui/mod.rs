@@ -39,8 +39,7 @@
 //! wrapped row, and a break's ring and the loading indicator through `Shape`s redrawn on a
 //! `LiveRev`, all set from `poll` from `PositionClock::now()`. While the centre sweeps, `poll`
 //! asks for the next frame (`Tx::wake_after(0)`); paused, or on a line-synced line, the window
-//! rests. Nothing here is drawn in a layer (an element shader or a mask), so a frame redraws only
-//! the rows that moved, not the whole window.
+//! rests. A frame redraws only the rows that moved, not the whole window.
 
 mod accent;
 mod hct;

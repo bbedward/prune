@@ -9,8 +9,8 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
 prune-core = { path = "crates/prune-core" }
 prune-ytm = { path = "crates/prune-ytm" }
 prune-resolve = { path = "crates/prune-resolve" }
@@ -31,11 +31,11 @@ parking_lot = "0.12"
 crossbeam-channel = "0.5"
 
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "d713d990b9b461937a3f4016cbf74b8a33c92841" }
 
 [profile.dev.package."*"]
 opt-level = 2

@@ -1,5 +1,4 @@
-//! The view's moving shapes, rebuilt as `Shape`s on the frames they change: an element shader
-//! would draw them in a layer, which redraws the whole window every frame.
+//! The view's moving shapes, rebuilt as `Shape`s on the frames they change.
 
 use std::f32::consts::TAU;
 
