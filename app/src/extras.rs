@@ -66,6 +66,7 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                 .child(
                     Switch::new(on)
                         .label(p.meta.name)
+                        .hide_label()
                         .on_toggle(move |s: &mut App| {
                             if let Some(r) = &s.sv.extras.plugins {
                                 r.lock().set_enabled(id, !on);
@@ -85,6 +86,7 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                         let b = cur.as_bool().unwrap_or(false);
                         Switch::new(b)
                             .label(spec.label)
+                            .hide_label()
                             .on_toggle(move |s: &mut App| set(s, id, key, Value::Bool(!b)))
                             .build(k)
                     }

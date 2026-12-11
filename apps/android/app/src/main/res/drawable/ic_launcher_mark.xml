@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The plum of app/assets/icon.svg, about 48 of the icon's 108 tall, inside the circle every launcher keeps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2.2"
+        android:scaleY="2.2"
+        android:translateX="26.1"
+        android:translateY="28.5">
+        <path
+            android:fillColor="@color/icon_mark"
+            android:fillType="evenOdd"
+            android:pathData="M12 6.1a7.3 8.2 0 1 1 0 16.4a7.3 8.2 0 1 1 0-16.4zM11.55 7.9C9.3 10.1 8.5 14.7 9.5 20C7.3 15.6 8.1 10.4 11.55 7.9z" />
+        <path
+            android:fillColor="@color/icon_mark"
+            android:pathData="M11.25 5.85L12.2 2.1L13.5 2.42L12.55 5.85zM13.8 3.85C15.15 1.7 17.95 0.75 20.65 1.55C19.35 3.9 16.55 4.8 13.8 3.85z" />
+    </group>
+</vector>

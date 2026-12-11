@@ -401,3 +401,21 @@ fn fetch_lyrics(
         sink(Event::Lyrics { video_id: id, result });
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::verify_update;
+
+    // A latest.json entry the release key signed (scripts/sign-release.sh).
+    const SHA: &str = "39d7f9ab3ddc3f4ec8f6e30aa1f7fcfb5cce053a0e4e30462e190c8ef5b5e5f1";
+    const SIGNATURE: &str = "6NSiwgkToi9wuzFGWetPxsukmrNbf/fTsYeOp8OhRxVuk1zecDZfWZQt4BvhnYSWmFjmZOLQrL7UqKw+Aa/gCg==";
+
+    #[test]
+    fn updates_need_the_release_keys_signature() {
+        assert!(verify_update("0.1.99", "Prune.apk", SHA, SIGNATURE));
+        assert!(!verify_update("0.1.100", "Prune.apk", SHA, SIGNATURE));
+        assert!(!verify_update("0.1.99", "Prune-linux-x86_64.AppImage", SHA, SIGNATURE));
+        assert!(!verify_update("0.1.99", "Prune.apk", &SHA.replace('3', "4"), SIGNATURE));
+        assert!(!verify_update("0.1.99", "Prune.apk", SHA, "not base64"));
+    }
+}

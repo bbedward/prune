@@ -14,7 +14,7 @@ try {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 630 },
     deviceScaleFactor: 2,
-    colorScheme: "light",
+    colorScheme: "dark",
   })
   await page.goto(`http://localhost:${server.address.port}/preview/`)
   await page.evaluate(() => document.fonts.ready)

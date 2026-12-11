@@ -21,6 +21,7 @@ draws its own window. Pear's plugins are built in. It is unofficial and MIT lice
 | `crates/prune-mobile` | The phones' core: all of the above but the UI, behind a JSON C FFI (and JNI) |
 | `apps/ios` | The iPhone app's Xcode project (XcodeGen), its UI test and its scripts |
 | `packages/apple` | The iPhone app's Swift package: `CPruneCore` (the FFI) and `PruneUI` (SwiftUI) |
+| `apps/android` | The Android app (Kotlin, Compose, a Media3 session); its core is `prune-mobile` |
 | `apps/site` | prune.eat (Astro): the page, privacy and terms, and the install scripts in `public` |
 | `scripts` | Versions, bundles for each system, signing and the install scripts' tests |
 
@@ -30,14 +31,20 @@ draws its own window. Pear's plugins are built in. It is unofficial and MIT lice
   version `scripts/release-version.sh` gives the commit (the commit count is the last number).
   Its files are `Prune-macos-arm64.zip`, `Prune-macos-x86_64.zip`,
   `Prune-linux-x86_64.AppImage`, `Prune-linux-aarch64.AppImage`, `Prune-windows-x86_64.zip`,
-  `Prune.ipa` and `latest.json`. Renaming one breaks the updates of every copy already installed,
-  the install scripts (`apps/site/public/install`, `install.ps1`) and the site's download buttons. A release
+  `Prune.ipa`, `Prune.apk` and `latest.json`. Renaming one breaks the updates of every copy already
+  installed, the install scripts (`apps/site/public/install`, `install.ps1`) and the site's download buttons. A release
   is made with every file or not at all, because the install scripts download from the latest.
 - The updater installs only what the release key signed. `latest.json` holds each file's SHA-256
   and the key's Ed25519 signature of `prune-update\n<version>\n<file>\n<sha256>`
   (`scripts/sign-release.sh`); the public half is `PUBLIC_KEY` in `crates/prune-update/src/lib.rs`
   and the private half is the `PRUNE_UPDATE_KEY` secret. Losing the key, or changing it, leaves
   installed copies unable to update: they have to be installed again.
+- The Android app also checks that an update is signed with its own key: the keystore in the
+  `ANDROID_KEYSTORE` secret (base64), with `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+  `ANDROID_KEY_PASSWORD`. Another key can't replace the copies already installed.
+- The Android app plays through the core (cpal on AAudio), not ExoPlayer: its Media3 `Player` only
+  mirrors the core's `state` events and forwards commands. The commands it sends are pinned in
+  `crates/prune-mobile/tests/fixtures/commands.json`, which the Rust and the Kotlin tests both read.
 - An update replaces the whole copy: `Prune.app` is swapped with `renamex_np(RENAME_SWAP)` on
   macOS, the AppImage (`$APPIMAGE`) is renamed over on Linux, and on Windows the running
   `prune.exe` is renamed to `prune.exe.old` and removed at the next launch. A copy that isn't an
@@ -101,12 +108,14 @@ libwayland-dev libfontconfig-dev` (Debian and Ubuntu names) to build.
     pwsh scripts/bundle-windows.ps1               # the Windows zip, in target/dist
     apps/ios/scripts/build-core.sh && (cd apps/ios && xcodegen generate)  # then open Prune.xcodeproj (Xcode)
     PRUNE_RELEASES=file:///path/to/release cargo run -p prune  # try an update from a folder (debug builds)
+    cd apps/android && ./gradlew installDebug     # the Android app: needs cargo-ndk, the NDK and JDK 21
 
 Checks:
 
     cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
     cd apps/site && pnpm check && pnpm build
     shellcheck -s sh apps/site/public/install && scripts/test-install.sh
+    cd apps/android && ./gradlew lint testDebugUnitTest assembleDebug
 
 ## Commit Messages
 
