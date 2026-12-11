@@ -1,17 +1,15 @@
 name: Release
 
-# On every push to main that touches the app: builds Prune for Macs (Apple silicon and Intel),
+# After CI passes on main (tests, clippy, fmt, install scripts, site): builds Prune for Macs (Apple silicon and Intel),
 # Linux (x86_64 and aarch64) and Windows (x86_64), signs latest.json with the update key and
 # publishes them together as a GitHub release. The version is the one scripts/release-version.sh
 # gives the commit. The install scripts on prune.eat download from the latest release, and
 # installed copies update themselves from its files, so their names never change.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-    paths-ignore:
-      - apps/site/**
-      - "**.md"
-      - .github/workflows/ci.yml
   workflow_dispatch:
 
 permissions:
@@ -23,12 +21,20 @@ concurrency:
 
 # The commit the updater reports, beside the version.
 env:
-  PRUNE_COMMIT: ${{ github.sha }}
+  PRUNE_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
 
 jobs:
+  # Releases only a commit CI passed on (or one started by hand).
+  gate:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Releasing $PRUNE_COMMIT"
+
   # Signed with the Developer ID certificate and notarized when the Apple secrets are there;
   # signed ad hoc otherwise, which macOS runs once the quarantine is gone (the installer does that).
   macos:
+    needs: gate
     strategy:
       matrix:
         arch: [arm64, x86_64]
@@ -43,6 +49,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.PRUNE_COMMIT }}
           fetch-depth: 0
 
       - name: Version
@@ -90,6 +97,7 @@ jobs:
 
   # On Ubuntu 22.04, the oldest runner, so that the AppImage runs on systems with an older glibc too.
   linux:
+    needs: gate
     strategy:
       matrix:
         include:
@@ -102,6 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.PRUNE_COMMIT }}
           fetch-depth: 0
 
       - name: Version
@@ -128,11 +137,13 @@ jobs:
           retention-days: 1
 
   windows:
+    needs: gate
     runs-on: windows-2025
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.PRUNE_COMMIT }}
           fetch-depth: 0
 
       - name: Version
@@ -166,6 +177,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.PRUNE_COMMIT }}
           fetch-depth: 0
 
       - name: Version
