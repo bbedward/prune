@@ -1,9 +1,9 @@
 name: iOS
 
 # On pull requests that change what the iOS app is made of: builds the core for the simulator,
-# checks the model fixtures are the core's, runs the model tests and the UI test that goes round
-# the app against live YouTube Music, and uploads its screenshots. Main's app is built by
-# release.yml.
+# checks the model fixtures are the core's, runs the Prune scheme's tests (the models, and the UI
+# test that goes round the app against live YouTube Music) and uploads the screenshots. Main's
+# app is built by release.yml.
 on:
   pull_request:
     paths:
@@ -64,19 +64,11 @@ jobs:
           echo "DESTINATION=platform=iOS Simulator,id=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" || true
 
-      - name: Model tests
-        working-directory: packages/apple
-        run: |
-          xcodebuild -list
-          # A package's tests are in its "-Package" scheme, or in its only product's when it has one.
-          SCHEME="$(xcodebuild -list -json | jq -r '.workspace.schemes | (map(select(endswith("-Package"))) + .)[0]')"
-          ../../apps/ios/scripts/xcode-test.sh -scheme "$SCHEME" -destination "$DESTINATION" -derivedDataPath build/DerivedData
-
       - name: Generate the project
         working-directory: apps/ios
         run: xcodegen generate
 
-      - name: Build and run the UI test
+      - name: Build and run the tests
         working-directory: apps/ios
         env:
           TEST_RUNNER_PRUNE_SCREENSHOTS: ${{ github.workspace }}/screenshots
@@ -107,5 +99,4 @@ jobs:
           path: |
             apps/ios/build/UITests.xcresult
             apps/ios/build/*.log
-            packages/apple/build/*.log
           if-no-files-found: ignore

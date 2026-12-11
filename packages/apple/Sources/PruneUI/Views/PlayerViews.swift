@@ -98,6 +98,14 @@ struct NowPlayingView: View {
                         CompactHeader(track: track)
                         QueueView().frame(maxHeight: .infinity)
                     }
+                    if let error = state.error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("player-error")
+                    }
                     SeekBar(accent: store.accent)
                     Transport(state: state, accent: store.accent)
                     bottomBar
@@ -129,7 +137,8 @@ struct NowPlayingView: View {
         return Button {
             withAnimation(.spring(duration: 0.45, bounce: 0.15)) { page = on ? .art : target }
         } label: {
-            Image(systemName: on ? symbol + ".fill" : symbol)
+            Image(systemName: symbol)
+                .symbolVariant(on ? .fill : .none)
                 .font(.title3)
                 .frame(width: 44, height: 44)
                 .background(on ? Theme.primary.opacity(0.16) : .clear, in: Circle())
