@@ -1,0 +1,1056 @@
+{
+ "contents": {
+  "singleColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "browseEndpoint": {
+        "browseId": "FEmusic_home"
+       }
+      },
+      "title": "Home",
+      "selected": true,
+      "icon": {
+       "iconType": "TAB_HOME"
+      },
+      "tabIdentifier": "FEmusic_home"
+     }
+    }
+   ]
+  }
+ },
+ "continuationContents": {
+  "sectionListContinuation": {
+   "contents": [
+    {
+     "musicCarouselShelfRenderer": {
+      "header": {
+       "musicCarouselShelfBasicHeaderRenderer": {
+        "title": {
+         "runs": [
+          {
+           "text": "Song mixes"
+          }
+         ]
+        },
+        "headerStyle": "MUSIC_CAROUSEL_SHELF_BASIC_HEADER_STYLE_DEFAULT",
+        "moreContentButton": {
+         "buttonRenderer": {
+          "style": "STYLE_TEXT",
+          "text": {
+           "runs": [
+            {
+             "text": "Play all"
+            }
+           ]
+          },
+          "navigationEndpoint": {
+           "watchEndpoint": {
+            "videoId": "fRyhqobl0sk",
+            "params": "KgtmUnlocW9ibDBzayoLeHVrYnF3UnVONXcqC012LU44S3dkcjdZKgtNT0JYQy1CeERpSSoLeHlUbHNMYWtvQ1UqC08xeC1oT09ybDVFKgtVN1hyR0JYUDFfYyoLR0p2R2ZfaWZpS3cqC2ctSFIwZTRnTHpRKgtKV3hvUlk3QUZTdyoLbW8tZG40RnNYclkqC1pTUnpDYnBJeFpvKgtCVlIzazMyeDloMCoLWjBhanVUYUhCdE0qC2txTko3OVNCTGljKgs2dnFWSnRpTm43SSoLbEZRZGNQVFR6U2cqC0VWY3RTaXFjZUEwKgtVSFYwamEwdmh6VSoLWkpvY2RuTXZUWXPyAQJ4AQ%3D%3D"
+           }
+          }
+         }
+        }
+       }
+      },
+      "contents": [
+       {
+        "musicResponsiveListItemRenderer": {
+         "thumbnail": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/p2KexwmjEYAxWpU8YDL5ZO-BcH1Qnr51nznrX04W-5a16aKWCAwCaEgzwP7cMrCjJhmlJvuxilrCXU0=w60-h60-l90-rj",
+              "width": 60,
+              "height": 60
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/p2KexwmjEYAxWpU8YDL5ZO-BcH1Qnr51nznrX04W-5a16aKWCAwCaEgzwP7cMrCjJhmlJvuxilrCXU0=w120-h120-l90-rj",
+              "width": 120,
+              "height": 120
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+          }
+         },
+         "overlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "background": {
+            "verticalGradient": {
+             "gradientLayerColors": [
+              "3422552064",
+              "3422552064"
+             ]
+            }
+           },
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "fRyhqobl0sk",
+               "playlistId": "RDAMVMfRyhqobl0sk",
+               "params": "wAEB",
+               "watchEndpointMusicSupportedConfigs": {
+                "watchEndpointMusicConfig": {
+                 "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                }
+               }
+              }
+             },
+             "playIcon": {
+              "iconType": "PLAY_ARROW"
+             },
+             "pauseIcon": {
+              "iconType": "PAUSE"
+             },
+             "iconColor": 4294967295,
+             "backgroundColor": 0,
+             "activeBackgroundColor": 0,
+             "loadingIndicatorColor": 14745645,
+             "playingIcon": {
+              "iconType": "VOLUME_UP"
+             },
+             "iconLoadingColor": 0,
+             "activeScaleFactor": 1,
+             "buttonSize": "MUSIC_PLAY_BUTTON_SIZE_SMALL",
+             "rippleTarget": "MUSIC_PLAY_BUTTON_RIPPLE_TARGET_SELF"
+            }
+           },
+           "contentPosition": "MUSIC_ITEM_THUMBNAIL_OVERLAY_CONTENT_POSITION_CENTERED",
+           "displayStyle": "MUSIC_ITEM_THUMBNAIL_OVERLAY_DISPLAY_STYLE_PERSISTENT"
+          }
+         },
+         "flexColumns": [
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "All I Want for Christmas Is You",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "fRyhqobl0sk",
+                 "playlistId": "RDAMVMfRyhqobl0sk",
+                 "params": "wAEB",
+                 "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                   "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Mariah Carey",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCKRnq8aBOCanYlffje7HyvA",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                  }
+                 }
+                }
+               }
+              },
+              {
+               "text": " • "
+              },
+              {
+               "text": "2.5B plays"
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Merry Christmas",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "MPREb_JCxqCCAndci",
+                 "params": "ggMEgAL5BQ%3D%3D",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+           }
+          }
+         ],
+         "playlistItemData": {
+          "videoId": "fRyhqobl0sk"
+         },
+         "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+         "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_MEDIUM_COMPACT"
+        }
+       },
+       {
+        "musicResponsiveListItemRenderer": {
+         "thumbnail": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/pXFQCa7a4g8yaLQOuE2y0zWK4X0A9Kdjx1PTC_KICZc9OEgahsFl-F6VBihBNOLAiYX7XnuPqaC4Yio=w60-h60-l90-rj",
+              "width": 60,
+              "height": 60
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/pXFQCa7a4g8yaLQOuE2y0zWK4X0A9Kdjx1PTC_KICZc9OEgahsFl-F6VBihBNOLAiYX7XnuPqaC4Yio=w120-h120-l90-rj",
+              "width": 120,
+              "height": 120
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+          }
+         },
+         "overlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "background": {
+            "verticalGradient": {
+             "gradientLayerColors": [
+              "3422552064",
+              "3422552064"
+             ]
+            }
+           },
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "xukbqwRuN5w",
+               "playlistId": "RDAMVMxukbqwRuN5w",
+               "params": "wAEB",
+               "watchEndpointMusicSupportedConfigs": {
+                "watchEndpointMusicConfig": {
+                 "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                }
+               }
+              }
+             },
+             "playIcon": {
+              "iconType": "PLAY_ARROW"
+             },
+             "pauseIcon": {
+              "iconType": "PAUSE"
+             },
+             "iconColor": 4294967295,
+             "backgroundColor": 0,
+             "activeBackgroundColor": 0,
+             "loadingIndicatorColor": 14745645,
+             "playingIcon": {
+              "iconType": "VOLUME_UP"
+             },
+             "iconLoadingColor": 0,
+             "activeScaleFactor": 1,
+             "buttonSize": "MUSIC_PLAY_BUTTON_SIZE_SMALL",
+             "rippleTarget": "MUSIC_PLAY_BUTTON_RIPPLE_TARGET_SELF"
+            }
+           },
+           "contentPosition": "MUSIC_ITEM_THUMBNAIL_OVERLAY_CONTENT_POSITION_CENTERED",
+           "displayStyle": "MUSIC_ITEM_THUMBNAIL_OVERLAY_DISPLAY_STYLE_PERSISTENT"
+          }
+         },
+         "flexColumns": [
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Choosin' Texas",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "xukbqwRuN5w",
+                 "playlistId": "RDAMVMxukbqwRuN5w",
+                 "params": "wAEB",
+                 "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                   "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Ella Langley",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCecnyZYofHiBVDJpx1XNYOQ",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                  }
+                 }
+                }
+               }
+              },
+              {
+               "text": " • "
+              },
+              {
+               "text": "404M plays"
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Dandelion",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "MPREb_QC0L98k1tGe",
+                 "params": "ggMEgAL5BQ%3D%3D",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+           }
+          }
+         ],
+         "playlistItemData": {
+          "videoId": "xukbqwRuN5w"
+         },
+         "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+         "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_MEDIUM_COMPACT"
+        }
+       },
+       {
+        "musicResponsiveListItemRenderer": {
+         "thumbnail": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/JwsG0TGtu1f7K5Buv5_7VG0Jf9VekEny3ad1vCna0cBKOtSemogqHNAWrIdBLSLJGgx3XAAUySdQp9MVVA=w60-h60-l90-rj",
+              "width": 60,
+              "height": 60
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/JwsG0TGtu1f7K5Buv5_7VG0Jf9VekEny3ad1vCna0cBKOtSemogqHNAWrIdBLSLJGgx3XAAUySdQp9MVVA=w120-h120-l90-rj",
+              "width": 120,
+              "height": 120
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FIT"
+          }
+         },
+         "overlay": {
+          "musicItemThumbnailOverlayRenderer": {
+           "background": {
+            "verticalGradient": {
+             "gradientLayerColors": [
+              "3422552064",
+              "3422552064"
+             ]
+            }
+           },
+           "content": {
+            "musicPlayButtonRenderer": {
+             "playNavigationEndpoint": {
+              "watchEndpoint": {
+               "videoId": "Mv-N8Kwdr7Y",
+               "playlistId": "RDAMVMMv-N8Kwdr7Y",
+               "params": "wAEB",
+               "watchEndpointMusicSupportedConfigs": {
+                "watchEndpointMusicConfig": {
+                 "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                }
+               }
+              }
+             },
+             "playIcon": {
+              "iconType": "PLAY_ARROW"
+             },
+             "pauseIcon": {
+              "iconType": "PAUSE"
+             },
+             "iconColor": 4294967295,
+             "backgroundColor": 0,
+             "activeBackgroundColor": 0,
+             "loadingIndicatorColor": 14745645,
+             "playingIcon": {
+              "iconType": "VOLUME_UP"
+             },
+             "iconLoadingColor": 0,
+             "activeScaleFactor": 1,
+             "buttonSize": "MUSIC_PLAY_BUTTON_SIZE_SMALL",
+             "rippleTarget": "MUSIC_PLAY_BUTTON_RIPPLE_TARGET_SELF"
+            }
+           },
+           "contentPosition": "MUSIC_ITEM_THUMBNAIL_OVERLAY_CONTENT_POSITION_CENTERED",
+           "displayStyle": "MUSIC_ITEM_THUMBNAIL_OVERLAY_DISPLAY_STYLE_PERSISTENT"
+          }
+         },
+         "flexColumns": [
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Silent Night",
+               "navigationEndpoint": {
+                "watchEndpoint": {
+                 "videoId": "Mv-N8Kwdr7Y",
+                 "playlistId": "RDAMVMMv-N8Kwdr7Y",
+                 "params": "wAEB",
+                 "watchEndpointMusicSupportedConfigs": {
+                  "watchEndpointMusicConfig": {
+                   "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "The Temptations",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "UCwWtKZD4xNVpEHndNxYu51g",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+                  }
+                 }
+                }
+               }
+              },
+              {
+               "text": " • "
+              },
+              {
+               "text": "84M plays"
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_HIGH"
+           }
+          },
+          {
+           "musicResponsiveListItemFlexColumnRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Give Love At Christmas",
+               "navigationEndpoint": {
+                "browseEndpoint": {
+                 "browseId": "MPREb_ePK5ZES1hx0",
+                 "params": "ggMEgAL5BQ%3D%3D",
+                 "browseEndpointContextSupportedConfigs": {
+                  "browseEndpointContextMusicConfig": {
+                   "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+                  }
+                 }
+                }
+               }
+              }
+             ]
+            },
+            "displayPriority": "MUSIC_RESPONSIVE_LIST_ITEM_COLUMN_DISPLAY_PRIORITY_MEDIUM"
+           }
+          }
+         ],
+         "playlistItemData": {
+          "videoId": "Mv-N8Kwdr7Y"
+         },
+         "flexColumnDisplayStyle": "MUSIC_RESPONSIVE_LIST_ITEM_FLEX_COLUMN_DISPLAY_STYLE_TWO_LINE_STACK",
+         "itemHeight": "MUSIC_RESPONSIVE_LIST_ITEM_HEIGHT_MEDIUM_COMPACT"
+        }
+       }
+      ],
+      "itemSize": "COLLECTION_STYLE_ITEM_SIZE_MEDIUM",
+      "numItemsPerColumn": "4",
+      "shelfId": "d3892f6f-01c6-4530-a25b-f8d7c59d1097"
+     }
+    },
+    {
+     "musicCarouselShelfRenderer": {
+      "header": {
+       "musicCarouselShelfBasicHeaderRenderer": {
+        "title": {
+         "runs": [
+          {
+           "text": "Low key vibes"
+          }
+         ]
+        },
+        "headerStyle": "MUSIC_CAROUSEL_SHELF_BASIC_HEADER_STYLE_DEFAULT"
+       }
+      },
+      "contents": [
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/WIpNILSEB_Fs-esO3Z_jRiQgkRvHK41un394zFPHwG49pO1Kn9qVI_ud_J2BuGaoJiRVAUjOKOE9kRmN=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/WIpNILSEB_Fs-esO3Z_jRiQgkRvHK41un394zFPHwG49pO1Kn9qVI_ud_J2BuGaoJiRVAUjOKOE9kRmN=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Mellow Pop Classics",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_nDL8KeBrUagwyISwNmyEiSfYgz1gVCesg",
+              "params": "ggMEgAKPAw%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Lewis Capaldi"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Robbie Williams"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Avril Lavigne"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Ed Sheeran"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_nDL8KeBrUagwyISwNmyEiSfYgz1gVCesg",
+           "params": "ggMEgAKPAw%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/mt7EKIhXstWtKBIaPptzJRgNQtOcmbUtskuIcNGuYtjLG_gqC8CzdUUKKSa1hXfEMdEbSx5ho2yVFw=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/mt7EKIhXstWtKBIaPptzJRgNQtOcmbUtskuIcNGuYtjLG_gqC8CzdUUKKSa1hXfEMdEbSx5ho2yVFw=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Classic Rock Relaxation",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_m3bF5-eHO_vIUFnJkclyxJzcUed0ytWf0",
+              "params": "ggMEgAKPAw%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "The Beatles"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "The Rolling Stones"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Fleetwood Mac"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Simon & Garfunkel"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_m3bF5-eHO_vIUFnJkclyxJzcUed0ytWf0",
+           "params": "ggMEgAKPAw%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/j5IpK4riMymgVlZOMQrxo4WkLTFofJ-JG_-_Zca2epcu7EvTfXbdwtcGO4oO3-qdobVS_mmYJmjVUuM=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/j5IpK4riMymgVlZOMQrxo4WkLTFofJ-JG_-_Zca2epcu7EvTfXbdwtcGO4oO3-qdobVS_mmYJmjVUuM=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Easy-Going Pop & Rock",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_njvsGKIUycy_a4h7zTS8upbKhHcMVzHFM",
+              "params": "ggMEgAKPAw%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Coldplay"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "sombr"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Alex Warren"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Bruno Mars"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_njvsGKIUycy_a4h7zTS8upbKhHcMVzHFM",
+           "params": "ggMEgAKPAw%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       }
+      ],
+      "itemSize": "COLLECTION_STYLE_ITEM_SIZE_MEDIUM",
+      "shelfId": "1b5a3a1e-ce53-4b90-bf82-d8b4b2e2c332"
+     }
+    },
+    {
+     "musicCarouselShelfRenderer": {
+      "header": {
+       "musicCarouselShelfBasicHeaderRenderer": {
+        "title": {
+         "runs": [
+          {
+           "text": "This year in music"
+          }
+         ]
+        },
+        "strapline": {
+         "runs": [
+          {
+           "text": "THE HITS OF 2026"
+          }
+         ]
+        },
+        "headerStyle": "MUSIC_CAROUSEL_SHELF_BASIC_HEADER_STYLE_DEFAULT"
+       }
+      },
+      "contents": [
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/7L99ogUMBAzMzIdf4lp7aXVd5ZOUlDJvcL_bx9blvfO11piud2bbNtlEpvRwx0N4FFV7dIQrb30qUc8=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/7L99ogUMBAzMzIdf4lp7aXVd5ZOUlDJvcL_bx9blvfO11piud2bbNtlEpvRwx0N4FFV7dIQrb30qUc8=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Hits of 2026",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_kUIYz2g4iNum0SG1BzZuz_DHx75c4tHEE",
+              "params": "ggMEgALjBA%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Michael Jackson"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "KATSEYE"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Peso Pluma"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Tito Double P"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_kUIYz2g4iNum0SG1BzZuz_DHx75c4tHEE",
+           "params": "ggMEgALjBA%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/oJYUynQdkW3-CgWqZHMxRT7o4j_Fwhn9d0Tv4XrjYyzwJejJEKjoEqHFeh5cdGgr83WmIf1v6O1C_GU=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/oJYUynQdkW3-CgWqZHMxRT7o4j_Fwhn9d0Tv4XrjYyzwJejJEKjoEqHFeh5cdGgr83WmIf1v6O1C_GU=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Pop Hits 2026",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_mtKQttdFDfL4DPBvYpUhevav962eQbmgM",
+              "params": "ggMEgALjBA%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Olivia Rodrigo"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "SIENNA SPIRO"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Olivia Dean"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "KATSEYE"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_mtKQttdFDfL4DPBvYpUhevav962eQbmgM",
+           "params": "ggMEgALjBA%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "musicTwoRowItemRenderer": {
+         "thumbnailRenderer": {
+          "musicThumbnailRenderer": {
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.googleusercontent.com/EKpu6d3eX4XRg3bc-_8Elj7XvQMnamtYvRHD8Yj7xMeJRjPoJ4J6dfpQiBlRD5eixiaiB9yZiaqIoDI=w226-h226-l90-rj",
+              "width": 226,
+              "height": 226
+             },
+             {
+              "url": "https://yt3.googleusercontent.com/EKpu6d3eX4XRg3bc-_8Elj7XvQMnamtYvRHD8Yj7xMeJRjPoJ4J6dfpQiBlRD5eixiaiB9yZiaqIoDI=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+             }
+            ]
+           },
+           "thumbnailCrop": "MUSIC_THUMBNAIL_CROP_UNSPECIFIED",
+           "thumbnailScale": "MUSIC_THUMBNAIL_SCALE_ASPECT_FILL"
+          }
+         },
+         "aspectRatio": "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_SQUARE",
+         "title": {
+          "runs": [
+           {
+            "text": "Country Hits 2026",
+            "navigationEndpoint": {
+             "browseEndpoint": {
+              "browseId": "VLRDCLAK5uy_ngw09FlWU5JrLSgxOEL_Vv7sHI0gh4bG8",
+              "params": "ggMEgALjBA%3D%3D",
+              "browseEndpointContextSupportedConfigs": {
+               "browseEndpointContextMusicConfig": {
+                "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+               }
+              }
+             }
+            }
+           }
+          ]
+         },
+         "subtitle": {
+          "runs": [
+           {
+            "text": "Ella Langley"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Dolly Parton"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Luke Combs"
+           },
+           {
+            "text": ", "
+           },
+           {
+            "text": "Morgan Wallen"
+           }
+          ]
+         },
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "VLRDCLAK5uy_ngw09FlWU5JrLSgxOEL_Vv7sHI0gh4bG8",
+           "params": "ggMEgALjBA%3D%3D",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_PLAYLIST"
+            }
+           }
+          }
+         }
+        }
+       }
+      ],
+      "itemSize": "COLLECTION_STYLE_ITEM_SIZE_MEDIUM",
+      "shelfId": "e03fb764-f315-4d88-8985-9e878a365c79"
+     }
+    }
+   ],
+   "continuations": [
+    {
+     "nextContinuationData": {
+      "continuation": "4qmFsgKhAhIMRkVtdXNpY19ob21lGpACQ0FsNnh3RkhUVkJMYVVwUFEzcEtaMFJYYjBWQ1EyNDRTMHBJYkRCWU0wSm9XakpXWm1NeU5XaGpTRTV2WWpOU1ptSllWbnBoVjA1bVkwZEdibHBXT1hsYVYyUndZakkxYUdKQ1NXWmFla1V6VDFoR05tTkhTakZTYW1oclRrVlJORTlHUWpGT01qVnZWMjVhUlZWSFdrOWlWWEJ2WW5odk1sUllWbnBoVjA1RllWaE9hbUl6V214amJteFJXVmRrYkZVeVZubGtiV3hxV2xNeFNGcFlVa2xpTWpGc1ZVZEdibHBSUVVKQlIxWjFRVUZHVmxWM1FVSldWazFCUVZGRlJDMXdla2gyVVd0RFEwRnY%3D"
+     }
+    }
+   ]
+  }
+ },
+ "maxAgeStoreSeconds": 0
+}

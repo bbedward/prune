@@ -1,0 +1,42 @@
+[package]
+name = "prune-lyrics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lyrics lookup (local files, disk cache, racing providers) and an optional Rune lyrics view. Ported from dux-go/lyrics."
+
+[features]
+default = []
+# The reusable Rune lyrics view (`prune_lyrics::ui`).
+ui = ["dep:rune", "dep:rune-kit"]
+
+[dependencies]
+prune-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+parking_lot = { workspace = true }
+futures-util = "0.3"
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+quick-xml = "0.37"
+yaml-rust2 = "0.10"
+flate2 = "1"
+base64 = "0.22"
+html-escape = "0.2"
+libc = "0.2"
+
+rune = { workspace = true, optional = true }
+rune-kit = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tempfile = "3"
+
+[[example]]
+name = "lyrics_demo"
+required-features = ["ui"]

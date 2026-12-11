@@ -1,0 +1,272 @@
+---
+import {
+  AudioLinesIcon,
+  CompassIcon,
+  HeartIcon,
+  HouseIcon,
+  LibraryIcon,
+  ListMusicIcon,
+  MicVocalIcon,
+  PauseIcon,
+  RepeatIcon,
+  SearchIcon,
+  ShuffleIcon,
+  SkipBackIcon,
+  SkipForwardIcon,
+  SlidersHorizontalIcon,
+  Volume2Icon,
+} from "lucide-react"
+
+/** A still picture of the player, drawn in HTML: made-up music, with gradients for covers. It
+ * follows the page between light and dark, as the app follows the system. */
+
+const art = {
+  harbor:
+    "radial-gradient(circle at 30% 32%, rgb(255 255 255 / 0.4) 0 17%, transparent 17.5%), linear-gradient(135deg, #f6a28c, #b14a7e)",
+  satellites:
+    "radial-gradient(circle at 70% 70%, rgb(255 255 255 / 0.22) 0 30%, transparent 30.5%), linear-gradient(160deg, #7dd3c0, #2f5d8a)",
+  market:
+    "linear-gradient(90deg, transparent 0 46%, rgb(0 0 0 / 0.14) 46% 54%, transparent 54%), linear-gradient(135deg, #f3d36b, #e0692f)",
+  bloom:
+    "radial-gradient(circle at 50% 110%, rgb(255 255 255 / 0.3) 0 45%, transparent 45.5%), linear-gradient(135deg, #c5b4f0, #5b3aa6)",
+  choir:
+    "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.14) 0 10px, transparent 10px 20px), linear-gradient(135deg, #9ad27a, #2e6b4f)",
+  dunes:
+    "radial-gradient(ellipse at 50% 120%, #e9b384 0 50%, transparent 50.5%), linear-gradient(180deg, #2b2d5c, #8a5a8c)",
+  tide: "linear-gradient(180deg, transparent 0 60%, rgb(255 255 255 / 0.2) 60% 62%, transparent 62%), linear-gradient(135deg, #8fb8f2, #3b3f9a)",
+  ember:
+    "radial-gradient(circle at 25% 75%, rgb(255 255 255 / 0.3) 0 12%, transparent 12.5%), linear-gradient(135deg, #f08a8a, #7a2340)",
+}
+
+const again = [
+  { title: "Low Light", artist: "Mira Vale", art: art.harbor },
+  { title: "Paper Satellites", artist: "The Low Tides", art: art.satellites },
+  { title: "Night Market", artist: "Okon & Fern", art: art.market },
+  { title: "Slow Bloom", artist: "Juniper Hall", art: art.bloom },
+  { title: "Static Choir", artist: "Arlo Kade", art: art.choir },
+]
+
+const picks = [
+  {
+    title: "Saltwater Radio",
+    artist: "Dune Theory",
+    time: "3:41",
+    art: art.dunes,
+  },
+  { title: "Undertow", artist: "The Low Tides", time: "4:12", art: art.tide },
+  { title: "Kindling", artist: "Ash & Ivory", time: "2:58", art: art.ember },
+  { title: "Lanterns", artist: "Okon & Fern", time: "3:20", art: art.market },
+  { title: "Paper Boats", artist: "Mira Vale", time: "3:05", art: art.bloom },
+  { title: "Overpass", artist: "Arlo Kade", time: "4:47", art: art.choir },
+]
+
+const playlists = [
+  "Liked music",
+  "Late night drive",
+  "Sunday kitchen",
+  "Focus, no words",
+  "Running at six",
+]
+
+const lyrics = [
+  { line: "Harbour lights are folding into the tide", at: "past" },
+  { line: "Every ship I know is sleeping tonight", at: "past" },
+  { line: "And I keep the radio low", at: "now" },
+  { line: "So the morning won't know", at: "next" },
+  { line: "How long I waited by the glass", at: "next" },
+  { line: "Counting boats that never pass", at: "next" },
+  { line: "Hold the light, hold the light", at: "next" },
+]
+---
+
+<div class="@container w-full">
+  <div class="h-[calc(680px*var(--demo-scale))] [--demo-scale:var(--demo-fit,min(1,tan(atan2(100cqw,1200px))))]">
+    <div
+      class="player relative flex h-[680px] w-[1200px] origin-top-left scale-(--demo-scale) flex-col overflow-hidden rounded-xl bg-(--p-bg) text-left text-[13px] text-(--p-fg) select-none"
+      aria-label="The Prune player, playing Low Light by Mira Vale with its lyrics"
+      role="img"
+    >
+      <div class="flex min-h-0 flex-1">
+        <aside class="flex w-[232px] shrink-0 flex-col border-r border-(--p-border) bg-(--p-side) px-3 pt-4">
+          <div class="flex gap-2 px-2 pb-5">
+            <span class="size-3 rounded-full bg-[#ff5f57]"></span>
+            <span class="size-3 rounded-full bg-[#febc2e]"></span>
+            <span class="size-3 rounded-full bg-[#28c840]"></span>
+          </div>
+          <div class="flex h-8 items-center gap-2 rounded-lg bg-(--p-field) px-2.5 text-(--p-muted)">
+            <SearchIcon className="size-3.5" strokeWidth={2} />
+            Search
+          </div>
+          <nav class="mt-4 flex flex-col gap-0.5 font-medium">
+            <span class="flex h-8 items-center gap-2.5 rounded-lg bg-(--p-hover) px-2.5">
+              <HouseIcon className="size-4" strokeWidth={1.75} /> Home
+            </span>
+            <span class="flex h-8 items-center gap-2.5 px-2.5 text-(--p-muted)">
+              <CompassIcon className="size-4" strokeWidth={1.75} /> Explore
+            </span>
+            <span class="flex h-8 items-center gap-2.5 px-2.5 text-(--p-muted)">
+              <LibraryIcon className="size-4" strokeWidth={1.75} /> Library
+            </span>
+          </nav>
+          <p class="mt-6 px-2.5 text-[11px] font-medium tracking-wide text-(--p-muted) uppercase">
+            Playlists
+          </p>
+          <div class="mt-1.5 flex flex-col gap-0.5">
+            {playlists.map((name) => (
+              <span class="flex h-8 items-center gap-2.5 px-2.5 text-(--p-muted)">
+                <ListMusicIcon className="size-4" strokeWidth={1.75} />
+                {name}
+              </span>
+            ))}
+          </div>
+        </aside>
+
+        <main class="min-w-0 flex-1 overflow-hidden px-8 pt-7">
+          <p class="text-[22px] font-semibold tracking-tight">Good evening</p>
+          <p class="mt-6 text-[15px] font-semibold">Listen again</p>
+          <div class="mt-3 grid grid-cols-5 gap-4">
+            {again.map((album, index) => (
+              <div>
+                <div
+                  class:list={[
+                    "aspect-square rounded-lg",
+                    index === 0 &&
+                      "ring-2 ring-(--p-accent) ring-offset-2 ring-offset-(--p-bg)",
+                  ]}
+                  style={{ background: album.art }}
+                />
+                <p class="mt-2 truncate font-medium">{album.title}</p>
+                <p class="truncate text-(--p-muted)">{album.artist}</p>
+              </div>
+            ))}
+          </div>
+          <p class="mt-7 text-[15px] font-semibold">Quick picks</p>
+          <div class="mt-2 grid grid-cols-2 gap-x-6">
+            {picks.map((song) => (
+              <div class="flex h-14 items-center gap-3 border-b border-(--p-border)">
+                <div
+                  class="size-10 shrink-0 rounded-md"
+                  style={{ background: song.art }}
+                />
+                <div class="min-w-0 flex-1">
+                  <p class="truncate font-medium">{song.title}</p>
+                  <p class="truncate text-(--p-muted)">{song.artist}</p>
+                </div>
+                <span class="text-(--p-muted) tabular-nums">{song.time}</span>
+              </div>
+            ))}
+          </div>
+        </main>
+
+        <aside class="flex w-[300px] shrink-0 flex-col border-l border-(--p-border) px-6 pt-7">
+          <div class="flex items-center justify-between">
+            <p class="text-[15px] font-semibold">Lyrics</p>
+            <span class="rounded-full border border-(--p-border) px-2 py-0.5 text-[11px] text-(--p-muted)">
+              Synced
+            </span>
+          </div>
+          <div class="mt-6 flex flex-col gap-4 text-[17px] leading-snug font-semibold">
+            {lyrics.map(({ line, at }) => (
+              <p
+                class:list={[
+                  at === "past" && "text-(--p-faint)",
+                  at === "now" && "text-(--p-fg)",
+                  at === "next" && "text-(--p-muted)",
+                ]}
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        </aside>
+      </div>
+
+      <footer class="flex h-[84px] shrink-0 items-center gap-4 border-t border-(--p-border) bg-(--p-side) px-5">
+        <div class="flex w-[300px] items-center gap-3">
+          <div
+            class="size-12 shrink-0 rounded-md"
+            style={{ background: art.harbor }}
+          ></div>
+          <div class="min-w-0">
+            <p class="truncate font-medium">Low Light</p>
+            <p class="truncate text-(--p-muted)">Mira Vale · Glass Harbour</p>
+          </div>
+          <HeartIcon className="ml-2 size-4 shrink-0 fill-(--p-accent) text-(--p-accent)" />
+        </div>
+        <div class="flex flex-1 flex-col items-center gap-1.5">
+          <div class="flex items-center gap-5 text-(--p-muted)">
+            <ShuffleIcon className="size-4" strokeWidth={1.75} />
+            <SkipBackIcon
+              className="size-4.5 fill-current text-(--p-fg)"
+              strokeWidth={1.75}
+            />
+            <span class="flex size-9 items-center justify-center rounded-full bg-(--p-fg) text-(--p-bg)">
+              <PauseIcon className="size-4 fill-current" strokeWidth={1.75} />
+            </span>
+            <SkipForwardIcon
+              className="size-4.5 fill-current text-(--p-fg)"
+              strokeWidth={1.75}
+            />
+            <RepeatIcon className="size-4" strokeWidth={1.75} />
+          </div>
+          <div class="flex w-full max-w-[460px] items-center gap-2.5 text-[11px] text-(--p-muted) tabular-nums">
+            1:42
+            <div class="h-1 flex-1 rounded-full bg-(--p-track)">
+              <div class="h-full w-[43%] rounded-full bg-(--p-accent)"></div>
+            </div>
+            3:58
+          </div>
+        </div>
+        <div class="flex w-[300px] items-center justify-end gap-4 text-(--p-muted)">
+          <MicVocalIcon
+            className="size-4 text-(--p-accent)"
+            strokeWidth={1.75}
+          />
+          <SlidersHorizontalIcon className="size-4" strokeWidth={1.75} />
+          <AudioLinesIcon className="size-4" strokeWidth={1.75} />
+          <Volume2Icon className="size-4" strokeWidth={1.75} />
+          <div class="h-1 w-20 rounded-full bg-(--p-track)">
+            <div class="h-full w-[70%] rounded-full bg-(--p-fg)"></div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<style>
+  .player {
+    --p-bg: #ffffff;
+    --p-side: #f7f6f9;
+    --p-field: #ecebf0;
+    --p-hover: #e9e7ee;
+    --p-fg: #111014;
+    --p-muted: #6f6c78;
+    --p-faint: #b9b6c2;
+    --p-border: #e7e5ec;
+    --p-track: #dddae4;
+    --p-accent: #6b2fa3;
+    box-shadow:
+      0 0 0 1px var(--color-border),
+      0 8px 24px
+        color-mix(
+          in srgb,
+          var(--shadow) calc(var(--opacity-shadow-stronger) * 100%),
+          transparent
+        );
+  }
+  @media (prefers-color-scheme: dark) {
+    .player {
+      --p-bg: #121115;
+      --p-side: #18171c;
+      --p-field: #24222a;
+      --p-hover: #26242c;
+      --p-fg: #f4f3f6;
+      --p-muted: #9a97a3;
+      --p-faint: #4f4c57;
+      --p-border: #2a2830;
+      --p-track: #34313b;
+      --p-accent: #b48ae0;
+    }
+  }
+</style>

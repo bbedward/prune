@@ -1,0 +1,30 @@
+[package]
+name = "prune"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rune = { workspace = true }
+rune-kit = { workspace = true }
+prune-core = { workspace = true }
+prune-player = { workspace = true }
+prune-ytm = { workspace = true }
+prune-resolve = { workspace = true }
+prune-session = { workspace = true }
+prune-plugins = { workspace = true }
+prune-audio = { workspace = true }
+prune-update = { workspace = true }
+prune-lyrics = { workspace = true, features = ["ui"] }
+rune-core = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
+serde_json = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+futures-util = "0.3"
+
+[build-dependencies]
+winresource = "0.1"

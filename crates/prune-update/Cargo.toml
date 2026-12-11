@@ -1,0 +1,19 @@
+[package]
+name = "prune-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Prune's self-updater: finds the latest GitHub release, downloads it, checks its Ed25519 signature and puts it in place."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+reqwest = { workspace = true, features = ["blocking"] }
+crossbeam-channel = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+ring = "0.17"
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+zip = { version = "2.6", default-features = false, features = ["deflate"] }

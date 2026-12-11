@@ -1,0 +1,40 @@
+[package]
+name = "prune-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "OS media sessions for Prune: MPRIS (Linux), Now Playing (macOS), SMTC (Windows)."
+
+[dependencies]
+prune-core = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+# Cover art downloads (Windows lets SMTC fetch the https thumbnail itself).
+[target.'cfg(not(windows))'.dependencies]
+reqwest = { workspace = true, features = ["blocking"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSData", "NSDictionary", "NSGeometry", "NSObject", "NSString", "NSValue", "NSThread", "block2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSImage", "objc2-core-foundation"] }
+objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "MPNowPlayingInfoCenter", "MPRemoteCommandCenter", "MPRemoteCommand", "MPRemoteCommandEvent", "MPMediaItem", "MPMediaEntity", "MPRemoteControlTypes", "objc2-core-foundation"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Foundation", "Foundation_Collections", "Media", "Media_Playback", "Storage_Streams", "Win32_Foundation", "Win32_System_WinRT"] }
+windows-core = "0.62"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+dispatch2 = "0.3"
+objc2-foundation = { version = "0.3", features = ["NSDictionary", "NSString", "NSData", "NSObject", "NSValue"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFRunLoop", "CFString"] }

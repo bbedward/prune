@@ -1,0 +1,25 @@
+{
+ "_comment": "Hand-written from ytmusicapi's get_account_info paths (no signed-in cookies were available to capture a real one).",
+ "actions": [
+  {
+   "openPopupAction": {
+    "popup": {
+     "multiPageMenuRenderer": {
+      "header": {
+       "activeAccountHeaderRenderer": {
+        "accountName": {"runs": [{"text": "Test User"}]},
+        "accountPhoto": {"thumbnails": [
+         {"url": "https://yt3.ggpht.com/a/photo=s48-c-k-c0x00ffffff-no-rj", "width": 48, "height": 48},
+         {"url": "https://yt3.ggpht.com/a/photo=s88-c-k-c0x00ffffff-no-rj", "width": 88, "height": 88}
+        ]},
+        "channelHandle": {"runs": [{"text": "@testuser"}]}
+       }
+      },
+      "sections": []
+     }
+    },
+    "popupType": "DROPDOWN"
+   }
+  }
+ ]
+}

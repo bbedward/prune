@@ -1,0 +1,70 @@
+---
+import Article from "@/layouts/article.astro"
+import { GITHUB_URL, ISSUES_URL } from "@/lib/links"
+---
+
+<Article title="Privacy">
+  <p>
+    Prune is an app on your computer. There is no Prune account and no Prune
+    server: what it knows stays on your machine, and this page says what that is
+    and who it talks to.
+  </p>
+
+  <h2>What stays on your computer</h2>
+  <ul>
+    <li>
+      <strong>Your sign-in:</strong> the YouTube Music session you sign in with,
+      kept in your user's settings so you stay signed in.
+    </li>
+    <li>
+      <strong>Your settings:</strong> the plugins you turn on and their
+      settings, including the tokens of the services you connect (Last.fm,
+      ListenBrainz).
+    </li>
+    <li>
+      <strong>Caches:</strong> lyrics, cover art and stream addresses, so a song
+      you play again starts sooner. Removing the app's data folder removes them.
+    </li>
+    <li>
+      <strong>Helpers:</strong> Prune downloads yt-dlp, and a JavaScript runtime
+      if your computer has none, to find a song's audio. They are kept in the
+      app's data folder and updated from their own releases.
+    </li>
+  </ul>
+
+  <h2>Who it talks to</h2>
+  <ul>
+    <li>
+      <strong>YouTube Music,</strong> for your library, search, lyrics and the
+      music itself, as your account.
+    </li>
+    <li>
+      <strong>GitHub,</strong> where Prune and yt-dlp are released, to check for
+      updates and download them. Updates are installed only when they are signed
+      with Prune's key.
+    </li>
+    <li>
+      <strong>The services you turn on,</strong> and only those: Discord on your
+      computer, Last.fm, ListenBrainz, SponsorBlock, LRCLib and Genius. Each
+      gets what its plugin needs, such as the song you are playing.
+    </li>
+  </ul>
+
+  <h2>What we don't</h2>
+  <ul>
+    <li>
+      <strong>Telemetry.</strong> Prune sends no analytics, crash reports or
+      usage data to anyone.
+    </li>
+    <li>
+      <strong>This site</strong> is a set of static pages. It has no analytics
+      and sets no cookies. The install commands download Prune from GitHub.
+    </li>
+  </ul>
+
+  <h2>Questions</h2>
+  <p>
+    Ask on the <a href={ISSUES_URL}>issue tracker</a>. You can check all of this
+    in the <a href={GITHUB_URL}>source</a>.
+  </p>
+</Article>

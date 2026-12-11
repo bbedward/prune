@@ -1,0 +1,21 @@
+[package]
+name = "prune-ytm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "YouTube Music API client for Prune: a small InnerTube client and parsers."
+
+[dependencies]
+prune-core = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+parking_lot = { workspace = true }
+sha1 = "0.10"
+
+[dev-dependencies]
+tokio = { workspace = true }
+tempfile = "3"

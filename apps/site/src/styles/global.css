@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+
+/* Black and white, following the system's appearance. The plum's purple is the one colour. */
+@theme {
+  --font-sans: "DM Sans Variable", sans-serif;
+  --color-background: #fff;
+  --color-foreground: #000;
+  --color-muted: #f2f2f2;
+  --color-muted-foreground: #6b6b6b;
+  --color-border: #e6e6e6;
+  --color-plum: #6b2fa3;
+  /* A menu's shadow, of the apps' size and colour. */
+  --shadow-popover: 0 4px 12px
+    color-mix(
+      in srgb,
+      var(--shadow) calc(var(--opacity-shadow) * 100%),
+      transparent
+    );
+}
+
+:root {
+  --shadow: #0f1a24;
+  --opacity-shadow: 0.1;
+  --opacity-shadow-stronger: 0.16;
+  --opacity-disabled: 0.4;
+  --opacity-color-tint-stronger: 0.24;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #000;
+    --color-foreground: #fff;
+    --color-muted: #1a1a1a;
+    --color-muted-foreground: #999;
+    --color-border: #262626;
+    --color-plum: #b48ae0;
+    --shadow: #04080c;
+    --opacity-shadow: 0.25;
+    --opacity-shadow-stronger: 0.4;
+    --opacity-color-tint-stronger: 0.18;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  * {
+    @apply border-border;
+  }
+}
+
+@layer components {
+  .article {
+    @apply text-muted-foreground;
+  }
+  .article h1 {
+    @apply text-3xl font-medium tracking-tight text-foreground;
+  }
+  .article h2 {
+    @apply mt-10 text-lg font-medium tracking-tight text-foreground;
+  }
+  .article p,
+  .article ul {
+    @apply mt-4 leading-relaxed;
+  }
+  .article ul {
+    @apply flex list-disc flex-col gap-2 pl-5;
+  }
+  .article strong {
+    @apply font-medium text-foreground;
+  }
+  .article a {
+    @apply text-foreground underline underline-offset-4;
+  }
+  .article code {
+    @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.875em] text-foreground;
+  }
+}

@@ -1,0 +1,380 @@
+#!/bin/sh
+# Installs Prune for this user, on a Mac or on Linux:
+#
+#   curl -fsSL https://prune.eat/install | sh
+#
+# /linux and /mac serve the same script. On a Mac, Prune.app goes to /Applications, or to
+# ~/Applications when that isn't writable. On Linux, the AppImage goes to ~/.local/bin/prune, with
+# a .desktop file and an icon, on any distribution; it says which libraries are missing and how
+# to install them. Either way Prune updates itself from then on.
+#
+# PRUNE_DOWNLOAD_URL downloads Prune from another place than the latest release, and
+# PRUNE_APPLICATIONS puts Prune.app in another folder than /Applications.
+# PRUNE_INSTALL_DENO=1 installs Deno without asking when there is no JavaScript runtime, and
+# PRUNE_INSTALL_DENO=0 never does. PRUNE_NO_OPEN=1 doesn't open Prune once it is installed.
+set -eu
+
+DOWNLOAD_URL="${PRUNE_DOWNLOAD_URL:-https://github.com/bbedward/prune/releases/latest/download}"
+
+fail() {
+    echo "prune: $1" >&2
+    exit 1
+}
+
+say() {
+    echo "$1" >&2
+}
+
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        curl -fSL --progress-bar "$1" -o "$2"
+        return
+    fi
+    command -v wget >/dev/null 2>&1 || fail "curl or wget is needed"
+    wget -qO "$2" "$1"
+}
+
+# Asks a yes or no question on the terminal, also when this script is piped into sh. No terminal
+# answers no.
+ask() {
+    [ -r /dev/tty ] && [ -w /dev/tty ] || return 1
+    printf '%s [Y/n] ' "$1" >/dev/tty
+    read -r answer </dev/tty || return 1
+    case "$answer" in
+        "" | y | Y | yes | YES | Yes) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# The release file for this machine. A Mac running this shell under Rosetta is an Apple
+# silicon Mac all the same.
+asset_for() {
+    system="$1"
+    machine="$2"
+    case "$system-$machine" in
+        Darwin-arm64 | Darwin-aarch64) echo Prune-macos-arm64.zip ;;
+        Darwin-x86_64)
+            if [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then
+                echo Prune-macos-arm64.zip
+            else
+                echo Prune-macos-x86_64.zip
+            fi
+            ;;
+        Linux-x86_64 | Linux-amd64) echo Prune-linux-x86_64.AppImage ;;
+        Linux-aarch64 | Linux-arm64) echo Prune-linux-aarch64.AppImage ;;
+        Linux-*) fail "there is no Linux build for $machine; Prune runs on x86_64 and aarch64" ;;
+        MINGW* | MSYS* | CYGWIN* | Windows_NT-*) fail "on Windows, run this in PowerShell: irm https://prune.eat/install.ps1 | iex" ;;
+        *) fail "unsupported machine: $system $machine" ;;
+    esac
+}
+
+# yt-dlp, which Prune downloads itself, needs a JavaScript runtime to read YouTube's pages.
+# Prune looks for one on the PATH and in the folders below.
+has_js_runtime() {
+    for name in deno bun node qjs; do
+        command -v "$name" >/dev/null 2>&1 && return 0
+        for dir in "$HOME/.deno/bin" "$HOME/.bun/bin" "$HOME/.local/bin" "$HOME/.volta/bin"; do
+            [ -x "$dir/$name" ] && return 0
+        done
+    done
+    return 1
+}
+
+js_runtime() {
+    has_js_runtime && return 0
+    say ""
+    say "Prune plays music through yt-dlp, which needs a JavaScript runtime: Deno, Node, Bun or"
+    say "QuickJS. None was found."
+    case "${PRUNE_INSTALL_DENO:-ask}" in
+        1) ;;
+        0) say "Install one before you play anything, for example Deno: curl -fsSL https://deno.land/install.sh | sh"; return 0 ;;
+        *)
+            if ! ask "Install Deno into ~/.deno with its official installer?"; then
+                say "Install one before you play anything, for example Deno: curl -fsSL https://deno.land/install.sh | sh"
+                return 0
+            fi
+            ;;
+    esac
+    if ! command -v unzip >/dev/null 2>&1 && ! command -v 7z >/dev/null 2>&1; then
+        say "Deno's installer needs unzip. Install unzip, then: curl -fsSL https://deno.land/install.sh | sh"
+        return 0
+    fi
+    say "Installing Deno…"
+    download https://deno.land/install.sh "$tmp/deno-install.sh" || { say "Deno's installer couldn't be downloaded."; return 0; }
+    # Prune finds Deno in ~/.deno/bin, so the shell's PATH is left as it is.
+    if sh "$tmp/deno-install.sh" -y --no-modify-path >"$tmp/deno.log" 2>&1; then
+        say "Deno is installed in ~/.deno."
+    else
+        cat "$tmp/deno.log" >&2
+        say "Deno's installer failed; install Deno, Node, Bun or QuickJS yourself."
+    fi
+}
+
+install_macos() {
+    asset="$1"
+    say "Downloading Prune…"
+    download "$DOWNLOAD_URL/$asset" "$tmp/prune.zip" || fail "the download failed"
+    mkdir "$tmp/unzipped"
+    ditto -x -k "$tmp/prune.zip" "$tmp/unzipped" 2>/dev/null || unzip -q "$tmp/prune.zip" -d "$tmp/unzipped" ||
+        fail "the download isn't a zip"
+    [ -d "$tmp/unzipped/Prune.app" ] || fail "the download isn't a copy of Prune"
+    # curl doesn't quarantine what it downloads, but a proxy or a copied zip might.
+    xattr -dr com.apple.quarantine "$tmp/unzipped/Prune.app" 2>/dev/null || true
+
+    apps="${PRUNE_APPLICATIONS:-/Applications}"
+    if [ ! -w "$apps" ]; then
+        apps="$HOME/Applications"
+        mkdir -p "$apps"
+    fi
+    app="$apps/Prune.app"
+
+    if pgrep -xq prune 2>/dev/null; then
+        say "Quitting Prune…"
+        osascript -e 'tell application id "eat.prune.Prune" to quit' >/dev/null 2>&1 || true
+        sleep 2
+    fi
+    # Moved in beside the old copy, then swapped, so Prune.app is never half there.
+    rm -rf "$apps/.Prune.app.new" "$apps/.Prune.app.old"
+    mv "$tmp/unzipped/Prune.app" "$apps/.Prune.app.new"
+    [ -d "$app" ] && mv "$app" "$apps/.Prune.app.old"
+    mv "$apps/.Prune.app.new" "$app"
+    rm -rf "$apps/.Prune.app.old"
+
+    js_runtime
+    say ""
+    say "Prune is installed in $app. It updates itself."
+    if [ "${PRUNE_NO_OPEN:-0}" != 1 ]; then
+        open "$app" || true
+    fi
+}
+
+# Whether a shared library can be loaded, by ldconfig's cache or in the usual folders.
+has_lib() {
+    if command -v ldconfig >/dev/null 2>&1 || [ -x /sbin/ldconfig ]; then
+        if { ldconfig -p 2>/dev/null || /sbin/ldconfig -p 2>/dev/null; } | grep -q "$1"; then
+            return 0
+        fi
+    fi
+    for dir in /usr/lib /usr/lib64 /lib /lib64 /usr/local/lib /usr/lib/x86_64-linux-gnu \
+        /usr/lib/aarch64-linux-gnu /run/current-system/sw/lib; do
+        [ -e "$dir/$1" ] && return 0
+    done
+    return 1
+}
+
+# The distribution's package manager, from /etc/os-release.
+package_manager() {
+    ids=""
+    if [ -r /etc/os-release ]; then
+        # shellcheck disable=SC1091
+        ids="$(. /etc/os-release && echo "${ID:-} ${ID_LIKE:-}")"
+    fi
+    for id in $ids; do
+        case "$id" in
+            debian | ubuntu) echo apt; return ;;
+            fedora | rhel | centos) echo dnf; return ;;
+            arch) echo pacman; return ;;
+            opensuse* | suse | sles) echo zypper; return ;;
+            alpine) echo apk; return ;;
+        esac
+    done
+    for tool in apt dnf pacman zypper apk; do
+        command -v "$tool" >/dev/null 2>&1 && { echo "$tool"; return; }
+    done
+    echo unknown
+}
+
+# The package that has a library, by package manager.
+package_for() {
+    case "$1:$2" in
+        apt:libxkbcommon.so.0) echo libxkbcommon0 ;;
+        apt:libxkbcommon-x11.so.0) echo libxkbcommon-x11-0 ;;
+        apt:libwayland-client.so.0) echo libwayland-client0 ;;
+        apt:libvulkan.so.1) echo libvulkan1 mesa-vulkan-drivers ;;
+        apt:libpulse-simple.so.0) echo libpulse0 ;;
+        apt:fusermount) echo fuse3 ;;
+        apt:libfontconfig.so.1) echo libfontconfig1 ;;
+        dnf:libxkbcommon.so.0) echo libxkbcommon ;;
+        dnf:libxkbcommon-x11.so.0) echo libxkbcommon-x11 ;;
+        dnf:libwayland-client.so.0) echo libwayland-client ;;
+        dnf:libvulkan.so.1) echo vulkan-loader mesa-vulkan-drivers ;;
+        dnf:libpulse-simple.so.0) echo pulseaudio-libs ;;
+        dnf:fusermount) echo fuse3 ;;
+        dnf:libfontconfig.so.1) echo fontconfig ;;
+        pacman:libxkbcommon.so.0) echo libxkbcommon ;;
+        pacman:libxkbcommon-x11.so.0) echo libxkbcommon-x11 ;;
+        pacman:libwayland-client.so.0) echo wayland ;;
+        pacman:libvulkan.so.1) echo vulkan-icd-loader ;;
+        pacman:libpulse-simple.so.0) echo libpulse ;;
+        pacman:fusermount) echo fuse3 ;;
+        pacman:libfontconfig.so.1) echo fontconfig ;;
+        zypper:libxkbcommon.so.0) echo libxkbcommon0 ;;
+        zypper:libxkbcommon-x11.so.0) echo libxkbcommon-x11-0 ;;
+        zypper:libwayland-client.so.0) echo libwayland-client0 ;;
+        zypper:libvulkan.so.1) echo libvulkan1 ;;
+        zypper:libpulse-simple.so.0) echo libpulse0 ;;
+        zypper:fusermount) echo fuse3 ;;
+        zypper:libfontconfig.so.1) echo fontconfig ;;
+        apk:libxkbcommon.so.0) echo libxkbcommon ;;
+        apk:libxkbcommon-x11.so.0) echo libxkbcommon-x11 ;;
+        apk:libwayland-client.so.0) echo wayland-libs-client ;;
+        apk:libvulkan.so.1) echo vulkan-loader mesa-vulkan-swrast ;;
+        apk:libpulse-simple.so.0) echo libpulse ;;
+        apk:fusermount) echo fuse3 ;;
+        apk:libfontconfig.so.1) echo fontconfig ;;
+        *) echo "$2" ;;
+    esac
+}
+
+install_command() {
+    case "$1" in
+        apt) echo "sudo apt install" ;;
+        dnf) echo "sudo dnf install" ;;
+        pacman) echo "sudo pacman -S" ;;
+        zypper) echo "sudo zypper install" ;;
+        apk) echo "sudo apk add" ;;
+        *) echo "" ;;
+    esac
+}
+
+# Whether this machine can mount the AppImage. Without FUSE it is unpacked on every start
+# instead, which works the same but starts slower.
+has_fuse() {
+    [ -e /dev/fuse ] || return 1
+    command -v fusermount3 >/dev/null 2>&1 || command -v fusermount >/dev/null 2>&1
+}
+
+# Says what Prune needs from the system that isn't there. Rune, its UI, loads libxkbcommon,
+# libwayland-client (or X11) and fontconfig itself; the GPU's Vulkan driver is used when there is
+# one, and the sound goes out through PulseAudio (PipeWire's too) or ALSA.
+check_linux() {
+    missing=""
+    if ! has_lib libxkbcommon.so.0; then
+        missing="$missing libxkbcommon.so.0"
+    fi
+    if ! has_lib libwayland-client.so.0 && ! has_lib libX11.so.6; then
+        missing="$missing libwayland-client.so.0"
+    fi
+    if [ -n "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ] && ! has_lib libxkbcommon-x11.so.0; then
+        missing="$missing libxkbcommon-x11.so.0"
+    fi
+    if ! has_lib libfontconfig.so.1; then
+        missing="$missing libfontconfig.so.1"
+    fi
+    if ! has_lib libpulse-simple.so.0 && ! has_lib libasound.so.2; then
+        missing="$missing libpulse-simple.so.0"
+    fi
+    optional=""
+    if ! has_lib libvulkan.so.1; then
+        optional="$optional libvulkan.so.1"
+    fi
+    fuse=1
+    if ! has_fuse; then
+        fuse=0
+        optional="$optional fusermount"
+    fi
+    if [ -e /lib/ld-musl-x86_64.so.1 ] || [ -e /lib/ld-musl-aarch64.so.1 ]; then
+        if ! [ -e /lib64/ld-linux-x86-64.so.2 ] && ! [ -e /lib/ld-linux-aarch64.so.1 ]; then
+            say "This system uses musl. Prune is built for glibc: install gcompat (sudo apk add gcompat) for it to start."
+        fi
+    fi
+
+    manager="$(package_manager)"
+    packages=""
+    for lib in $missing; do
+        packages="$packages $(package_for "$manager" "$lib")"
+    done
+    if [ -n "$packages" ]; then
+        say ""
+        say "Prune needs libraries this system doesn't have:$missing"
+        if [ "$manager" = unknown ]; then
+            say "Install the packages that have them from your distribution."
+        else
+            say "Install them with: $(install_command "$manager")$packages"
+        fi
+    fi
+    packages=""
+    for lib in $optional; do
+        packages="$packages $(package_for "$manager" "$lib")"
+    done
+    if [ -n "$packages" ]; then
+        say ""
+        [ "$fuse" = 0 ] && say "There is no FUSE, so Prune unpacks itself each time it starts, which is slower."
+        case "$optional" in
+            *libvulkan*) say "There is no Vulkan driver, so Prune draws on the CPU." ;;
+        esac
+        [ "$manager" = unknown ] || say "For the best of it: $(install_command "$manager")$packages"
+    fi
+}
+
+install_linux() {
+    asset="$1"
+    app="$HOME/.local/bin/prune"
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+    say "Downloading Prune…"
+    download "$DOWNLOAD_URL/$asset" "$tmp/prune" || fail "the download failed"
+    chmod +x "$tmp/prune"
+    # Unpacking needs no FUSE.
+    (cd "$tmp" && ./prune --appimage-extract prune.png >/dev/null 2>&1) || true
+
+    # Put in place in one step, so a running Prune is replaced, not overwritten.
+    mkdir -p "$(dirname "$app")"
+    cp "$tmp/prune" "$app.new"
+    chmod 755 "$app.new"
+    mv -f "$app.new" "$app"
+
+    if [ -f "$tmp/squashfs-root/prune.png" ]; then
+        mkdir -p "$data/icons/hicolor/256x256/apps"
+        cp "$tmp/squashfs-root/prune.png" "$data/icons/hicolor/256x256/apps/prune.png"
+    fi
+
+    check_linux
+    exec_line="\"$app\" %U"
+    if [ "$fuse" = 0 ]; then
+        exec_line="env APPIMAGE_EXTRACT_AND_RUN=1 \"$app\" %U"
+    fi
+    mkdir -p "$data/applications"
+    cat >"$data/applications/prune.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=Prune
+GenericName=Music Player
+Comment=YouTube Music as a real app
+Exec=$exec_line
+Icon=prune
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=YouTube;Music;Player;Lyrics;
+StartupWMClass=prune
+DESKTOP
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$data/applications" >/dev/null 2>&1 || true
+    fi
+
+    js_runtime
+    say ""
+    say "Prune is installed. Open it from your apps, or run $app. It updates itself."
+    case ":$PATH:" in
+        *":$HOME/.local/bin:"*) ;;
+        *) say "To run prune from a terminal, add ~/.local/bin to your PATH." ;;
+    esac
+}
+
+main() {
+    system="$(uname -s)"
+    asset="$(asset_for "$system" "$(uname -m)")"
+
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+
+    case "$system" in
+        Darwin) install_macos "$asset" ;;
+        *) install_linux "$asset" ;;
+    esac
+}
+
+# Sourced by the tests with PRUNE_INSTALL_TEST=1, to try its parts one at a time.
+if [ "${PRUNE_INSTALL_TEST:-0}" != 1 ]; then
+    main "$@"
+fi

@@ -1,0 +1,199 @@
+name: Release
+
+# On every push to main that touches the app: builds Prune for Macs (Apple silicon and Intel),
+# Linux (x86_64 and aarch64) and Windows (x86_64), signs latest.json with the update key and
+# publishes them together as a GitHub release. The version is the one scripts/release-version.sh
+# gives the commit. The install scripts on prune.eat download from the latest release, and
+# installed copies update themselves from its files, so their names never change.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - apps/site/**
+      - "**.md"
+      - .github/workflows/ci.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# The commit the updater reports, beside the version.
+env:
+  PRUNE_COMMIT: ${{ github.sha }}
+
+jobs:
+  # Signed with the Developer ID certificate and notarized when the Apple secrets are there;
+  # signed ad hoc otherwise, which macOS runs once the quarantine is gone (the installer does that).
+  macos:
+    strategy:
+      matrix:
+        arch: [arm64, x86_64]
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: scripts/release-version.sh
+
+      - name: Toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.arch }}
+
+      - name: Import the signing certificate
+        if: env.APPLE_CERTIFICATE != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          echo "PRUNE_SIGN_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+
+      - name: Build and sign the app
+        run: scripts/bundle-macos.sh ${{ matrix.arch }}
+
+      - name: Notarize the app
+        if: env.APPLE_CERTIFICATE != '' && env.APPLE_API_KEY != ''
+        run: |
+          scripts/notarize-macos.sh target/dist/Prune.app
+          rm target/dist/Prune-macos-${{ matrix.arch }}.zip
+          ditto -c -k --keepParent target/dist/Prune.app target/dist/Prune-macos-${{ matrix.arch }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: target/dist/Prune-macos-${{ matrix.arch }}.zip
+          retention-days: 1
+
+  # On Ubuntu 22.04, the oldest runner, so that the AppImage runs on systems with an older glibc too.
+  linux:
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: scripts/release-version.sh
+
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libxkbcommon-dev libwayland-dev libfontconfig-dev file
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-${{ matrix.arch }}
+
+      - name: Build the AppImage
+        run: scripts/bundle-linux.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: target/dist/Prune-linux-${{ matrix.arch }}.AppImage
+          retention-days: 1
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        shell: bash
+        run: scripts/release-version.sh
+
+      - name: Toolchain
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows-x86_64
+
+      - name: Build the app
+        shell: pwsh
+        run: scripts/bundle-windows.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x86_64
+          path: target/dist/Prune-windows-x86_64.zip
+          retention-days: 1
+
+  # One release with every file, or none: the install scripts download from the latest release, so
+  # it must never be missing a system's file.
+  publish:
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Version
+        run: echo "VERSION=$(scripts/release-version.sh)" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: release
+          merge-multiple: true
+
+      # Installed copies install only what this key signed. Its public half is PUBLIC_KEY in
+      # crates/prune-update/src/lib.rs.
+      - name: Sign latest.json
+        env:
+          PRUNE_UPDATE_KEY: ${{ secrets.PRUNE_UPDATE_KEY }}
+        run: scripts/sign-release.sh release "$VERSION" "$GITHUB_SHA"
+
+      - name: Check the files
+        run: |
+          for name in Prune-macos-arm64.zip Prune-macos-x86_64.zip Prune-linux-x86_64.AppImage \
+            Prune-linux-aarch64.AppImage Prune-windows-x86_64.zip latest.json; do
+            [ -s "release/$name" ] || { echo "release/$name is missing"; exit 1; }
+          done
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "v$VERSION" \
+            --generate-notes release/*

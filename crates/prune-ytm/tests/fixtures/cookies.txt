@@ -1,0 +1,9 @@
+# Netscape HTTP Cookie File
+# This is a generated file! Do not edit.
+
+.youtube.com	TRUE	/	TRUE	1800000000	SAPISID	sapi/sid
+#HttpOnly_.youtube.com	TRUE	/	TRUE	1800000000	__Secure-3PSID	sec3
+.youtube.com	TRUE	/	TRUE	1800000000	__Secure-3PAPISID	sapi/sid
+music.youtube.com	FALSE	/	TRUE	1800000000	LOGIN_INFO	login
+.google.com	TRUE	/	TRUE	1800000000	NID	google
+.youtube.com	TRUE	/	TRUE	1800000000	PREF	f6=40000000&tz=Europe.Paris

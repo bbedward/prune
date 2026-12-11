@@ -1,0 +1,52 @@
+//! A reusable Rune lyrics view: dux's `LyricsOverlay` / `LyricsLine` / `LyricsAccent` in Rune.
+//!
+//! - The active line is full size in its accent; the others rest smaller and dimmer.
+//! - Word-synced parts fill word by word with a soft leading edge (the `lyrics_fill` shader as an
+//!   element shader); duet voices take sides and colours, backing vocals are smaller.
+//! - The view keeps the active line centred: rows catch up one after another, nearest first, and
+//!   a seek further than a view scrolls on a spring. Scrolling pauses following until "Follow
+//!   playback"; clicking a line seeks to it.
+//! - Instrumental breaks show a wavy progress ring; plain lyrics, "No results",
+//!   "Instrumental" and "Unavailable" have their own states; the credit line links the source;
+//!   an optional menu picks another source.
+//!
+//! ## Wiring
+//!
+//! ```ignore
+//! struct App { lyrics: LyricsViewState, clock: PositionClock, .. }
+//!
+//! fn poll(s: &mut App, _: f64, tx: &mut Tx) -> bool {
+//!     // ..drain the hub; on a track change: s.lyrics.set_track(key, secs), then a lookup
+//!     // whose answer lands as s.lyrics.set_result(Ok(&result))..
+//!     s.lyrics.poll(&s.clock, tx)
+//! }
+//!
+//! fn view(s: &App, cx: &mut Cx<App>) -> El {
+//!     let mut layer = Vec::new();
+//!     let lyrics = LyricsView::new(|s: &mut App| &mut s.lyrics)
+//!         .on_seek(|s: &mut App, secs, _| s.seek(secs))
+//!         .build(&s.lyrics, &kit, &mut layer);
+//!     rune_kit::root(lyrics, layer)
+//! }
+//! ```
+//!
+//! ## Motion without rebuilds
+//!
+//! The view rebuilds only when something discrete changes: the centred line, a part starting or
+//! ending, a line's linger running out. [`LyricsViewState::poll`] asks for a wake at the next of
+//! those (`Tx::wake_at`). Between them, the word sweep moves through one `Live<f32>` edge per
+//! wrapped row, bound into the row's element shader and set from `poll` every frame from
+//! `PositionClock::now()`. The centred row's shader has its clock on while it sweeps, which keeps
+//! frames (and so `poll`) coming; paused, or on a line-synced line, the window rests.
+
+mod accent;
+mod hct;
+pub mod metrics;
+mod model;
+mod shaders;
+mod state;
+mod view;
+
+pub use accent::{Accents, Palette, quantize};
+pub use state::{LyricsStatus, LyricsViewOptions, LyricsViewState};
+pub use view::{FOLLOW_ICON, LyricsView, SOURCES_ICON, lyrics_view};
