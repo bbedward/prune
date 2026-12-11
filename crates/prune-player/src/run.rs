@@ -684,6 +684,29 @@ impl Run {
                     }
                     return;
                 };
+                // A track started from a bare id (a link, `--play`) gets its metadata from the radio,
+                // which leads with the seed.
+                for t in &tracks {
+                    let bare = self.queue.items().iter().any(|q| q.id == t.id && q.title.is_empty());
+                    if bare {
+                        let full = t.clone();
+                        if let Some(nt) = self.queue.update_track(&t.id, |q| {
+                            let like = q.like;
+                            *q = full.clone();
+                            q.like = like;
+                        }) {
+                            if self.current.as_ref().is_some_and(|c| c.track.id == nt.id) {
+                                self.current.as_mut().unwrap().track = nt.clone();
+                                let dur = self.hub.read(|s| s.duration).or(nt.duration);
+                                self.hub.update(|s| {
+                                    s.track = Some(nt.clone());
+                                    s.duration = dur;
+                                });
+                                self.hub.publish(PlayerEvent::TrackChanged(Some(nt)));
+                            }
+                        }
+                    }
+                }
                 let have: std::collections::HashSet<Arc<str>> = self.queue.items().iter().map(|t| t.id.clone()).collect();
                 let fresh: Vec<Arc<Track>> = tracks.into_iter().filter(|t| !have.contains(&t.id)).map(Arc::new).collect();
                 if fresh.is_empty() {
@@ -725,7 +748,16 @@ impl Run {
         }
         let engine = self.audio.clock();
         let published = self.hub.read(|s| s.clock);
-        let drifted = published.drift(&engine) > SEEK_DRIFT_THRESHOLD;
+        let drifted = if published.rate == 0.0 && engine.rate > 0.0 {
+            // Audio just became audible: the engine may have moved on by up to the time since our
+            // frozen sample. That's playback starting, not a jump.
+            let since = engine.at.saturating_duration_since(published.at).as_secs_f64() * engine.rate;
+            let ahead = engine.position - published.position;
+            ahead < -SEEK_DRIFT_THRESHOLD || ahead > since + SEEK_DRIFT_THRESHOLD
+        } else {
+            published.drift(&engine) > SEEK_DRIFT_THRESHOLD
+        };
+        let started_or_stopped = (published.rate == 0.0) != (engine.rate == 0.0);
         let moved = engine.rate != published.rate || engine.position != published.position;
         if !moved {
             return;
@@ -733,6 +765,10 @@ impl Run {
         self.hub.update(|s| s.clock = engine);
         if drifted {
             self.hub.publish(PlayerEvent::Seeked(engine.now()));
+        } else if started_or_stopped {
+            // The clock started or stopped moving: listeners that extrapolate (macOS Now
+            // Playing, MPRIS Rate) need the new rate, without a Seeked.
+            self.hub.publish(PlayerEvent::StatusChanged(self.status));
         }
         if self.status == PlaybackStatus::Playing && self.last_tick.elapsed() >= TICK - Duration::from_millis(20) {
             self.last_tick = std::time::Instant::now();

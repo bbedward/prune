@@ -63,6 +63,8 @@ pub struct App {
     pub cookies: TextEdit,
     pub scale: f32,
     pub mini: bool,
+    /// Plugin text fields being edited, by "plugin.key".
+    pub fields: HashMap<String, TextEdit>,
 }
 
 pub fn init() -> App {
@@ -89,6 +91,7 @@ pub fn init() -> App {
         cookies: TextEdit::new(""),
         scale: 2.0,
         mini: false,
+        fields: HashMap::new(),
     }
 }
 
@@ -188,6 +191,11 @@ impl App {
 
     pub fn toast(&mut self, s: impl Into<String>) {
         self.toast = Some((s.into(), Instant::now()));
+    }
+
+    pub fn field_initial(&self, _field: &str, id: &str, key: &str) -> TextEdit {
+        let v = self.sv.extras.plugins.as_ref().and_then(|r| r.lock().settings_for(id)).map(|p| p.str(key)).unwrap_or_default();
+        TextEdit::new(v)
     }
 
     pub fn current_lyrics(&self) -> Option<&Load<Option<Lyrics>>> {

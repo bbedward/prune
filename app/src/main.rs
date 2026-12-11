@@ -3,6 +3,9 @@
 mod actions;
 mod api;
 mod art;
+mod audio;
+mod builtin;
+mod host;
 mod demo;
 mod extras;
 mod extras_cookies;
@@ -30,6 +33,9 @@ fn setup(s: &mut App, waker: rune::Waker) {
     s.sv.hub.on_event(move || w());
     s.art = Some(art::Art::new(waker, inbox.clone(), s.sv.rt.clone()));
     s.inbox = Some(inbox.clone());
+    if let Some(h) = &s.sv.extras.host {
+        *h.inbox.lock() = Some(inbox.clone());
+    }
     s.rx = Some(rx);
     s.ensure_loaded();
     let api = s.sv.api.clone();
@@ -152,6 +158,17 @@ fn scene_playing(s: &mut App) {
     s.send(Command::PlayTracks { tracks, start: 0, source: prune_core::QueueSource::None });
 }
 
+/// A video id from an id, a watch URL or a youtu.be link.
+pub fn video_id_from(s: &str) -> Option<String> {
+    if let Some(i) = s.find("v=") {
+        return Some(s[i + 2..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect());
+    }
+    if let Some(i) = s.find("youtu.be/") {
+        return Some(s[i + 9..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect());
+    }
+    (s.len() == 11).then(|| s.to_owned())
+}
+
 fn main() {
     rune::prewarm_gpu();
     let demo = std::env::args().any(|a| a == "--demo")
@@ -160,6 +177,8 @@ fn main() {
     let settings = if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
     let hub = Hub::new();
     let data = prune_core::data_dir();
+    let mut live_resolver = None;
+    let mut live_ytm = None;
     let (api, resolve, catalog): (Arc<dyn api::Api>, Arc<dyn prune_player::Resolve>, Arc<dyn prune_player::Catalog>) = if demo {
         let api: Arc<dyn api::Api> = Arc::new(demo::DemoApi);
         (api.clone(), Arc::new(demo::DemoResolve), Arc::new(demo::ApiCatalog(api)))
@@ -179,20 +198,69 @@ fn main() {
             let _ = r2.ensure_ytdlp().await;
         });
         live::set_resolver(resolver.clone());
+        live_resolver = Some(resolver.clone());
+        live_ytm = Some(ytm.clone());
         (Arc::new(live::YtmApi(ytm.clone())), Arc::new(live::ResolveAdapter(resolver)), Arc::new(live::YtmCatalog(ytm)))
     };
+    let pitch = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let engine = if demo { None } else { prune_audio::Engine::new(prune_audio::EngineConfig::default()).ok() };
+    let audio_box: Box<dyn prune_player::Audio> = match &engine {
+        Some(e) => Box::new(audio::EngineAudio::new(e.clone(), pitch.clone())),
+        None => Box::new(demo::SilentAudio::new()),
+    };
+    let audio_host: Option<Arc<dyn prune_plugins::AudioHost>> = engine.clone().map(|e| Arc::new(audio::EngineHost::new(e, pitch.clone())) as Arc<dyn prune_plugins::AudioHost>);
     let player = prune_player::Player::spawn(prune_player::PlayerDeps {
         hub: hub.clone(),
-        audio: Box::new(demo::SilentAudio::new()),
+        audio: audio_box,
         resolve,
         catalog,
         runtime: rt.handle().clone(),
         settings: settings.clone(),
     });
     let _session = if demo { None } else { prune_session::start(hub.clone(), prune_session::SessionOptions::default()).ok() };
-    let extras = extras::Extras { player_options: Some(player.options_handle()) };
+    let host = Arc::new(host::AppHost {
+        rt: rt.handle().clone(),
+        http: reqwest::Client::builder().user_agent(format!("Prune/{VERSION}")).build().unwrap_or_default(),
+        audio: audio_host,
+        player: Arc::new(host::PlayerOpts { opts: player.options_handle(), settings: settings.clone() }),
+        api: api.clone(),
+        resolver: live_resolver,
+        ytm: live_ytm,
+        inbox: parking_lot::Mutex::new(None),
+    });
+    let mut plugins = builtin::all();
+    plugins.extend(prune_plugins::all());
+    let mut registry = prune_plugins::Registry::new(hub.clone(), settings.clone(), rt.handle().clone(), host.clone(), plugins);
+    if !demo {
+        registry.start_enabled();
+    }
+    let extras = extras::Extras {
+        player_options: Some(player.options_handle()),
+        plugins: Some(Arc::new(parking_lot::Mutex::new(registry))),
+        host: Some(host),
+    };
     let _ = SERVICES.set(Services { hub, settings: settings.clone(), rt: rt.handle().clone(), api, extras });
 
+    // `--play <video id or URL>` starts that track's radio at launch.
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--play") {
+        if let Some(id) = args.get(i + 1).and_then(|a| video_id_from(a)) {
+            let hub = SERVICES.get().unwrap().hub.clone();
+            hub.send(Command::PlayRadio(prune_core::Track::new(id, "")));
+        }
+    }
+    if std::env::var_os("PRUNE_LOG_EVENTS").is_some() {
+        let rx = SERVICES.get().unwrap().hub.subscribe();
+        let hub = SERVICES.get().unwrap().hub.clone();
+        std::thread::spawn(move || {
+            for e in rx {
+                match e {
+                    PlayerEvent::Tick(_) => {}
+                    other => eprintln!("[event] {other:?} pos={:.3}", hub.read(|s| s.clock.now())),
+                }
+            }
+        });
+    }
     let chrome = Chrome { full_size_content: true, traffic_lights: Some((16.0, 25.0)), drag_regions: true };
     rune::App::new(AppSpec {
         setup: Some(setup),

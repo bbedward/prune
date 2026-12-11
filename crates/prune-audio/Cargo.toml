@@ -3,6 +3,26 @@ name = "prune-audio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Prune's audio engine: HTTP range source, symphonia/opus decode, DSP chain, crossfade and gapless, played through Rune's AudioOutput."
 
 [dependencies]
 prune-core = { workspace = true }
+parking_lot = { workspace = true }
+crossbeam-channel = { workspace = true }
+thiserror = { workspace = true }
+# prune-core derives serde for Arc<str> but doesn't enable serde/rc itself; enabling it here lets
+# `cargo build -p prune-audio` build on its own.
+serde = { workspace = true, features = ["rc"] }
+tracing = { workspace = true }
+rune-media = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94", default-features = false }
+symphonia = { version = "0.5.5", default-features = false, features = ["mkv", "isomp4", "aac"] }
+opuscule = "0.2.2"
+rubato = "0.16"
+rustfft = "6"
+rtrb = "0.3"
+crossbeam-queue = "0.3"
+# native-tls, not rustls: ureq's rustls feature pulls webpki-roots (CDLA-Permissive-2.0).
+ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
+
+[dev-dependencies]
+tracing-subscriber = { workspace = true }
