@@ -1,5 +1,6 @@
 package eat.prune.android.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -8,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.DragInteraction
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CenterFocusStrong
@@ -42,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -49,7 +49,11 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -58,8 +62,13 @@ import androidx.compose.ui.unit.dp
 import eat.prune.android.core.LyricRow
 import eat.prune.android.core.Lyrics
 import eat.prune.android.core.LyricsTiming
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** The desktop's lyrics, on a phone: what isn't sung rests smaller and dimmer. */
 private const val INACTIVE_SCALE = 0.8f
@@ -138,8 +147,8 @@ private fun SyncedLyrics(lyrics: Lyrics, position: State<Double>, onSeek: (Doubl
         if (!following) {
             SmallFloatingActionButton(
                 onClick = { following = true },
-                containerColor = Palette.foreground,
-                contentColor = Palette.background,
+                containerColor = LocalAccent.current,
+                contentColor = Palette.onAccent,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(Space.l),
             ) { Icon(Icons.Rounded.CenterFocusStrong, "Follow playback") }
         }
@@ -191,7 +200,7 @@ private fun LineRow(row: LyricRow.Line, lyrics: Lyrics, position: State<Double>,
         Text(
             line.text,
             style = style,
-            color = Palette.foreground,
+            color = LocalAccent.current,
             textAlign = align,
             onTextLayout = { layout = it },
             modifier = Modifier
@@ -233,26 +242,76 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.eraseUnsung(text: T
     }
 }
 
-/** An instrumental break: three dots that fill as it passes. */
+/**
+ * An instrumental break: the desktop's ring (DCommon's `DCircularWavyProgress`), a wave that fills
+ * clockwise from the top as the break passes, drifting while it plays, then a gap and a flat track.
+ * In the accent while it is the current line, a faint grey otherwise.
+ */
 @Composable
 private fun BreakRow(row: LyricRow.Break, position: State<Double>, centred: Boolean) {
-    val alpha by animateFloatAsState(if (centred) 1f else 0.25f, tween(450), label = "break")
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Space.xl, vertical = Space.l).graphicsLayer { this.alpha = alpha },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        repeat(3) { dot ->
-            Box(
-                Modifier
-                    .size(12.dp)
-                    .drawWithContent {
-                        val progress = ((position.value - row.start) / (row.end - row.start)).coerceIn(0.0, 1.0)
-                        val share = (progress * 3 - dot).coerceIn(0.0, 1.0).toFloat()
-                        drawCircle(Palette.foreground.copy(alpha = 0.25f + 0.75f * share))
-                    }
-                    .background(Color.Transparent, CircleShape),
-            )
+    val accent = LocalAccent.current
+    val resting = Palette.foreground.copy(alpha = 0.4f)
+    val wave by animateColorAsState(if (centred) accent else resting, tween(450), label = "wave")
+    val track by animateColorAsState(if (centred) accent.copy(alpha = REST_ALPHA) else resting, tween(450), label = "track")
+    val scale by animateFloatAsState(if (centred) 1f else 0.8f, tween(450), label = "breakScale")
+    Box(
+        Modifier
+            .padding(horizontal = Space.xl, vertical = Space.s)
+            .size(RING_SIZE)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = TransformOrigin(0f, 0.5f)
+            }
+            .drawBehind {
+                val progress = ((position.value - row.start) / (row.end - row.start)).coerceIn(0.0, 1.0).toFloat()
+                // One turn of the wave a second, with the playback position: still while paused.
+                val phase = if (centred) (2 * PI * (position.value - floor(position.value))).toFloat() else 0f
+                drawRing(progress, phase, track, wave)
+            },
+    )
+}
+
+private val RING_SIZE = 34.dp
+
+/** The ring of [BreakRow] filling this scope's square, as the desktop's `shapes::ring`. */
+private fun DrawScope.drawRing(progress: Float, phase: Float, track: Color, wave: Color) {
+    val side = size.minDimension
+    val stroke = 4.dp.toPx()
+    val gap = 4.dp.toPx()
+    val centre = side / 2
+    val radius = (side - stroke) / 2
+    if (radius <= 0f) return
+    val tau = (2 * PI).toFloat()
+    val amplitude = if (progress <= 0.1f || progress >= 0.95f) 0f else 1.6.dp.toPx()
+    val waves = maxOf(5f, (tau * radius / 15.dp.toPx()).roundToInt().toFloat())
+    val top = -0.25f * tau
+    val sweep = progress * tau
+    val reach = sweep * radius
+    val clearance = if (sweep > 0f) 2 * minOf(reach, stroke / 2) + minOf(reach, gap) else 0f
+    val start = sweep + clearance / radius
+    val stop = tau - clearance / radius
+    // About a point and a half between samples along the ring.
+    fun arc(from: Float, to: Float, r: (Float) -> Float): Path {
+        val steps = maxOf(2, ceil((to - from) * radius / 1.5f).toInt())
+        return Path().apply {
+            for (n in 0..steps) {
+                val t = from + (to - from) * n / steps
+                val x = centre + r(t) * cos(top + t)
+                val y = centre + r(t) * sin(top + t)
+                if (n == 0) moveTo(x, y) else lineTo(x, y)
+            }
         }
+    }
+    val line = Stroke(width = stroke, cap = StrokeCap.Round)
+    if (stop > start) {
+        val closed = sweep <= 0f
+        val path = arc(start, if (closed) tau - tau / 256 else stop) { radius }
+        if (closed) path.close()
+        drawPath(path, track, style = line)
+    }
+    if (sweep > 0f) {
+        drawPath(arc(0f, sweep) { t -> radius - amplitude + amplitude * cos(waves * t - phase) }, wave, style = line)
     }
 }
 

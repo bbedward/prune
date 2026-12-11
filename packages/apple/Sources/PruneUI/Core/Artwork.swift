@@ -57,12 +57,13 @@ struct ArtworkView: View {
     }
 }
 
-/// The colour the lyrics and the Now Playing sheet take from the cover: its most vivid colour,
-/// brightened until it reads on the dark background, as the desktop's lyrics accent does.
+/// The accent a cover gives, the desktop's: its vivid colour (a saturation-weighted average that
+/// prefers colourful, mid-bright pixels) at OKLab lightness 0.74 with 1.2× its chroma, reduced
+/// until it fits in sRGB. The same song has the same accent on every device.
 enum Accent {
     static func of(_ image: UIImage) -> Color? {
         guard let cg = image.cgImage else { return nil }
-        let side = 24
+        let side = 32
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
         let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
             guard let context = CGContext(
@@ -73,30 +74,70 @@ enum Accent {
             context.draw(cg, in: CGRect(x: 0, y: 0, width: side, height: side))
             return true
         }
-        guard drawn else { return nil }
+        guard drawn, let vivid = vivid(pixels) else { return nil }
+        let (r, g, b) = accent(from: vivid)
+        return Color(.sRGB, red: r, green: g, blue: b)
+    }
 
-        // Buckets of hue (12) by saturation (2); the fullest vivid bucket wins.
-        var weight = [Double](repeating: 0, count: 24)
-        var sums = [(h: Double, s: Double, b: Double)](repeating: (0, 0, 0), count: 24)
+    /// The desktop's `vivid_color` over RGBA bytes.
+    static func vivid(_ pixels: [UInt8]) -> (Double, Double, Double)? {
+        var (r, g, b, w) = (0.0, 0.0, 0.0, 0.0)
         for i in stride(from: 0, to: pixels.count, by: 4) {
-            let color = UIColor(red: CGFloat(pixels[i]) / 255, green: CGFloat(pixels[i + 1]) / 255, blue: CGFloat(pixels[i + 2]) / 255, alpha: 1)
-            var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0
-            color.getHue(&h, saturation: &s, brightness: &b, alpha: nil)
-            guard s > 0.2, b > 0.15 else { continue }
-            let bucket = min(11, Int(h * 12)) * 2 + (s > 0.55 ? 1 : 0)
-            let w = Double(s * s) * Double(0.3 + b)
-            weight[bucket] += w
-            sums[bucket].h += Double(h) * w
-            sums[bucket].s += Double(s) * w
-            sums[bucket].b += Double(b) * w
+            let (pr, pg, pb) = (Double(pixels[i]) / 255, Double(pixels[i + 1]) / 255, Double(pixels[i + 2]) / 255)
+            let high = max(pr, pg, pb)
+            let low = min(pr, pg, pb)
+            let saturation = high > 0 ? (high - low) / high : 0
+            let weight = saturation * saturation * (1 - abs(high - 0.6)) + 0.002
+            r += pr * weight
+            g += pg * weight
+            b += pb * weight
+            w += weight
         }
-        guard let best = weight.indices.max(by: { weight[$0] < weight[$1] }), weight[best] > 0.5 else { return nil }
-        let w = weight[best]
-        let hue = sums[best].h / w
-        let saturation = min(0.75, sums[best].s / w)
-        // Bright enough for 4.5:1 on the near-black background.
-        let brightness = max(0.9, sums[best].b / w)
-        return Color(hue: hue, saturation: saturation, brightness: brightness)
+        return w > 0 ? (r / w, g / w, b / w) : nil
+    }
+
+    /// The desktop's album accent for a dark window.
+    static func accent(from rgb: (Double, Double, Double)) -> (Double, Double, Double) {
+        let (_, a, b) = oklab(rgb)
+        var scale = 1.2
+        for _ in 0..<24 {
+            let out = srgb(lightness: 0.74, a: a * scale, b: b * scale)
+            if [out.0, out.1, out.2].allSatisfy({ $0 >= -0.0005 && $0 <= 1.0005 }) {
+                return (clamp(out.0), clamp(out.1), clamp(out.2))
+            }
+            scale *= 0.85
+        }
+        let grey = srgb(lightness: 0.74, a: 0, b: 0)
+        return (clamp(grey.0), clamp(grey.1), clamp(grey.2))
+    }
+
+    private static func clamp(_ v: Double) -> Double { min(max(v, 0), 1) }
+
+    private static func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+
+    private static func gamma(_ c: Double) -> Double { c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055 }
+
+    private static func oklab(_ rgb: (Double, Double, Double)) -> (Double, Double, Double) {
+        let (r, g, b) = (linear(rgb.0), linear(rgb.1), linear(rgb.2))
+        let l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        let m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        let s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return (
+            0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+        )
+    }
+
+    private static func srgb(lightness: Double, a: Double, b: Double) -> (Double, Double, Double) {
+        let l = pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(lightness - 0.0894841775 * a - 1.2914855480 * b, 3)
+        return (
+            gamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+            gamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+            gamma(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+        )
     }
 
     /// A second colour for a duet's other voice: the accent's hue turned a third of the way round.

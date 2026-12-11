@@ -12,7 +12,7 @@ public struct PruneApp: App {
             RootView()
                 .environment(store)
                 .preferredColorScheme(.dark)
-                .tint(Theme.primary)
+                .tint(store.accent)
                 .onAppear { store.start() }
         }
         .onChange(of: scenePhase) { _, phase in

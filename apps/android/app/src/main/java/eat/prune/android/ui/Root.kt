@@ -131,9 +131,9 @@ fun Root() {
                             icon = { Icon(tab.icon, null) },
                             label = { Text(tab.label) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Palette.background,
-                                indicatorColor = Palette.foreground,
-                                selectedTextColor = Palette.foreground,
+                                selectedIconColor = Palette.onAccent,
+                                indicatorColor = LocalAccent.current,
+                                selectedTextColor = LocalAccent.current,
                                 unselectedIconColor = Palette.muted,
                                 unselectedTextColor = Palette.muted,
                             ),

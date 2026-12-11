@@ -45,6 +45,8 @@ private enum Metrics {
     static let inactiveAlpha: Double = 0.4
     /// The alpha of a lit line's words not sung yet.
     static let restAlpha: Double = 0.35
+    /// An instrumental break's ring: the lead line's size × 1.2, as the desktop's.
+    static let ringSize: CGFloat = 36
     /// Seconds a line keeps its light after playback moves on.
     static let linger: Double = 0.5
     /// Seconds before its start that the view moves to a line.
@@ -216,7 +218,7 @@ private struct SyncedLyrics: View {
                 .accessibilityAddTraits(.isButton)
         case .gap(let start, let end):
             let progress = min(max((position - start) / max(end - start, 0.1), 0), 1)
-            BreakView(progress: position >= start && position < end ? progress : nil, colour: accent)
+            BreakView(progress: position >= start && position < end ? progress : nil, position: position, colour: accent)
         }
     }
 
@@ -375,25 +377,76 @@ private struct WordFlow: Layout {
     }
 }
 
-/// An instrumental break: three dots that fill as it passes.
+/// An instrumental break: the desktop's ring (DCommon's `DCircularWavyProgress`), a wave that fills
+/// clockwise from the top as the break passes, drifting while it plays, then a gap and a flat track.
+/// In the accent while it is the current line (`progress` set), a faint grey otherwise.
 private struct BreakView: View {
     let progress: Double?
+    let position: Double
     let colour: Color
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(0..<3, id: \.self) { i in
-                let fill = progress.map { min(max($0 * 3 - Double(i), 0), 1) } ?? 0
-                Circle()
-                    .fill(Theme.primary.opacity(Metrics.inactiveAlpha))
-                    .overlay(Circle().fill(colour).opacity(fill))
-                    .frame(width: 12, height: 12)
-                    .scaleEffect(progress == nil ? 0.8 : 1 + 0.25 * fill * (1 - fill) * 4 * 0.5)
-            }
+        let lit = progress != nil
+        let resting = Theme.primary.opacity(Metrics.inactiveAlpha)
+        Canvas { context, size in
+            // One turn of the wave a second, with the playback position: still while paused.
+            let phase = lit ? 2 * Double.pi * (position - position.rounded(.down)) : 0
+            BreakRing.draw(
+                in: &context, side: min(size.width, size.height), progress: progress ?? 0, phase: phase,
+                track: lit ? colour.opacity(Metrics.restAlpha) : resting, wave: lit ? colour : resting
+            )
         }
+        .frame(width: Metrics.ringSize, height: Metrics.ringSize)
+        .scaleEffect(lit ? 1 : Metrics.inactiveScale, anchor: .leading)
         .padding(.vertical, 6)
-        .animation(.easeOut(duration: 0.2), value: progress == nil)
+        .animation(.easeOut(duration: 0.45), value: lit)
         .accessibilityHidden(true)
+    }
+}
+
+/// The desktop's `shapes::ring`, drawn into a square of `side` points.
+enum BreakRing {
+    static let stroke: Double = 4
+    static let gap: Double = 4
+    static let wavelength: Double = 15
+    static let amplitude: Double = 1.6
+
+    static func draw(in context: inout GraphicsContext, side: Double, progress: Double, phase: Double, track: Color, wave: Color) {
+        let centre = side / 2
+        let radius = (side - stroke) / 2
+        guard radius > 0 else { return }
+        let tau = 2 * Double.pi
+        let progress = min(max(progress, 0), 1)
+        let amplitude = progress <= 0.1 || progress >= 0.95 ? 0 : Self.amplitude
+        let waves = max(5, (tau * radius / wavelength).rounded())
+        let top = -0.25 * tau
+        let sweep = progress * tau
+        let reach = sweep * radius
+        let clearance = sweep > 0 ? 2 * min(reach, stroke / 2) + min(reach, gap) : 0
+        let start = sweep + clearance / radius
+        let stop = tau - clearance / radius
+        // About a point and a half between samples along the ring.
+        func arc(_ from: Double, _ to: Double, _ r: (Double) -> Double) -> Path {
+            let steps = max(2, Int(((to - from) * radius / 1.5).rounded(.up)))
+            var path = Path()
+            for n in 0...steps {
+                let t = from + (to - from) * Double(n) / Double(steps)
+                let point = CGPoint(x: centre + r(t) * cos(top + t), y: centre + r(t) * sin(top + t))
+                if n == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            return path
+        }
+        let style = StrokeStyle(lineWidth: stroke, lineCap: .round)
+        if stop > start {
+            let closed = sweep <= 0
+            var path = arc(start, closed ? tau - tau / 256 : stop) { _ in radius }
+            if closed { path.closeSubpath() }
+            context.stroke(path, with: .color(track), style: style)
+        }
+        if sweep > 0 {
+            let path = arc(0, sweep) { t in radius - amplitude + amplitude * cos(waves * t - phase) }
+            context.stroke(path, with: .color(wave), style: style)
+        }
     }
 }
 

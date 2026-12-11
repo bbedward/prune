@@ -83,7 +83,7 @@ private fun Header(
         }
         if (tracks.isNotEmpty()) {
             Row(Modifier.padding(top = Space.l, bottom = Space.s), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-                Button(onClick = { play(0) }, colors = ButtonDefaults.buttonColors(containerColor = Palette.foreground, contentColor = Palette.background)) {
+                Button(onClick = { play(0) }, colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current, contentColor = Palette.onAccent)) {
                     Icon(Icons.Rounded.PlayArrow, null)
                     Text("Play", modifier = Modifier.padding(start = Space.xs))
                 }
