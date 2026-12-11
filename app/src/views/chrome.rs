@@ -71,6 +71,7 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
                 .color(c.text_base)
                 .grow(1.0)
                 .on_edit(|s: &mut App| &mut s.search)
+                .on_input_change(|s: &mut App, _: &mut rune::Tx| s.search_changed())
                 .on_submit(|s: &mut App, _| s.submit_search()),
         );
     let _ = (s.nav.can_back(), s.nav.can_forward());
