@@ -17,7 +17,7 @@ final class PruneStore {
     private(set) var lyrics: LyricsState = .none
     private(set) var account: Account?
     /// The colour of what is playing (`Accent`), white until its cover is read.
-    private(set) var accent: Color = Theme.primary
+    private(set) var accent: Color = Theme.accent
     private(set) var toast: String?
     /// Changes when a track plays to its end, so the library's history is fetched again.
     private(set) var played = 0
@@ -98,6 +98,7 @@ final class PruneStore {
     private func trackChanged(_ track: Track?) {
         guard let track else {
             lyrics = .none
+            withAnimation(.easeInOut(duration: 0.6)) { accent = Theme.accent }
             return
         }
         if let (id, result) = earlyLyrics, id == track.id {
@@ -109,7 +110,7 @@ final class PruneStore {
         Task { @MainActor in
             guard let url = track.art(544), let image = await ArtworkLoader.shared.image(url), self.track?.id == track.id else { return }
             let color = await Task.detached(priority: .utility) { Accent.of(image) }.value
-            withAnimation(.easeInOut(duration: 0.6)) { self.accent = color ?? Theme.primary }
+            withAnimation(.easeInOut(duration: 0.6)) { self.accent = color ?? Theme.accent }
         }
     }
 

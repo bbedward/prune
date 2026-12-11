@@ -184,7 +184,7 @@ fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = { App.core.player(PlayerCommand.toggleShuffle) }) {
-                        Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (state.shuffle) Palette.foreground else Palette.faint)
+                        Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (state.shuffle) LocalAccent.current else Palette.faint)
                     }
                     IconButton(onClick = { App.core.player(PlayerCommand.previous) }, modifier = Modifier.size(56.dp)) {
                         Icon(Icons.Rounded.SkipPrevious, "Previous", modifier = Modifier.size(40.dp))
@@ -197,7 +197,7 @@ fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
                         Icon(
                             if (state.repeat == Repeat.One) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                             "Repeat",
-                            tint = if (state.repeat == Repeat.None) Palette.faint else Palette.foreground,
+                            tint = if (state.repeat == Repeat.None) Palette.faint else LocalAccent.current,
                         )
                     }
                 }
@@ -255,11 +255,11 @@ private fun LyricsSources() {
 @Composable
 private fun Toggle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) Palette.foreground else Palette.raisedHigh.copy(alpha = 0.7f)).clickable(onClick = onClick)
+        Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) LocalAccent.current else Palette.raisedHigh.copy(alpha = 0.7f)).clickable(onClick = onClick)
             .padding(horizontal = Space.l, vertical = Space.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (on) Palette.background else Palette.foreground
+        val tint = if (on) Palette.onAccent else Palette.foreground
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(Space.s))
         Text(label, color = tint, style = MaterialTheme.typography.labelLarge)
@@ -281,13 +281,13 @@ private fun SeekBar(state: PlayerState, position: Double) {
                 dragging = null
             },
             enabled = duration > 0,
-            colors = SliderDefaults.colors(thumbColor = Palette.foreground, activeTrackColor = Palette.foreground, inactiveTrackColor = Palette.line),
+            colors = SliderDefaults.colors(thumbColor = Palette.foreground, activeTrackColor = LocalAccent.current, inactiveTrackColor = Palette.line),
             thumb = {
                 Box(Modifier.size(14.dp).clip(CircleShape).background(Palette.foreground))
             },
             track = { sliderState ->
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.line)) {
-                    Box(Modifier.fillMaxWidth(sliderState.value).fillMaxHeight().background(Palette.foreground))
+                    Box(Modifier.fillMaxWidth(sliderState.value).fillMaxHeight().background(LocalAccent.current))
                 }
             },
             modifier = Modifier.fillMaxWidth().height(28.dp),

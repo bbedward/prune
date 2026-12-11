@@ -16,7 +16,9 @@ enum Loadable<Value> {
 }
 
 /// A page whose content comes from the core.
+/// Loaded again when the account changes, so signing in or out never leaves the other account's page.
 struct LoadView<Value, Content: View>: View {
+    @Environment(PruneStore.self) private var store
     let load: () async throws -> Value
     @ViewBuilder let content: (Value) -> Content
     @State private var value: Loadable<Value> = .loading
@@ -39,7 +41,7 @@ struct LoadView<Value, Content: View>: View {
                 }
             }
         }
-        .task(id: attempt) { await fetch() }
+        .task(id: "\(attempt)|\(store.account?.handle ?? store.account?.name ?? "")") { await fetch() }
         .refreshable { await fetch() }
     }
 
@@ -68,7 +70,7 @@ struct TrackRow: View {
                 if let number {
                     Text("\(number)")
                         .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(current ? Theme.primary : Theme.tertiary)
+                        .foregroundStyle(current ? store.accent : Theme.tertiary)
                         .frame(width: 28)
                 } else {
                     ArtworkView(url: track.art(120)).frame(width: Theme.rowArt, height: Theme.rowArt)
@@ -76,7 +78,7 @@ struct TrackRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(track.title)
                         .font(.body.weight(current ? .semibold : .regular))
-                        .foregroundStyle(Theme.primary)
+                        .foregroundStyle(current ? store.accent : Theme.primary)
                         .lineLimit(1)
                     HStack(spacing: 4) {
                         if track.explicit {
@@ -87,7 +89,7 @@ struct TrackRow: View {
                 }
                 Spacer(minLength: 0)
                 if current, store.state?.isPlaying == true {
-                    Image(systemName: "waveform").symbolEffect(.variableColor.iterative).foregroundStyle(Theme.secondary)
+                    Image(systemName: "waveform").symbolEffect(.variableColor.iterative).foregroundStyle(store.accent)
                 }
                 if let duration = track.duration {
                     Text(timeText(duration)).font(.footnote.monospacedDigit()).foregroundStyle(Theme.tertiary)

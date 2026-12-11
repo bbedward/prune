@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eat.prune.android.App
 import eat.prune.android.core.AlbumSummary
 import eat.prune.android.core.ArtistSummary
@@ -86,10 +87,17 @@ private object Pages {
     }
 }
 
-/** Loads `fetch` once per `key` (and again when `refresh` changes), keeping what it got for next time. */
+/**
+ * Loads `fetch` once per `key` (and again when `refresh` changes), keeping what it got for next time.
+ * Pages are kept per account: signing in or out loads every page again (home, mixes, library)
+ * instead of showing what the other account saw.
+ */
 @Suppress("UNCHECKED_CAST")
 @Composable
 fun <T> rememberLoad(key: String, refresh: Int = 0, fetch: suspend () -> T): State<Loaded<T>> {
+    val account by App.core.account.collectAsStateWithLifecycle()
+    @Suppress("NAME_SHADOWING")
+    val key = "${account?.let { it.handle ?: it.name }.orEmpty()}|$key"
     val cached = Pages.cache[key]
     return produceState<Loaded<T>>(if (cached != null) Loaded.Done(cached as T) else Loaded.Loading, key, refresh) {
         if (cached != null && refresh == 0) return@produceState
@@ -220,7 +228,7 @@ fun TrackRow(
         if (number != null && !showArt) {
             Text(
                 "$number",
-                color = if (playing) Palette.foreground else Palette.muted,
+                color = if (playing) LocalAccent.current else Palette.muted,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.width(28.dp),
@@ -235,6 +243,7 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
+                color = if (playing) LocalAccent.current else Palette.foreground,
                 fontWeight = if (playing) FontWeight.Bold else FontWeight.Medium,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {

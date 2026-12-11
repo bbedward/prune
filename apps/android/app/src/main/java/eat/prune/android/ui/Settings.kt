@@ -145,8 +145,8 @@ fun SettingsScreen() {
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, qualities.size),
                                 colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = Palette.foreground,
-                                    activeContentColor = Palette.background,
+                                    activeContainerColor = LocalAccent.current,
+                                    activeContentColor = Palette.onAccent,
                                     inactiveContainerColor = Palette.raised,
                                 ),
                             ) { Text(label) }
@@ -189,9 +189,9 @@ private fun UpdateRow() {
         when (val s = state) {
             is AppUpdater.State.Available -> Button(
                 onClick = { updater.install() },
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.foreground, contentColor = Palette.background),
+                colors = ButtonDefaults.buttonColors(containerColor = LocalAccent.current, contentColor = Palette.onAccent),
             ) { Text("Update") }
-            is AppUpdater.State.Downloading -> LinearProgressIndicator(progress = { s.fraction.toFloat() }, color = Palette.foreground, modifier = Modifier.width(72.dp))
+            is AppUpdater.State.Downloading -> LinearProgressIndicator(progress = { s.fraction.toFloat() }, color = LocalAccent.current, modifier = Modifier.width(72.dp))
             AppUpdater.State.Checking, is AppUpdater.State.Installing -> CircularProgressIndicator(color = Palette.muted, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
             is AppUpdater.State.Failed -> OutlinedButton(onClick = { updater.retry() }) { Text("Retry") }
             else -> OutlinedButton(onClick = { updater.check(asked = true) }) { Text("Check") }
@@ -295,7 +295,7 @@ fun SignInScreen() {
             )
             if (busy) {
                 Box(Modifier.fillMaxSize().background(Palette.background.copy(alpha = 0.8f)), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Palette.foreground)
+                    CircularProgressIndicator(color = LocalAccent.current)
                 }
             }
         }
