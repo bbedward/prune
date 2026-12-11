@@ -631,7 +631,7 @@ impl LyricsViewState {
 
     fn set_motion(&mut self, motion: RowMotion) {
         self.motion = motion;
-        &mut self.row_motion.fill(motion);
+        self.row_motion.fill(motion);
     }
 
     /// Stops following playback (a wheel, a drag or a key scrolled the view).

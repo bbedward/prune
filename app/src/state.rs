@@ -67,6 +67,11 @@ pub struct App {
     pub fields: HashMap<String, TextEdit>,
     /// The visualizer plugin is on (checked in `poll`, which then animates it).
     pub visualizer: bool,
+    pub lyrics_client: prune_lyrics::Client,
+    pub lyrics_view: prune_lyrics::ui::LyricsViewState,
+    pub lyrics_key: Option<String>,
+    /// The cover whose colours the lyrics wear.
+    pub accent_url: Option<String>,
 }
 
 pub fn init() -> App {
@@ -95,6 +100,10 @@ pub fn init() -> App {
         mini: false,
         fields: HashMap::new(),
         visualizer: false,
+        lyrics_client: crate::lyrics::client(),
+        lyrics_view: crate::lyrics::view_state(),
+        lyrics_key: None,
+        accent_url: None,
     }
 }
 

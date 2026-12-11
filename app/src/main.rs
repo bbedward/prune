@@ -13,6 +13,7 @@ mod extras_cookies;
 mod icons;
 mod inbox;
 mod live;
+mod lyrics;
 mod menu;
 mod route;
 mod state;
@@ -63,9 +64,7 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
     }
     if changed {
         s.snap = s.sv.hub.snapshot();
-        if s.side == state::Side::Lyrics && s.inspector.is_open() {
-            s.ensure_lyrics();
-        }
+        lyrics::track_changed(s);
     }
     let msgs: Vec<Msg> = s.rx.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
     for m in msgs {
@@ -77,9 +76,15 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
                     Err(e) => Load::Failed(e),
                 });
             }
-            Msg::Art(url, bytes, color) => {
+            Msg::LyricsResult(key, r) => lyrics::landed(s, key, r),
+            Msg::LyricsChoices(key, list, chosen) => {
+                if s.lyrics_key.as_deref() == Some(key.as_str()) {
+                    s.lyrics_view.set_choices(Some(list), chosen);
+                }
+            }
+            Msg::Art(url, bytes, color, thumb) => {
                 if let Some(a) = &s.art {
-                    a.landed(url, bytes, color, s.scale);
+                    a.landed(url, bytes, color, thumb, s.scale);
                 }
             }
             Msg::Lyrics(id, r) => {
@@ -105,6 +110,18 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
             Msg::Refresh => {}
         }
     }
+    // Lyric accents follow the cover once its pixels arrive.
+    if let Some(url) = s.snap.track.as_ref().and_then(|t| views::common::art_url(&t.thumbnails, 56.0, s.scale)) {
+        if s.accent_url.as_deref() != Some(url.as_str()) {
+            if let Some(th) = s.art.as_ref().and_then(|a| a.thumb(&url)) {
+                lyrics::accents(s, &th, 64, 64);
+                s.accent_url = Some(url);
+                changed = true;
+            }
+        }
+    }
+    let clock = s.snap.clock;
+    changed |= s.lyrics_view.poll(&clock, tx);
     s.visualizer = views::plugin_on(s, "visualizer");
     if s.visualizer && s.snap.status == prune_core::PlaybackStatus::Playing {
         tx.wake_after(std::time::Duration::from_millis(33));

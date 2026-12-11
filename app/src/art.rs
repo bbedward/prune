@@ -17,6 +17,7 @@ pub struct Art {
     failed: RefCell<HashSet<String>>,
     /// A vivid colour picked from each image, for album-colour theming and ambient light.
     colors: RefCell<HashMap<String, [f32; 3]>>,
+    thumbs: RefCell<HashMap<String, Arc<Vec<u8>>>>,
     inbox: Inbox,
     http: reqwest::Client,
     rt: tokio::runtime::Handle,
@@ -31,6 +32,7 @@ impl Art {
             pending: RefCell::default(),
             failed: RefCell::default(),
             colors: RefCell::default(),
+            thumbs: RefCell::default(),
             inbox,
             http: reqwest::Client::builder().user_agent("Prune").build().unwrap_or_default(),
             rt,
@@ -54,7 +56,8 @@ impl Art {
             .await;
             let bytes = bytes.ok().map(|b| Arc::<[u8]>::from(&b[..]));
             let color = bytes.as_deref().and_then(vivid_color);
-            inbox.send(Msg::Art(url, bytes, color));
+            let thumb = bytes.as_deref().and_then(|b| image::load_from_memory(b).ok()).map(|i| Arc::new(i.thumbnail_exact(64, 64).to_rgba8().into_raw()));
+            inbox.send(Msg::Art(url, bytes, color, thumb));
         });
         None
     }
@@ -64,7 +67,19 @@ impl Art {
         self.colors.borrow().get(url).copied()
     }
 
-    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, color: Option<[f32; 3]>, scale: f32) {
+    /// A 64×64 RGBA thumbnail of `url`'s image, once loaded.
+    pub fn thumb(&self, url: &str) -> Option<Arc<Vec<u8>>> {
+        self.thumbs.borrow().get(url).cloned()
+    }
+
+    pub fn landed(&self, url: String, bytes: Option<Arc<[u8]>>, color: Option<[f32; 3]>, thumb: Option<Arc<Vec<u8>>>, scale: f32) {
+        if let Some(t) = thumb {
+            let mut th = self.thumbs.borrow_mut();
+            if th.len() > 200 {
+                th.clear();
+            }
+            th.insert(url.clone(), t);
+        }
         self.pending.borrow_mut().remove(&url);
         let Some(bytes) = bytes else {
             self.failed.borrow_mut().insert(url);

@@ -174,7 +174,7 @@ fn toggle_side(s: &mut App, side: Side) {
     }
 }
 
-pub fn side_pane(s: &App, k: &Kit) -> El {
+pub fn side_pane(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
     let c = &k.c;
     let tabs = row().gap(4.0).px(12.0).pt(12.0)
         .child(tab(k, "tab-queue", "Up next", s.side == Side::Queue, |s: &mut App| s.side = Side::Queue))
@@ -184,7 +184,7 @@ pub fn side_pane(s: &App, k: &Kit) -> El {
         }));
     let body = match s.side {
         Side::Queue => queue(s, k),
-        Side::Lyrics => lyrics(s, k),
+        Side::Lyrics => col().key("dank-lyrics").w_full().grow(1.0).min_h(0.0).child(crate::lyrics::view(s, k, layer)),
     };
     col().w_full().h_full().gap(8.0).fill(c.bg_base).child(tabs).child(body)
 }
@@ -222,42 +222,6 @@ fn queue(s: &App, k: &Kit) -> El {
         );
     }
     col().key("queue-scroll").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(list)
-}
-
-fn lyrics(s: &App, k: &Kit) -> El {
-    let c = &k.c;
-    let Some(state) = s.current_lyrics() else {
-        return centered_message(k, if s.snap.track.is_some() { "Loading lyrics…" } else { "Play something to see its lyrics." });
-    };
-    match state {
-        Load::Loading => spinner_page(k),
-        Load::Failed(e) => centered_message(k, &format!("Couldn't load lyrics: {e}")),
-        Load::Ready(None) => centered_message(k, "No lyrics for this song."),
-        Load::Ready(Some(Lyrics::Plain(p))) => col().key("lyrics-plain").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false })
-            .child(text(p.clone()).font(k.ty.body).color(c.text_base).wrap().padding(20.0)),
-        Load::Ready(Some(Lyrics::Synced(lines))) => {
-            let now = s.snap.position();
-            let active = lines.iter().rposition(|l| l.start <= now + 0.05);
-            let mut col_el = col().key("lyrics-lines").w_full().px(20.0).py(24.0).gap(14.0);
-            for (i, l) in lines.iter().enumerate() {
-                let on = Some(i) == active;
-                let start = l.start;
-                col_el = col_el.child(
-                    text(if l.text.is_empty() { "♪".to_owned() } else { l.text.clone() }).key(format!("ly-{i}"))
-                        .font(TextStyleExt::lyric(on)).color(if on { c.text_base } else { c.text_faint }).wrap()
-                        .on_press(move |s: &mut App| s.send(Command::Seek(start))),
-                );
-            }
-            col().key("lyrics-scroll").w_full().grow(1.0).min_h(0.0).scroll(rune::ScrollSpec { stick_bottom: false }).child(col_el)
-        }
-    }
-}
-
-struct TextStyleExt;
-impl TextStyleExt {
-    fn lyric(on: bool) -> rune::TextStyle {
-        rune::TextStyle::new(20.0, if on { 700.0 } else { 600.0 })
-    }
 }
 
 /// Pear's visualizer: spectrum bars rising behind the cover art.

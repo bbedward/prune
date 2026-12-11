@@ -15,6 +15,7 @@ prune-session = { workspace = true }
 prune-plugins = { workspace = true }
 prune-audio = { workspace = true }
 prune-update = { workspace = true }
+prune-lyrics = { workspace = true, features = ["ui"] }
 rune-core = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "406c9f07ae754aaa7a0b909ea550cb3bb2fe2f94" }
 serde_json = { workspace = true }

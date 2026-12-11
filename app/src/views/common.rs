@@ -30,6 +30,12 @@ fn hue_of(key: &str) -> f32 {
     (h % 360) as f32
 }
 
+/// The URL `artwork` fetches for `thumbs` at `size` points.
+pub fn art_url(thumbs: &[Thumbnail], size: f32, scale: f32) -> Option<String> {
+    let px = (size * scale).ceil() as u32;
+    best_thumbnail(thumbs, px).map(|t| resize_thumbnail_url(&t.url, px.max(120)))
+}
+
 /// Square (or round) artwork, `size` points, from the best of `thumbs`.
 pub fn artwork(s: &App, thumbs: &[Thumbnail], key: &str, size: f32, radius: f32) -> El {
     let px = (size * s.scale).ceil() as u32;

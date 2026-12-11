@@ -58,7 +58,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     let toolbar = Toolbar::new().leading(chrome::toolbar(s, &k));
     let split = SplitView::new(main)
         .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, chrome::sidebar(s, &k))
-        .inspector(&s.inspector, |s: &mut App| &mut s.inspector, chrome::side_pane(s, &k))
+        .inspector(&s.inspector, |s: &mut App| &mut s.inspector, chrome::side_pane(s, &k, &mut layer))
         .toolbar(toolbar)
         .titlebar_inset(cx.titlebar_inset())
         .frame_inset(8.0)

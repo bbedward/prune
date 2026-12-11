@@ -17,7 +17,10 @@ pub enum Page {
 
 pub enum Msg {
     Page(Route, ApiResult<Page>),
-    Art(String, Option<Arc<[u8]>>, Option<[f32; 3]>),
+    /// Image bytes, a picked colour, and a 64×64 RGBA thumbnail for lyric accents.
+    Art(String, Option<Arc<[u8]>>, Option<[f32; 3]>, Option<Arc<Vec<u8>>>),
+    LyricsResult(String, Result<prune_lyrics::LyricsResult, String>),
+    LyricsChoices(String, Vec<prune_lyrics::Choice>, Option<prune_lyrics::Provider>),
     Lyrics(Arc<str>, ApiResult<Option<Lyrics>>),
     Suggestions(String, Vec<String>),
     Account(Option<Account>),
