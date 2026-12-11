@@ -72,6 +72,7 @@ final class PruneStore {
         switch event {
         case .state(let new):
             let changed = new.track?.id != state?.track?.id
+            if let error = new.error, error != state?.error { show(error) }
             state = new
             if changed { trackChanged(new.track) }
             nowPlaying.update(new)
