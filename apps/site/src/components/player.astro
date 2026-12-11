@@ -68,15 +68,30 @@ const playlists = [
   "Running at six",
 ]
 
-const lyrics = [
-  { line: "Harbour lights are folding into the tide", at: "past" },
-  { line: "Every ship I know is sleeping tonight", at: "past" },
-  { line: "And I keep the radio low", at: "now" },
-  { line: "So the morning won't know", at: "next" },
-  { line: "How long I waited by the glass", at: "next" },
-  { line: "Counting boats that never pass", at: "next" },
-  { line: "Hold the light, hold the light", at: "next" },
+// The lyrics pane as the app draws it: the line being sung in the cover's colours, filling in
+// word by word, a backing vocal under it, the lines around it dimmer and smaller.
+const now = ["And", "I", "keep", "the", "radio", "low"]
+const before = [
+  "Harbour lights are folding into the tide",
+  "Every ship I know is sleeping tonight",
 ]
+const after = [
+  "So the morning won't know",
+  "How long I waited by the glass",
+  "Counting boats that never pass",
+]
+
+// One cycle: the words fill one after another, the line holds, then starts over.
+const CYCLE = 6.4
+const LEAD = 0.5
+const WORD = 0.62
+const fill = now
+  .map((_, i) => {
+    const a = (((LEAD + i * WORD) / CYCLE) * 100).toFixed(2)
+    const b = (((LEAD + (i + 1) * WORD) / CYCLE) * 100).toFixed(2)
+    return `@keyframes word-${i} { 0%, ${a}% { background-size: 0% 100%, 100% 100% } ${b}%, 92% { background-size: 100% 100%, 100% 100% } 100% { background-size: 0% 100%, 100% 100% } }`
+  })
+  .join("\n")
 ---
 
 <div class="@container w-full">
@@ -158,20 +173,38 @@ const lyrics = [
           </div>
         </main>
 
-        <aside class="flex w-[300px] shrink-0 flex-col border-l border-(--p-border) px-6 pt-7">
-          <div class="flex items-center justify-between">
+        <aside class="lyrics relative flex w-[300px] shrink-0 flex-col overflow-hidden border-l border-(--p-border) px-6 pt-7">
+          <div class="relative flex items-center justify-between">
             <p class="text-[15px] font-semibold">Lyrics</p>
             <span class="rounded-full border border-(--p-border) px-2 py-0.5 text-[11px] text-(--p-muted)">
-              Synced
+              Word synced
             </span>
           </div>
-          <div class="mt-6 flex flex-col gap-4 text-[17px] leading-snug font-semibold">
-            {lyrics.map(({ line, at }) => (
+          <div class="relative mt-7 flex flex-col gap-3.5 font-semibold">
+            {before.map((line) => (
+              <p class="origin-left scale-[0.92] text-[17px] leading-snug text-(--p-faint)">
+                {line}
+              </p>
+            ))}
+            <div class="my-1.5">
+              <p class="text-[21px] leading-snug">
+                {now.map((word, i) => (
+                  <>
+                    <span class="word" style={{ animationName: `word-${i}` }}>
+                      {word}
+                    </span>{" "}
+                  </>
+                ))}
+              </p>
+              <p class="backing mt-1 text-[14px] leading-snug font-medium italic">
+                (radio low, radio low)
+              </p>
+            </div>
+            {after.map((line, i) => (
               <p
                 class:list={[
-                  at === "past" && "text-(--p-faint)",
-                  at === "now" && "text-(--p-fg)",
-                  at === "next" && "text-(--p-muted)",
+                  "origin-left scale-[0.92] text-[17px] leading-snug text-(--p-muted)",
+                  i > 0 && "opacity-70",
                 ]}
               >
                 {line}
@@ -234,6 +267,57 @@ const lyrics = [
   </div>
 </div>
 
+<style set:html={fill}></style>
+
+<style>
+  /* The playing cover's colours (Low Light), as the album colour theme picks them. */
+  .player {
+    --lyric-from: #f6a28c;
+    --lyric-to: #d4618f;
+    --lyric-rest: color-mix(in srgb, var(--p-fg) 38%, transparent);
+  }
+  .lyrics::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      120% 70% at 50% 46%,
+      color-mix(in srgb, var(--lyric-to) 22%, transparent),
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+  .word {
+    background-image:
+      linear-gradient(90deg, var(--lyric-from), var(--lyric-to)),
+      linear-gradient(var(--lyric-rest), var(--lyric-rest));
+    background-repeat: no-repeat;
+    background-size:
+      0% 100%,
+      100% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    animation-duration: 6.4s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+  .backing {
+    color: color-mix(in srgb, var(--lyric-to) 75%, var(--p-muted));
+  }
+  /* The link preview is a still: the line two-thirds sung. */
+  :global(.still) .word {
+    animation-play-state: paused;
+    animation-delay: -3.05s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .word {
+      animation-play-state: paused;
+      animation-delay: -3.05s;
+    }
+  }
+</style>
+
 <style>
   .player {
     --p-bg: #ffffff;
@@ -245,7 +329,7 @@ const lyrics = [
     --p-faint: #b9b6c2;
     --p-border: #e7e5ec;
     --p-track: #dddae4;
-    --p-accent: #6b2fa3;
+    --p-accent: #c2507f;
     box-shadow:
       0 0 0 1px var(--color-border),
       0 8px 24px
@@ -266,7 +350,7 @@ const lyrics = [
       --p-faint: #4f4c57;
       --p-border: #2a2830;
       --p-track: #34313b;
-      --p-accent: #b48ae0;
+      --p-accent: #f08aa0;
     }
   }
 </style>
