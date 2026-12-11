@@ -346,3 +346,49 @@ impl Audio for SilentAudio {
         self.rx.clone()
     }
 }
+
+/// Word-synced lyrics for any demo track: an intro, then a line every four seconds, its words
+/// sung one by one.
+pub fn lyrics(duration: f64) -> prune_lyrics::LyricsResult {
+    const LINES: [&str; 6] = [
+        "Paper satellites over the bay",
+        "We were golden in the slow motion",
+        "Hold the static, let it play",
+        "Every river finds the ocean",
+        "Neon ghosts on the night drive home",
+        "Velvet hours that we never owned",
+    ];
+    let mut lyrics = prune_lyrics::Lyrics::default();
+    let mut start = 5.5;
+    for text in LINES.iter().cycle() {
+        if start + 4.0 > duration.max(30.0) {
+            break;
+        }
+        let parts: Vec<&str> = text.split(' ').collect();
+        let step = 3.2 / parts.len() as f64;
+        let words = parts
+            .iter()
+            .enumerate()
+            .map(|(n, w)| prune_lyrics::Word {
+                start: start + n as f64 * step,
+                end: start + (n + 1) as f64 * step,
+                text: if n + 1 < parts.len() { format!("{w} ") } else { (*w).to_string() },
+            })
+            .collect();
+        lyrics.synced.push(prune_lyrics::Line {
+            start,
+            end: start + 3.6,
+            text: (*text).to_string(),
+            words,
+            ..Default::default()
+        });
+        start += 4.0;
+    }
+    prune_lyrics::LyricsResult {
+        found: true,
+        source: prune_lyrics::Provider::new("demo"),
+        attribution: prune_lyrics::Attribution { name: "Demo".into(), ..Default::default() },
+        lyrics,
+        ..Default::default()
+    }
+}

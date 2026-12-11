@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use prune_core::PositionClock;
-use rune::{Live, TextStyle, Tx};
+use rune::{Live, LiveRev, TextStyle, Tx};
 
 use super::accent::{Accents, Palette};
 use super::metrics as m;
@@ -74,9 +74,11 @@ pub(crate) enum RowMotion {
     Spring,
 }
 
-/// One wrapped row's sweep: the edge it has reached, as a share of its width.
+/// One wrapped row's sweep, as shares of its width: how much of it the lit copy shows (up to
+/// the edge, plus the soft lead after it) and how much the resting copy shows (from the edge).
 pub(crate) struct Sweep {
-    pub edge: Live<f32>,
+    pub lit: Live<f32>,
+    pub rest: Live<f32>,
     pub segments: Vec<model::Segment>,
     pub width: f32,
     pub lead: f32,
@@ -181,6 +183,11 @@ pub struct LyricsViewState {
     /// Per break item, its ring's progress.
     pub(crate) rings: HashMap<usize, Live<f32>>,
     ring_resets: Vec<(f64, Live<f32>)>,
+    /// Bumped when a ring or the loading indicator has to be drawn again.
+    pub(crate) shapes: LiveRev,
+    /// The clock the moving shapes are drawn at.
+    pub(crate) time: Live<f32>,
+    shapes_drawn: u64,
     visual: u64,
     pub(crate) clock_t: f64,
 
@@ -233,6 +240,9 @@ impl LyricsViewState {
             sweeps: Vec::new(),
             rings: HashMap::new(),
             ring_resets: Vec::new(),
+            shapes: LiveRev::new(),
+            time: Live::new(0.0),
+            shapes_drawn: 0,
             visual: 0,
             clock_t: 0.0,
             menu_open: false,
@@ -496,7 +506,8 @@ impl LyricsViewState {
                                 .rows
                                 .iter()
                                 .map(|row| Sweep {
-                                    edge: Live::new(0.0),
+                                    lit: Live::new(0.0),
+                                    rest: Live::new(1.0),
                                     segments: row.segments.clone(),
                                     width: row.width,
                                     lead: if self.options.smooth && !self.options.reduced_motion {
@@ -773,7 +784,9 @@ impl LyricsViewState {
                     } else {
                         model::fill_edge(&row.segments, clock, false, 0.0)
                     };
-                    row.edge.set((edge / row.width).min(1.0));
+                    let edge = (edge / row.width).min(1.0);
+                    row.lit.set(edge + if sweep { row.lead / row.width } else { 0.0 });
+                    row.rest.set(1.0 - edge);
                 }
             }
         }
@@ -783,6 +796,35 @@ impl LyricsViewState {
                 let clock = self.row_clock(i);
                 ring.set(((clock - item.t) / (item.e - item.t)).clamp(0.0, 1.0) as f32);
             }
+        }
+        self.update_shapes();
+    }
+
+    /// The centre is a break whose wave drifts.
+    pub(crate) fn ring_moving(&self) -> bool {
+        self.playing
+            && self.animations()
+            && self.synced
+            && self.centre_item >= 0
+            && self.items.get(self.centre_item as usize).is_some_and(model::Item::is_break)
+    }
+
+    /// Asks the rings and the loading indicator to draw again when what they show moved.
+    fn update_shapes(&mut self) {
+        use std::hash::{Hash, Hasher};
+        let clocked = self.ring_moving() || self.status == LyricsStatus::Loading;
+        if clocked {
+            self.time.set(self.clock_t as f32);
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let mut rings: Vec<_> = self.rings.iter().map(|(i, r)| (*i, r.get().to_bits())).collect();
+        rings.sort_unstable();
+        rings.hash(&mut h);
+        clocked.then(|| self.time.get().to_bits()).hash(&mut h);
+        let key = h.finish();
+        if key != self.shapes_drawn {
+            self.shapes_drawn = key;
+            self.shapes.bump();
         }
     }
 
@@ -898,7 +940,10 @@ impl LyricsViewState {
             }
         }
 
-        // Wake at the next cue and at the next timer while the window rests.
+        // The sweep moves every frame; otherwise wake at the next cue and timer.
+        if self.needs_clock() || self.status == LyricsStatus::Loading {
+            tx.wake_after(std::time::Duration::ZERO);
+        }
         if let Some(due) = self.tick_due {
             tx.wake_at(due);
         }

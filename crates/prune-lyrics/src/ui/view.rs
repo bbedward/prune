@@ -4,14 +4,13 @@
 use std::rc::Rc;
 
 use rune::{
-    Align, Anim, AnimExt, Color, Cursor, Curve, Easing, El, ElementShader, Icon, Key, KeyEvent, ShaderSpec, Spring,
-    TextStyle, Tx, el, icon, text,
+    Align, Anim, AnimExt, Color, Cursor, Curve, Easing, El, Icon, Key, KeyEvent, Spring, TextStyle, Tx, el, icon, text,
 };
 use rune_kit::{Kit, Menu, MenuItem};
 
 use super::metrics as m;
 use super::model::{self, ItemKind, Part};
-use super::shaders;
+use super::shapes;
 use super::state::{LyricsStatus, LyricsViewState, RowMotion};
 use crate::{Choice, Provider, Sync};
 
@@ -169,10 +168,11 @@ impl<S: 'static> LyricsView<S> {
 
         if s.status == LyricsStatus::Loading {
             let size = 48.0;
-            let indicator = el()
-                .size(38.0, 38.0)
-                .fill(s.accents.container_text)
-                .shader(ElementShader::new(ShaderSpec::new(shaders::LOADING)).uniform_f32(0.92).clock(true));
+            let (time, color) = (s.time.clone(), s.accents.container_text);
+            let indicator = rune::canvas_with_live(&s.shapes, move |size, _, shape| {
+                shapes::loading(shape, size, time.get(), 0.92, color)
+            })
+            .size(38.0, 38.0);
             root = root.child(
                 el().key(format!("{key}/loading"))
                     .role("progressbar")
@@ -244,7 +244,7 @@ impl<S: 'static> LyricsView<S> {
         let o = &s.options;
         let key = o.key;
         let layout = s.layout.as_ref().expect("laid out");
-        let [_, _, vw, vh] = layout.viewport;
+        let [_, _, vw, _] = layout.viewport;
         let lens = self.lens.clone();
         let drag_lens = self.lens.clone();
         let mut viewport = el()
@@ -262,8 +262,9 @@ impl<S: 'static> LyricsView<S> {
                 tx.instant();
             });
         if s.synced && layout.edge_fade > 0.0 {
-            let f = layout.edge_fade / vh;
-            viewport = viewport.mask_fade_y(f, f);
+            // A clip fade, not a mask: a mask isolates the transcript in a layer, which redraws
+            // the whole window every frame.
+            viewport = viewport.clip_fade_linear(0.0, layout.edge_fade, 0.0, layout.edge_fade);
         }
         let sweep_feathered = s.sweep();
         for (i, item) in s.items.iter().enumerate() {
@@ -362,18 +363,24 @@ impl<S: 'static> LyricsView<S> {
                 let sweep = s.sweeps.get(i).and_then(|p| p.get(pi)).and_then(|rows| rows.get(ri));
                 match sweep {
                     Some(sweep) if timed && live && r.width > 0.0 => {
-                        let feather = if feathered { sweep.lead / r.width } else { 0.0 };
-                        let clocked = promoted && s.needs_clock();
-                        let mask = |invert: f32| {
-                            ElementShader::new(fill_spec())
-                                .live_f32(&sweep.edge)
-                                .uniform_f32(feather)
-                                .uniform_f32(if rtl { 1.0 } else { 0.0 })
-                                .uniform_f32(invert)
-                                .clock(clocked)
+                        // Two copies of the row, each clipped to its side of the edge with a
+                        // soft ramp over the lead; the clips follow the edge through `Live`
+                        // widths, so a frame redraws only this row.
+                        let feather = if feathered { sweep.lead } else { 0.0 };
+                        let (start, end) = if rtl { (1.0, 0.0) } else { (0.0, 1.0) };
+                        let side = |share: &rune::Live<f32>, anchor: f32, fade: [f32; 2], color: Color| {
+                            el().absolute(0.0, 0.0)
+                                .size(r.width, pl.row_height)
+                                .origin(anchor, 0.5)
+                                .live_w_frac(share)
+                                .clip_fade_x_edges(fade[0], fade[1])
+                                .child(glyphs(color))
                         };
-                        cell =
-                            cell.child(glyphs(row_rest).shader(mask(1.0))).child(glyphs(fill_color).shader(mask(0.0)));
+                        let (lit_fade, rest_fade) =
+                            if rtl { ([feather, 0.0], [0.0, feather]) } else { ([0.0, feather], [feather, 0.0]) };
+                        cell = cell
+                            .child(side(&sweep.rest, end, rest_fade, row_rest))
+                            .child(side(&sweep.lit, start, lit_fade, fill_color));
                     }
                     _ => {
                         let color = if timed {
@@ -405,25 +412,23 @@ impl<S: 'static> LyricsView<S> {
         let resting =
             o.palette.on_surface_variant.alpha(if s.synced && following { m::LINE_INACTIVE_ALPHA } else { 1.0 });
         let lead = s.accents.lead();
-        let color = if lit { lead } else { resting };
-        let track = if lit && following { lead.alpha(m::REST_ALPHA) } else { resting };
+        let track = if following { lead.alpha(m::REST_ALPHA) } else { resting };
         let motion = if s.animations() { Spring::new((item.mv as f32).max(0.05), 0.0) } else { Spring::NONE };
         let scale_anim: Anim =
             if s.animations() { Curve::tween(item.mv as f32, track_easing()).into() } else { Anim::INSTANT };
         let moving = promoted && s.playing && s.animations();
         let progress = s.rings.get(&i).cloned().unwrap_or_else(|| rune::Live::new(0.0));
-        let ring = |track_layer: bool, fill: Color| {
-            el().size(size, size).absolute(0.0, 0.0).fill(fill).motion(motion).shader(
-                ElementShader::new(ring_spec())
-                    .live_f32(&progress)
-                    .uniform_f32(if track_layer { 1.0 } else { 0.0 })
-                    .uniform_f32(m::RING_STROKE)
-                    .uniform_f32(m::RING_GAP)
-                    .uniform_f32(m::RING_WAVELENGTH)
-                    .uniform_f32(m::RING_AMPLITUDE)
-                    .uniform_f32(if moving { 1.0 } else { 0.0 })
-                    .clock(moving || (promoted && s.needs_clock())),
-            )
+        // The ring drawn in its resting and its lit colours, dissolving from one to the other.
+        let ring = |shown: bool, track: Color, wave: Color| {
+            let (progress, time) = (progress.clone(), s.time.clone());
+            rune::canvas_with_live(&s.shapes, move |[w, _], _, shape| {
+                let phase = if moving { std::f32::consts::TAU * time.get().fract() } else { 0.0 };
+                shapes::ring(shape, w, progress.get(), phase, track, wave)
+            })
+            .size(size, size)
+            .absolute(0.0, 0.0)
+            .opacity(if shown { 1.0 } else { 0.0 })
+            .opacity_motion(motion)
         };
         row.label("Instrumental").child(
             el().key(format!("{}/row/{i}/ring", o.key))
@@ -431,8 +436,9 @@ impl<S: 'static> LyricsView<S> {
                 .size(size, size)
                 .scale(if shrunk { m::LINE_INACTIVE_SCALE } else { 1.0 })
                 .scale_motion(scale_anim)
-                .child(ring(true, track))
-                .child(ring(false, color)),
+                .dissolve()
+                .child(ring(!lit, resting, resting))
+                .child(ring(lit, track, lead)),
         )
     }
 
@@ -624,16 +630,6 @@ fn row_anim(motion: RowMotion, animations: bool) -> Anim {
         RowMotion::Push { duration, delay } => Curve::tween(duration.max(0.01), track_easing()).delay(delay),
         RowMotion::Spring => Spring::new(m::SCROLL_SPRING_DURATION, 0.0).into(),
     }
-}
-
-fn fill_spec() -> ShaderSpec {
-    thread_local! { static SPEC: ShaderSpec = ShaderSpec::new(shaders::FILL); }
-    SPEC.with(Clone::clone)
-}
-
-fn ring_spec() -> ShaderSpec {
-    thread_local! { static SPEC: ShaderSpec = ShaderSpec::new(shaders::RING); }
-    SPEC.with(Clone::clone)
 }
 
 /// Arrow, page and Home/End keys browse the lyrics (`Keys.onPressed`).

@@ -20,6 +20,8 @@ pub struct Services {
     pub rt: tokio::runtime::Handle,
     pub api: Arc<dyn Api>,
     pub extras: crate::extras::Extras,
+    /// `--demo`: made-up music, and lyrics from `demo::lyrics` instead of the network.
+    pub demo: bool,
 }
 
 pub static SERVICES: OnceLock<Services> = OnceLock::new();

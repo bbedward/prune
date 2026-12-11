@@ -7,6 +7,8 @@ mod api;
 mod art;
 mod audio;
 mod builtin;
+#[cfg(test)]
+mod damage_tests;
 mod demo;
 mod extras;
 mod host;
@@ -198,6 +200,13 @@ fn scene_playing(s: &mut App) {
     s.send(Command::PlayTracks { tracks, start: 0, source: prune_core::QueueSource::None });
 }
 
+/// Playing, with the lyrics pane open.
+fn scene_lyrics(s: &mut App) {
+    scene_playing(s);
+    s.side = state::Side::Lyrics;
+    s.inspector.set_open(true);
+}
+
 /// A video id from an id, a watch URL or a youtu.be link.
 pub fn video_id_from(s: &str) -> Option<String> {
     if let Some(i) = s.find("v=") {
@@ -213,6 +222,23 @@ fn main() {
     rune::prewarm_gpu();
     let demo = std::env::args().any(|a| a == "--demo")
         || (std::env::var_os("PRUNE_LIVE").is_none() && std::env::args().any(|a| a == "--snap" || a == "--tree"));
+    let Launch { app, settings, player, _session, _rt } = launch(demo);
+    app.run();
+    settings.flush();
+    drop(player);
+}
+
+/// What the window runs on, kept alive until it closes.
+struct Launch {
+    app: rune::App<App>,
+    settings: Settings,
+    player: prune_player::Player,
+    _session: Option<prune_session::SessionHandle>,
+    _rt: tokio::runtime::Runtime,
+}
+
+/// The services, the player and the app, with made-up music in `demo`.
+fn launch(demo: bool) -> Launch {
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(4)
         .enable_all()
@@ -275,7 +301,7 @@ fn main() {
         runtime: rt.handle().clone(),
         settings: settings.clone(),
     });
-    let _session =
+    let session =
         if demo { None } else { prune_session::start(hub.clone(), prune_session::SessionOptions::default()).ok() };
     let host = Arc::new(host::AppHost {
         rt: rt.handle().clone(),
@@ -299,7 +325,7 @@ fn main() {
         plugins: Some(Arc::new(parking_lot::Mutex::new(registry))),
         host: Some(host),
     };
-    let _ = SERVICES.set(Services { hub, settings: settings.clone(), rt: rt.handle().clone(), api, extras });
+    let _ = SERVICES.set(Services { hub, settings: settings.clone(), rt: rt.handle().clone(), api, extras, demo });
 
     // `--play <video id or URL>` starts that track's radio at launch.
     let args: Vec<String> = std::env::args().collect();
@@ -328,7 +354,7 @@ fn main() {
         on_key: Some(on_key),
         scenes: &[
             ("playing", scene_playing),
-            ("lyrics", |s| s.side = state::Side::Lyrics),
+            ("lyrics", scene_lyrics),
             ("album", |s| s.nav.go(route::Route::Album("MPREb_R6C9lU4QEg2".into()))),
             ("artist", |s| s.nav.go(route::Route::Artist("UCr_iyUANcn9OX_yy9piYoLw".into()))),
             ("search", |s| {
@@ -353,7 +379,5 @@ fn main() {
     for m in menu::items() {
         app = app.menu_item(m);
     }
-    app.run();
-    settings.flush();
-    drop(player);
+    Launch { app, settings, player, _session: session, _rt: rt }
 }

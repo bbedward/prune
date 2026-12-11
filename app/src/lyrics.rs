@@ -52,6 +52,10 @@ pub fn track_changed(s: &mut App) {
 
 fn lookup(s: &App, t: &Arc<Track>, duration: Option<f64>, key: String) {
     let Some(inbox) = s.inbox.clone() else { return };
+    if s.sv.demo {
+        inbox.send(Msg::LyricsResult(key, Ok(crate::demo::lyrics(duration.unwrap_or(0.0)))));
+        return;
+    }
     let client = s.lyrics_client.clone();
     let req = request(t, duration);
     s.sv.rt.spawn(async move {
