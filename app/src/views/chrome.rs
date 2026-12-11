@@ -83,7 +83,8 @@ pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
         return None;
     }
     let c = &k.c;
-    let mut list = col().key("suggestions").w(420.0).padding(6.0).radius(12.0).fill(c.surface_float);
+    // The menu surface, as Rune's menus: `surface_float` is the inverted (tooltip) one, light on dark.
+    let mut list = col().key("suggestions").w(420.0).padding(6.0).radius(12.0).fill(c.layer_01);
     for (i, q) in s.suggestions.iter().take(8).enumerate() {
         let q2 = q.clone();
         list = list.child(
