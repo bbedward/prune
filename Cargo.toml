@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["app", "crates/prune-core"]
-default-members = ["app", "crates/prune-core"]
+members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins"]
+default-members = ["app", "crates/prune-core", "crates/prune-ytm", "crates/prune-resolve", "crates/prune-audio", "crates/prune-session", "crates/prune-player", "crates/prune-plugins"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,6 +18,7 @@ prune-resolve = { path = "crates/prune-resolve" }
 prune-audio = { path = "crates/prune-audio" }
 prune-session = { path = "crates/prune-session" }
 prune-plugins = { path = "crates/prune-plugins" }
+prune-player = { path = "crates/prune-player" }
 anyhow = "1"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }

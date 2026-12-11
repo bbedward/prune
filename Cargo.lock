@@ -2452,6 +2452,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "prune-audio"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
+]
+
+[[package]]
 name = "prune-core"
 version = "0.1.0"
 dependencies = [
@@ -2459,6 +2466,41 @@ dependencies = [
  "parking_lot",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "prune-player"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
+]
+
+[[package]]
+name = "prune-plugins"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
+]
+
+[[package]]
+name = "prune-resolve"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
+]
+
+[[package]]
+name = "prune-session"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
+]
+
+[[package]]
+name = "prune-ytm"
+version = "0.1.0"
+dependencies = [
+ "prune-core",
 ]
 
 [[package]]
