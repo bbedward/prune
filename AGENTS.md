@@ -128,3 +128,12 @@ reads it and picks `[self-hosted, macmini]` only if it's fresh (under 3 minutes)
   so code from a pull request never runs on the Mac mini; fork PRs also need approval to run.
 - The Mac mini keeps its target dir between runs, so its jobs skip rust-cache and never update the
   machine's Rust toolchain.
+
+## Commits
+
+Conventional Commits, for commit messages and PR titles alike: `type(scope): summary`, lowercase,
+no period. Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`.
+Scopes are the crate or area: `audio`, `resolve`, `ytm`, `player`, `session`, `lyrics`,
+`plugins`, `update`, `mobile`, `app`, `site`, `android`, `ios`. For example
+`feat(audio): cpal output for ios and android` or `fix(site): remove a committed node_modules symlink`.
+
