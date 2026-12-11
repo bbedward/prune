@@ -47,6 +47,8 @@ fn plugin_f64(s: &App, id: &str, key: &str) -> f64 {
 }
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    // Everything you can press shows the pointing hand, like a web page.
+    cx.press_cursor(rune::Cursor::Pointer);
     let dark = cx.system_dark();
     let art_color = now_color(s);
     let k = match art_color.filter(|_| plugin_on(s, "album-color-theme")) {

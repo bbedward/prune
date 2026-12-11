@@ -41,11 +41,7 @@ pub fn settings(s: &App, k: &Kit) -> El {
             "acct",
             &format!("Signed in as {}", a.name),
             a.handle.as_deref().unwrap_or(""),
-            Button::new("Sign out")
-                .on_press(|s: &mut App| crate::actions::sign_out(s))
-                .build(k)
-                .cursor(rune::Cursor::Pointer)
-                .key("signout"),
+            Button::new("Sign out").on_press(|s: &mut App| crate::actions::sign_out(s)).build(k).key("signout"),
         ),
         None => {
             let mut col_el = col()
@@ -67,14 +63,12 @@ pub fn settings(s: &App, k: &Kit) -> El {
                                 .disabled(s.signing_in)
                                 .on_press(|s: &mut App| crate::signin::start(s))
                                 .build(k)
-                                .cursor(rune::Cursor::Pointer)
                                 .key("sign-in"),
                         )
                         .child(
                             text(if s.paste_cookies { "Hide" } else { "Paste cookies instead" })
                                 .font(k.ty.small)
                                 .color(c.text_faint)
-                                .cursor(rune::Cursor::Pointer)
                                 .on_press(|s: &mut App| s.paste_cookies = !s.paste_cookies),
                         ),
                 );
@@ -97,7 +91,6 @@ pub fn settings(s: &App, k: &Kit) -> El {
                         Button::new("Use these cookies")
                             .on_press(|s: &mut App| crate::actions::sign_in_paste(s))
                             .build(k)
-                            .cursor(rune::Cursor::Pointer)
                             .key("si-paste"),
                     );
             }
@@ -114,8 +107,7 @@ pub fn settings(s: &App, k: &Kit) -> El {
                 desc,
                 Switch::new(on)
                     .on_toggle(move |s: &mut App| crate::actions::set_player_option(s, move |o| f(o, !on)))
-                    .build(k)
-                    .cursor(rune::Cursor::Pointer),
+                    .build(k),
             )
         };
     let playback = col()
@@ -159,7 +151,6 @@ pub fn settings(s: &App, k: &Kit) -> El {
                             } else {
                                 c.text_base
                             }))
-                            .cursor(rune::Cursor::Pointer)
                             .on_press(move |s: &mut App| crate::live::set_quality(&s.sv.settings, val)),
                     );
                 }
@@ -174,7 +165,6 @@ pub fn settings(s: &App, k: &Kit) -> El {
             Button::new("Plugins")
                 .on_press(|s: &mut App| s.go(crate::route::Route::Plugins))
                 .build(k)
-                .cursor(rune::Cursor::Pointer)
                 .key("to-plugins"),
         ));
     let (update_status, ready) = {
@@ -194,7 +184,6 @@ pub fn settings(s: &App, k: &Kit) -> El {
                 .variant(ButtonVariant::Contrast)
                 .on_press(|_: &mut App| crate::update::restart())
                 .build(k)
-                .cursor(rune::Cursor::Pointer)
                 .key("restart-update"),
         );
     }

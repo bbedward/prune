@@ -18,7 +18,6 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
             .selected(selected)
             .on_select(move |s: &mut App, _| s.go(r.clone()))
             .build(k)
-            .cursor(rune::Cursor::Pointer)
             .key(key.to_owned())
     };
     let mut sb = Sidebar::new()
@@ -42,13 +41,12 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
                         .selected(selected)
                         .on_select(move |s: &mut App, _| s.go(Route::Playlist(id.clone())))
                         .build(k)
-                        .cursor(rune::Cursor::Pointer)
                         .key(format!("side-pl-{i}")),
                 );
             }
         }
     }
-    sb.build(k).cursor(rune::Cursor::Pointer)
+    sb.build(k)
 }
 
 pub fn toolbar(s: &App, k: &Kit) -> El {
@@ -99,7 +97,6 @@ pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
                 .hover_fill(c.hover)
                 .child(icon(&icons::SEARCH, 14.0).color(c.icon_faint))
                 .child(text(q.clone()).font(k.ty.ui).color(c.text_base).truncate())
-                .cursor(rune::Cursor::Pointer)
                 .on_press(move |s: &mut App| {
                     s.search = rune::TextEdit::new(q2.clone());
                     s.submit_search();
@@ -135,30 +132,20 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
                         .gap(3.0)
                         .grow(1.0)
                         .shrink()
-                        .child(
-                            text(t.title.clone())
-                                .font(k.ty.ui_medium)
-                                .color(c.text_base)
-                                .truncate()
-                                .cursor(rune::Cursor::Pointer)
-                                .on_press(move |s: &mut App| {
-                                    if let Some(a) = &album {
-                                        s.go(Route::Album(a.id.clone()))
-                                    }
-                                }),
-                        )
-                        .child(
-                            text(sub_line(t))
-                                .font(k.ty.small)
-                                .color(c.text_muted)
-                                .truncate()
-                                .cursor(rune::Cursor::Pointer)
-                                .on_press(move |s: &mut App| {
-                                    if let Some(a) = &artist {
-                                        s.go(Route::Artist(a.clone()))
-                                    }
-                                }),
-                        ),
+                        .child(text(t.title.clone()).font(k.ty.ui_medium).color(c.text_base).truncate().on_press(
+                            move |s: &mut App| {
+                                if let Some(a) = &album {
+                                    s.go(Route::Album(a.id.clone()))
+                                }
+                            },
+                        ))
+                        .child(text(sub_line(t)).font(k.ty.small).color(c.text_muted).truncate().on_press(
+                            move |s: &mut App| {
+                                if let Some(a) = &artist {
+                                    s.go(Route::Artist(a.clone()))
+                                }
+                            },
+                        )),
                 )
                 .child(icon_button(
                     k,
@@ -196,7 +183,6 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
         .focusable(true)
         .hover_scale(1.05)
         .child(if busy { rune_kit::Spinner::new().build(k) } else { icon(play_icon, 22.0).color(c.text_contrast) })
-        .cursor(rune::Cursor::Pointer)
         .on_press(|s: &mut App| s.send(Command::PlayPause));
     let transport = row()
         .gap(10.0)
@@ -252,8 +238,7 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
                     }
                     s.send(Command::SetVolume(v));
                 })
-                .build(k)
-                .cursor(rune::Cursor::Pointer),
+                .build(k),
         )
         .child(icon_button(
             k,
@@ -331,7 +316,6 @@ fn tab(k: &Kit, key: &str, label: &str, on: bool, f: impl Fn(&mut App) + 'static
         .fill(if on { c.layer_03 } else { rune::Color::TRANSPARENT })
         .hover_fill(c.hover)
         .child(text(label.to_owned()).font(k.ty.ui_medium).color(if on { c.text_base } else { c.text_muted }))
-        .cursor(rune::Cursor::Pointer)
         .on_press(f)
 }
 
@@ -380,7 +364,6 @@ fn queue(s: &App, k: &Kit) -> El {
                     false,
                     move |s: &mut App| s.send(Command::RemoveFromQueue(i)),
                 ))
-                .cursor(rune::Cursor::Pointer)
                 .on_press(move |s: &mut App| s.send(Command::JumpTo(i))),
         );
     }

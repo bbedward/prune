@@ -71,8 +71,7 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                                 r.lock().set_enabled(id, !on);
                             }
                         })
-                        .build(k)
-                        .cursor(rune::Cursor::Pointer),
+                        .build(k),
                 ),
         );
         if on && !p.specs.is_empty() {
@@ -88,7 +87,6 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                             .label(spec.label)
                             .on_toggle(move |s: &mut App| set(s, id, key, Value::Bool(!b)))
                             .build(k)
-                            .cursor(rune::Cursor::Pointer)
                     }
                     SettingKind::Number { min, max, step, unit } => {
                         let (min, max, step) = (*min, *max, *step);
@@ -107,8 +105,7 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                                         let snapped = (raw / step).round() * step;
                                         set(s, id, key, Value::from(snapped));
                                     })
-                                    .build(k)
-                                    .cursor(rune::Cursor::Pointer),
+                                    .build(k),
                             )
                             .child(
                                 text(format!("{} {unit}", trim_num(v)))
@@ -140,7 +137,6 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                                     } else {
                                         c.text_base
                                     }))
-                                    .cursor(rune::Cursor::Pointer)
                                     .on_press(move |s: &mut App| set(s, id, key, Value::String(val.into()))),
                             );
                         }
@@ -185,7 +181,6 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                             }
                         })
                         .build(k)
-                        .cursor(rune::Cursor::Pointer)
                         .key(format!("{id}-{key}-btn")),
                     SettingKind::Status => text(cur.as_str().unwrap_or("").to_owned())
                         .font(k.ty.small)
