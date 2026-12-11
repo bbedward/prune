@@ -47,6 +47,9 @@ fn plugin_f64(s: &App, id: &str, key: &str) -> f64 {
 }
 
 pub fn view(s: &App, cx: &mut Cx<App>) -> El {
+    if let Some(art) = &s.art {
+        art.begin_view();
+    }
     // Everything you can press shows the pointing hand, like a web page.
     cx.press_cursor(rune::Cursor::Pointer);
     let dark = cx.system_dark();

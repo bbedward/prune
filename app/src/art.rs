@@ -1,18 +1,22 @@
 //! Cover art: fetched once per URL off the UI thread, decoded by Rune's image cache, kept in a
-//! bounded LRU.
+//! bounded LRU. An image the current view still shows is never evicted, however many there are:
+//! a page with more covers than the bound (a 500-song mix) would otherwise evict and fetch them
+//! again forever.
 
 use crate::inbox::{Inbox, Msg};
 use rune::{Image, ImageCache, Pixels};
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 const MAX_IMAGES: usize = 400;
 
 pub struct Art {
     cache: ImageCache,
-    images: RefCell<HashMap<String, Image>>,
-    order: RefCell<VecDeque<String>>,
+    /// Each image with the view build that last showed it.
+    images: RefCell<HashMap<String, (Image, u64)>>,
+    /// The view build in progress, counted by `begin_view`.
+    view: Cell<u64>,
     pending: RefCell<HashSet<String>>,
     failed: RefCell<HashSet<String>>,
     /// A vivid colour picked from each image, for album-colour theming and ambient light.
@@ -28,7 +32,7 @@ impl Art {
         Self {
             cache: ImageCache::new(waker),
             images: RefCell::default(),
-            order: RefCell::default(),
+            view: Cell::new(0),
             pending: RefCell::default(),
             failed: RefCell::default(),
             colors: RefCell::default(),
@@ -39,9 +43,15 @@ impl Art {
         }
     }
 
+    /// Call at the start of every view build: images asked for during it count as shown.
+    pub fn begin_view(&self) {
+        self.view.set(self.view.get() + 1);
+    }
+
     /// The image for `url` if it's here; otherwise starts fetching it and returns `None`.
     pub fn get(&self, url: &str) -> Option<Pixels> {
-        if let Some(img) = self.images.borrow().get(url) {
+        if let Some((img, seen)) = self.images.borrow_mut().get_mut(url) {
+            *seen = self.view.get();
             return Some(img.pixels().clone());
         }
         if self.failed.borrow().contains(url) || !self.pending.borrow_mut().insert(url.to_owned()) {
@@ -99,13 +109,18 @@ impl Art {
             self.colors.borrow_mut().insert(url.clone(), c);
         }
         let img = self.cache.load_scaled(bytes, 320.0, scale);
+        let now = self.view.get();
         let mut images = self.images.borrow_mut();
-        let mut order = self.order.borrow_mut();
-        images.insert(url.clone(), img);
-        order.push_back(url);
-        while order.len() > MAX_IMAGES {
-            if let Some(old) = order.pop_front() {
-                images.remove(&old);
+        images.insert(url, (img, now));
+        if images.len() > MAX_IMAGES {
+            // Least recently shown first, down to a tenth under the bound so this doesn't run on
+            // every landing; never one the current view shows.
+            let mut old: Vec<(u64, String)> =
+                images.iter().filter(|(_, (_, seen))| *seen < now).map(|(u, (_, seen))| (*seen, u.clone())).collect();
+            old.sort_unstable();
+            let excess = images.len() - MAX_IMAGES * 9 / 10;
+            for (_, u) in old.into_iter().take(excess) {
+                images.remove(&u);
             }
         }
     }
