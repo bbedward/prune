@@ -1,20 +1,19 @@
 //! The render callback: mixer → rate → processor chain → volume → limiter → output, in 512-frame
 //! blocks, leaving a timeline anchor per block. No locks, no allocation.
 //!
-//! Rune's pull output can ask again for frames it already took (a partial write, or a pause /
-//! device handoff rolls its cursor back to the heard frame). The last ~1.4 s of output is kept
-//! and replayed for those, so the stream stays a pure function of the output frame index and
-//! the timeline stays true.
+//! The output can ask again for frames it already took (Rune's pull cursor rolls back to the heard
+//! frame on a partial write, pause or device handoff; the cpal sink rebuilds a broken stream from
+//! the heard frame). The last ~1.4 s of output is kept and replayed for those, so the stream stays
+//! a pure function of the output frame index and the timeline stays true.
 
 use super::deck::DeckReader;
 use super::mixer::{Mixer, Switch};
 use crate::dsp::stretch::{FrameMeta, RateStage};
 use crate::dsp::{AtomicF32, AudioProcessor, ChainRt, Limiter, Ramp};
 use crate::output::analyser::Tap;
-use crate::output::{Anchor, Timeline};
+use crate::output::{Anchor, RenderInfo, Timeline};
 use crate::{CrossfadeConfig, SkipSilenceConfig};
 use crossbeam_queue::ArrayQueue;
-use rune_media::AudioRenderInfo;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -148,9 +147,9 @@ impl Render {
         }
     }
 
-    /// The `AudioOutputSpec::on_render` callback.
-    pub(crate) fn render(&mut self, out: &mut [f32], info: AudioRenderInfo) -> usize {
-        let ch = usize::from(info.channels());
+    /// The output's render callback.
+    pub(crate) fn render(&mut self, out: &mut [f32], info: RenderInfo) -> usize {
+        let ch = usize::from(info.channels);
         if ch != 2 {
             // We open stereo without format negotiation, so this doesn't happen.
             out.iter_mut().for_each(|s| *s = 0.0);
@@ -158,7 +157,7 @@ impl Render {
         }
         let n = out.len() / 2;
         self.apply_cmds();
-        let start = info.frame_index();
+        let start = info.frame_index;
         let mut done = 0;
         if start < self.next_frame {
             // Replay what was rendered before for these frames.

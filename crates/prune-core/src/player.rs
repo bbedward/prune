@@ -83,7 +83,8 @@ pub enum QueueSource {
     Radio(String),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "value", rename_all = "snake_case")]
 pub enum Command {
     Play,
     Pause,

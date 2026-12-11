@@ -1,0 +1,189 @@
+{
+ "responseContext": {},
+ "playabilityStatus": {
+  "status": "OK",
+  "playableInEmbed": true
+ },
+ "streamingData": {
+  "expiresInSeconds": "21540",
+  "adaptiveFormats": [
+   {
+    "itag": 136,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=136&source=youtube&requiressl=yes&mime=video%2Fmp4&gir=yes&clen=3071630&dur=318.160&lmt=1772882903251461&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "video/mp4; codecs=\"avc1.4D401F\"",
+    "bitrate": 158111,
+    "width": 720,
+    "height": 720,
+    "initRange": {
+     "start": "0",
+     "end": "739"
+    },
+    "indexRange": {
+     "start": "740",
+     "end": "1323"
+    },
+    "lastModified": "1772882903251461",
+    "contentLength": "3071630",
+    "quality": "hd720",
+    "fps": 25,
+    "qualityLabel": "720p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 77234,
+    "approxDurationMs": "318160",
+    "qualityOrdinal": "QUALITY_ORDINAL_720P"
+   },
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=139&source=youtube&requiressl=yes&mime=audio%2Fmp4&gir=yes&clen=1942474&dur=318.186&lmt=1772882525552489&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50538,
+    "initRange": {
+     "start": "0",
+     "end": "767"
+    },
+    "indexRange": {
+     "start": "768",
+     "end": "1183"
+    },
+    "lastModified": "1772882525552489",
+    "contentLength": "1942474",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 48838,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "318186",
+    "audioSampleRate": "22050",
+    "audioChannels": 2,
+    "loudnessDb": 6.84,
+    "trackAbsoluteLoudnessLkfs": -7.16,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=140&source=youtube&requiressl=yes&mime=audio%2Fmp4&gir=yes&clen=5152490&dur=318.186&lmt=1772882519655165&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131123,
+    "initRange": {
+     "start": "0",
+     "end": "758"
+    },
+    "indexRange": {
+     "start": "759",
+     "end": "1174"
+    },
+    "lastModified": "1772882519655165",
+    "contentLength": "5152490",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 129546,
+    "highReplication": true,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "318186",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "loudnessDb": 6.84,
+    "trackAbsoluteLoudnessLkfs": -7.16,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 249,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=249&source=youtube&requiressl=yes&mime=audio%2Fwebm&gir=yes&clen=2244660&dur=318.201&lmt=1772882541955959&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 67695,
+    "initRange": {
+     "start": "0",
+     "end": "258"
+    },
+    "indexRange": {
+     "start": "259",
+     "end": "799"
+    },
+    "lastModified": "1772882541955959",
+    "contentLength": "2244660",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 56433,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "318201",
+    "audioSampleRate": "48000",
+    "audioChannels": 2,
+    "loudnessDb": 6.84,
+    "trackAbsoluteLoudnessLkfs": -7.16,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 250,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=250&source=youtube&requiressl=yes&mime=audio%2Fwebm&gir=yes&clen=2942321&dur=318.201&lmt=1772882537300719&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 85223,
+    "initRange": {
+     "start": "0",
+     "end": "258"
+    },
+    "indexRange": {
+     "start": "259",
+     "end": "799"
+    },
+    "lastModified": "1772882537300719",
+    "contentLength": "2942321",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 73973,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "318201",
+    "audioSampleRate": "48000",
+    "audioChannels": 2,
+    "loudnessDb": 6.84,
+    "trackAbsoluteLoudnessLkfs": -7.16,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 251,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797040945&itag=251&source=youtube&requiressl=yes&mime=audio%2Fwebm&gir=yes&clen=5730310&dur=318.201&lmt=1772882537623616&c=VISIONOS&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/webm; codecs=\"opus\"",
+    "bitrate": 155407,
+    "initRange": {
+     "start": "0",
+     "end": "258"
+    },
+    "indexRange": {
+     "start": "259",
+     "end": "799"
+    },
+    "lastModified": "1772882537623616",
+    "contentLength": "5730310",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 144067,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "318201",
+    "audioSampleRate": "48000",
+    "audioChannels": 2,
+    "loudnessDb": 6.84,
+    "trackAbsoluteLoudnessLkfs": -7.16,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   }
+  ]
+ },
+ "videoDetails": {
+  "videoId": "LUjGtyYEi90",
+  "title": "Weird Fishes / Arpeggi",
+  "lengthSeconds": "318",
+  "channelId": "UCr_iyUANcn9OX_yy9piYoLw",
+  "author": "Radiohead - Topic"
+ },
+ "playerConfig": {
+  "audioConfig": {
+   "perceptualLoudnessDb": -7.16,
+   "enablePerFormatLoudness": true,
+   "trackAbsoluteLoudnessLkfs": -7.16,
+   "loudnessTargetLkfs": -14,
+   "loudnessNormalizationConfig": {
+    "applyStatefulNormalization": false,
+    "preserveStatefulLoudnessTarget": true,
+    "maxStatefulTimeThresholdSec": 300,
+    "minimumLoudnessTargetLkfs": -31
+   }
+  }
+ }
+}

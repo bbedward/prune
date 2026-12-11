@@ -18,6 +18,9 @@ draws its own window. Pear's plugins are built in. It is unofficial and MIT lice
 | `crates/prune-session` | The systems' media sessions: MPRIS, macOS Now Playing, Windows' media controls |
 | `crates/prune-plugins` | The plugins, Pear's |
 | `crates/prune-update` | The self-updater: the latest GitHub release, verified with the release key |
+| `crates/prune-mobile` | The phones' core: all of the above but the UI, behind a JSON C FFI (and JNI) |
+| `apps/ios` | The iPhone app's Xcode project (XcodeGen), its UI test and its scripts |
+| `packages/apple` | The iPhone app's Swift package: `CPruneCore` (the FFI) and `PruneUI` (SwiftUI) |
 | `apps/site` | prune.eat (Astro): the page, privacy and terms, and the install scripts in `public` |
 | `scripts` | Versions, bundles for each system, signing and the install scripts' tests |
 
@@ -26,9 +29,9 @@ draws its own window. Pear's plugins are built in. It is unofficial and MIT lice
 - `release.yml` makes a GitHub release on every push to main that touches the app, with the
   version `scripts/release-version.sh` gives the commit (the commit count is the last number).
   Its files are `Prune-macos-arm64.zip`, `Prune-macos-x86_64.zip`,
-  `Prune-linux-x86_64.AppImage`, `Prune-linux-aarch64.AppImage`, `Prune-windows-x86_64.zip`
-  and `latest.json`. Renaming one breaks the updates of every copy already installed, the install
-  scripts (`apps/site/public/install`, `install.ps1`) and the site's download buttons. A release
+  `Prune-linux-x86_64.AppImage`, `Prune-linux-aarch64.AppImage`, `Prune-windows-x86_64.zip`,
+  `Prune.ipa` and `latest.json`. Renaming one breaks the updates of every copy already installed,
+  the install scripts (`apps/site/public/install`, `install.ps1`) and the site's download buttons. A release
   is made with every file or not at all, because the install scripts download from the latest.
 - The updater installs only what the release key signed. `latest.json` holds each file's SHA-256
   and the key's Ed25519 signature of `prune-update\n<version>\n<file>\n<sha256>`
@@ -51,6 +54,12 @@ draws its own window. Pear's plugins are built in. It is unofficial and MIT lice
   with `APPIMAGE_EXTRACT_AND_RUN=1`, which unpacks it on each start.
 - yt-dlp needs a JavaScript runtime (Deno, Node, Bun or QuickJS). Prune looks for one on the PATH
   and in `~/.deno/bin`, `~/.bun/bin`, `~/.local/bin`; the install scripts offer to install Deno.
+- The iPhone app runs the Rust core (`crates/prune-mobile`) from
+  `packages/apple/PruneCore.xcframework`, which `apps/ios/scripts/build-core.sh` builds; the app
+  draws the UI and owns the audio session and the lock screen. `Prune.ipa` is unsigned, for
+  AltStore and SideStore; with the App Store secrets set, release.yml also sends it to TestFlight.
+  The Swift models are tested against JSON the core writes (`cargo test -p prune-mobile`
+  regenerates `packages/apple/Tests/ModelTests/Fixtures`).
 - The site is static files: `pnpm build` writes `apps/site/dist`, which static-web-server serves
   (`Dockerfile`, `server.toml`) or Cloudflare does (`public/_headers`). `public/install` is the
   one script for Macs and Linux; the build copies it to `/linux`, `/mac` and `/install.sh`.
@@ -90,6 +99,7 @@ libwayland-dev libfontconfig-dev` (Debian and Ubuntu names) to build.
     scripts/bundle-macos.sh arm64 --open          # Prune.app and its zip, in target/dist
     scripts/bundle-linux.sh                       # the AppImage, in target/dist
     pwsh scripts/bundle-windows.ps1               # the Windows zip, in target/dist
+    apps/ios/scripts/build-core.sh && (cd apps/ios && xcodegen generate)  # then open Prune.xcodeproj (Xcode)
     PRUNE_RELEASES=file:///path/to/release cargo run -p prune  # try an update from a folder (debug builds)
 
 Checks:

@@ -4,7 +4,7 @@
 //! StreamSource ─► source (HTTP `&range=` chunks, disk cache) ─► decode (symphonia / opus, resample)
 //!   ─► deck ring (lock-free) ─► render callback: mixer (gapless, crossfade, skip silence,
 //!   loudness) ─► rate (varispeed / WSOLA) ─► ProcessorChain ─► volume ─► safety limiter
-//!   ─► rune AudioOutput (pull mode)
+//!   ─► output sink: Rune's AudioOutput (pull mode) on desktops, cpal on iOS and Android
 //! ```
 //!
 //! Position comes from the output's latency-adjusted heard-frame counter: every rendered block
@@ -191,7 +191,8 @@ pub enum OutputMode {
 pub struct EngineConfig {
     /// Output sample rate. YouTube Opus is 48 kHz, so that's the default; AAC is resampled.
     pub sample_rate: u32,
-    /// Target OS buffer latency. Position is latency-compensated either way.
+    /// Target OS buffer latency (Rune's output; cpal uses the device's default buffer). Position
+    /// is latency-compensated either way.
     pub target_latency: Duration,
     pub output: OutputMode,
     /// Seconds of decoded audio buffered ahead per track.

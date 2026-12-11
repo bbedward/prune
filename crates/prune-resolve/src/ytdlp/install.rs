@@ -6,6 +6,7 @@
 //! ~0.13 s. The single-file binary is the fallback. Every download is checked against the
 //! release's `SHA2-256SUMS`.
 
+use crate::http::http_client;
 use crate::stream::{ResolveError, from_unix_secs, unix_secs};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -17,7 +18,6 @@ use std::time::{Duration, SystemTime};
 const REPO: &str = "yt-dlp/yt-dlp";
 const META_FILE: &str = "yt-dlp.json";
 pub const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 3600);
-const USER_AGENT: &str = concat!("prune/", env!("CARGO_PKG_VERSION"), " (+https://github.com/bbedward/prune)");
 
 /// Release assets for this platform: (onedir zip, single binary).
 pub fn platform_assets() -> Option<(Option<&'static str>, &'static str)> {
@@ -65,7 +65,7 @@ pub struct YtDlpTool {
 impl YtDlpTool {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
-            http: parking_lot::Mutex::new((None, build_client(None))),
+            http: parking_lot::Mutex::new((None, http_client(None))),
             lock: tokio::sync::Mutex::new(()),
             checking: std::sync::atomic::AtomicBool::new(false),
         })
@@ -74,7 +74,7 @@ impl YtDlpTool {
     fn client(&self, proxy: &Option<String>) -> reqwest::Client {
         let mut g = self.http.lock();
         if g.0 != *proxy {
-            *g = (proxy.clone(), build_client(proxy.as_deref()));
+            *g = (proxy.clone(), http_client(proxy.as_deref()));
         }
         g.1.clone()
     }
@@ -174,17 +174,6 @@ impl YtDlpTool {
 
 fn check_due(checked_at: Option<SystemTime>) -> bool {
     checked_at.is_none_or(|t| SystemTime::now().duration_since(t).map_or(true, |d| d >= UPDATE_INTERVAL))
-}
-
-pub(crate) fn build_client(proxy: Option<&str>) -> reqwest::Client {
-    let mut b = reqwest::Client::builder().user_agent(USER_AGENT).connect_timeout(Duration::from_secs(15));
-    if let Some(p) = proxy.filter(|p| !p.is_empty()) {
-        match reqwest::Proxy::all(p) {
-            Ok(p) => b = b.proxy(p),
-            Err(e) => tracing::warn!("ignoring proxy {p:?}: {e}"),
-        }
-    }
-    b.build().unwrap_or_default()
 }
 
 fn read_meta(bin_dir: &Path) -> Option<Meta> {

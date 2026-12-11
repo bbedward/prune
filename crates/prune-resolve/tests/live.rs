@@ -1,4 +1,4 @@
-//! Live tests against YouTube. Run with:
+//! Live tests of the default resolver (native backend, yt-dlp fallback) against YouTube. Run with:
 //!
 //! ```sh
 //! cargo test -p prune-resolve --test live -- --ignored --nocapture --test-threads=1
@@ -109,13 +109,12 @@ async fn concurrent_and_prefetch() {
     // Prefetch a batch, then resolve from cache.
     let ids = ["kXYiU_JCYtU", "fJ9rUzIMcZQ", "hTWKbfoikeg", "9bZkp7q19f0"];
     let t = Instant::now();
+    let before = r.status().await.cached;
     r.prefetch(&ids);
-    loop {
-        if r.status().await.in_flight == 0 {
-            break;
-        }
+    // Not `in_flight == 0`: the prefetch registers its ids from a spawned task.
+    while r.status().await.cached < before + ids.len() {
         assert!(t.elapsed() < Duration::from_secs(60), "prefetch took too long");
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     eprintln!("prefetch of {} ids: {:?}", ids.len(), t.elapsed());
     for id in ids {

@@ -1,0 +1,280 @@
+[
+  {
+    "type": "play_pause"
+  },
+  {
+    "type": "next"
+  },
+  {
+    "type": "previous"
+  },
+  {
+    "type": "seek",
+    "value": 12.5
+  },
+  {
+    "type": "set_volume",
+    "value": 0.5
+  },
+  {
+    "type": "toggle_shuffle"
+  },
+  {
+    "type": "cycle_repeat"
+  },
+  {
+    "type": "set_repeat",
+    "value": "One"
+  },
+  {
+    "type": "play_tracks",
+    "value": {
+      "tracks": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "A Song",
+          "artists": [
+            {
+              "id": "UCartist",
+              "name": "An Artist"
+            },
+            {
+              "id": null,
+              "name": "A Guest"
+            }
+          ],
+          "album": {
+            "id": "MPREb_album",
+            "name": "An Album"
+          },
+          "duration": 215.5,
+          "thumbnails": [
+            {
+              "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+              "width": 60,
+              "height": 60
+            },
+            {
+              "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+            }
+          ],
+          "kind": "Song",
+          "explicit": true,
+          "like": "Like",
+          "view_count": 1234567,
+          "loudness_db": -6.5
+        },
+        {
+          "id": "bareVideo01",
+          "title": "A video",
+          "artists": [],
+          "album": null,
+          "duration": null,
+          "thumbnails": [],
+          "kind": "Video",
+          "explicit": false,
+          "like": "Indifferent",
+          "view_count": null,
+          "loudness_db": null
+        }
+      ],
+      "start": 1,
+      "source": {
+        "Album": "MPREb_album"
+      }
+    }
+  },
+  {
+    "type": "play_tracks",
+    "value": {
+      "tracks": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "A Song",
+          "artists": [
+            {
+              "id": "UCartist",
+              "name": "An Artist"
+            },
+            {
+              "id": null,
+              "name": "A Guest"
+            }
+          ],
+          "album": {
+            "id": "MPREb_album",
+            "name": "An Album"
+          },
+          "duration": 215.5,
+          "thumbnails": [
+            {
+              "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+              "width": 60,
+              "height": 60
+            },
+            {
+              "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+              "width": 544,
+              "height": 544
+            }
+          ],
+          "kind": "Song",
+          "explicit": true,
+          "like": "Like",
+          "view_count": 1234567,
+          "loudness_db": -6.5
+        }
+      ],
+      "start": 0,
+      "source": "None"
+    }
+  },
+  {
+    "type": "play_radio",
+    "value": {
+      "id": "dQw4w9WgXcQ",
+      "title": "A Song",
+      "artists": [
+        {
+          "id": "UCartist",
+          "name": "An Artist"
+        },
+        {
+          "id": null,
+          "name": "A Guest"
+        }
+      ],
+      "album": {
+        "id": "MPREb_album",
+        "name": "An Album"
+      },
+      "duration": 215.5,
+      "thumbnails": [
+        {
+          "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+          "width": 60,
+          "height": 60
+        },
+        {
+          "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+          "width": 544,
+          "height": 544
+        }
+      ],
+      "kind": "Song",
+      "explicit": true,
+      "like": "Like",
+      "view_count": 1234567,
+      "loudness_db": -6.5
+    }
+  },
+  {
+    "type": "enqueue",
+    "value": [
+      {
+        "id": "dQw4w9WgXcQ",
+        "title": "A Song",
+        "artists": [
+          {
+            "id": "UCartist",
+            "name": "An Artist"
+          },
+          {
+            "id": null,
+            "name": "A Guest"
+          }
+        ],
+        "album": {
+          "id": "MPREb_album",
+          "name": "An Album"
+        },
+        "duration": 215.5,
+        "thumbnails": [
+          {
+            "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+            "width": 60,
+            "height": 60
+          },
+          {
+            "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+            "width": 544,
+            "height": 544
+          }
+        ],
+        "kind": "Song",
+        "explicit": true,
+        "like": "Like",
+        "view_count": 1234567,
+        "loudness_db": -6.5
+      }
+    ]
+  },
+  {
+    "type": "play_next",
+    "value": [
+      {
+        "id": "dQw4w9WgXcQ",
+        "title": "A Song",
+        "artists": [
+          {
+            "id": "UCartist",
+            "name": "An Artist"
+          },
+          {
+            "id": null,
+            "name": "A Guest"
+          }
+        ],
+        "album": {
+          "id": "MPREb_album",
+          "name": "An Album"
+        },
+        "duration": 215.5,
+        "thumbnails": [
+          {
+            "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+            "width": 60,
+            "height": 60
+          },
+          {
+            "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+            "width": 544,
+            "height": 544
+          }
+        ],
+        "kind": "Song",
+        "explicit": true,
+        "like": "Like",
+        "view_count": 1234567,
+        "loudness_db": -6.5
+      }
+    ]
+  },
+  {
+    "type": "jump_to",
+    "value": 3
+  },
+  {
+    "type": "remove_from_queue",
+    "value": 1
+  },
+  {
+    "type": "move_in_queue",
+    "value": {
+      "from": 2,
+      "to": 0
+    }
+  },
+  {
+    "type": "set_like",
+    "value": "Dislike"
+  },
+  {
+    "type": "toggle_like"
+  },
+  {
+    "type": "toggle_dislike"
+  }
+]

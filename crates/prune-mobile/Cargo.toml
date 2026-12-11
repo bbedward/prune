@@ -1,0 +1,35 @@
+[package]
+name = "prune-mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Prune's core for the iOS and Android apps: everything but the UI, behind a JSON C FFI (and JNI on Android)."
+
+[lib]
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+prune-core = { workspace = true }
+prune-player = { workspace = true }
+prune-ytm = { workspace = true }
+prune-lyrics = { workspace = true }
+# Without Rune's output and the yt-dlp sidecar: the phones play through cpal and resolve in-process.
+prune-resolve = { path = "../prune-resolve", default-features = false }
+prune-audio = { path = "../prune-audio", default-features = false }
+prune-update = { workspace = true }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+crossbeam-channel = { workspace = true }
+parking_lot = { workspace = true }
+futures-util = "0.3"
+base64 = "0.22"
+tracing = { workspace = true }
+
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+prune-audio = { path = "../prune-audio", default-features = false, features = ["cpal-output"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+tracing-subscriber = { workspace = true }

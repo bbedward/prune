@@ -1,0 +1,4 @@
+module CPruneCore {
+    header "prune_core.h"
+    export *
+}

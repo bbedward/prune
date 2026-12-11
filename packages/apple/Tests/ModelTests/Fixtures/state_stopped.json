@@ -1,0 +1,20 @@
+{
+  "type": "state",
+  "status": "Stopped",
+  "track": null,
+  "position": 0.0,
+  "rate": 0.0,
+  "sampled_at_ms": 1765000000000,
+  "duration": null,
+  "volume": 1.0,
+  "muted": true,
+  "shuffle": false,
+  "repeat": "None",
+  "buffering": false,
+  "queue": [],
+  "queue_index": null,
+  "can_next": false,
+  "can_previous": false,
+  "error": "Couldn't play",
+  "art_url": null
+}

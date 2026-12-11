@@ -17,7 +17,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { DOWNLOADS, PLATFORMS, type Download } from "@/lib/links"
+import {
+  ALTSTORE_URL,
+  DOWNLOADS,
+  IPA_URL,
+  PLATFORMS,
+  SIDESTORE_URL,
+  type Download,
+} from "@/lib/links"
 import { cn } from "@/lib/utils"
 
 /** The download for the system the page is read on, as far as the browser says. A Mac's browser
@@ -191,6 +198,41 @@ export function InstallCommands() {
           </div>
         </div>
       ))}
+      <div className="flex flex-col gap-3 py-6 last:pb-0 sm:flex-row sm:items-start sm:gap-6">
+        <div className="flex h-10 w-28 shrink-0 items-center gap-2 font-medium">
+          <OSIcon os="macos" className="size-4" />
+          iPhone
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <p className="flex min-h-10 items-center pl-5 text-pretty text-muted-foreground">
+            <span>
+              Sideload the app with{" "}
+              <a
+                href={ALTSTORE_URL}
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                AltStore
+              </a>{" "}
+              or{" "}
+              <a
+                href={SIDESTORE_URL}
+                className="text-foreground underline-offset-4 hover:underline"
+              >
+                SideStore
+              </a>
+              , which sign it with your own Apple ID. iOS 17 or later.
+            </span>
+          </p>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 pl-5 text-sm text-muted-foreground">
+            <a
+              href={IPA_URL}
+              className="underline-offset-4 hover:text-foreground hover:underline"
+            >
+              iPhone and iPad (Prune.ipa)
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }

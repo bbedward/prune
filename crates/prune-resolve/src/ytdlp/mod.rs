@@ -3,19 +3,21 @@
 pub mod install;
 pub mod json;
 pub mod jsrt;
-pub mod visitor;
+#[cfg(test)]
+mod output_tests;
 
 use crate::backend::{BoxFuture, ExtractRequest, StreamBackend};
 use crate::config::ResolverConfig;
-use crate::select::select_format;
-use crate::stream::{JsRuntime, Protocol, ResolveError, StreamInfo, range_url};
+use crate::http::http_client;
+use crate::probe::probe_info;
+use crate::stream::{JsRuntime, ResolveError, StreamInfo};
+use crate::visitor::{self, VisitorStore};
 use install::YtDlpTool;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
-use visitor::VisitorStore;
 
 /// The ways we ask yt-dlp for a video, fastest first. Timings are in the crate README.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -82,14 +84,12 @@ impl Strategy {
 
 /// Batches bigger than this are split (yt-dlp handles them one after another anyway).
 const MAX_BATCH: usize = 8;
-/// URLs from some sessions stop working after ~1 MiB; we probe past that.
-const PROBE_MIN_LEN: u64 = 1_200_000;
 
 type JsKey = (Option<String>, PathBuf);
 
 pub struct YtDlpBackend {
     tool: Arc<YtDlpTool>,
-    visitor: VisitorStore,
+    visitor: &'static VisitorStore,
     http: parking_lot::Mutex<(Option<String>, reqwest::Client)>,
     /// The detected runtime, keyed by (configured override, bin dir).
     js: parking_lot::Mutex<Option<(JsKey, Option<JsRuntime>)>>,
@@ -101,8 +101,8 @@ impl YtDlpBackend {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             tool: YtDlpTool::new(),
-            visitor: VisitorStore::default(),
-            http: parking_lot::Mutex::new((None, probe_client(None))),
+            visitor: visitor::shared(),
+            http: parking_lot::Mutex::new((None, http_client(None))),
             js: parking_lot::Mutex::new(None),
             visitors_used: parking_lot::Mutex::new(HashMap::new()),
         })
@@ -115,7 +115,7 @@ impl YtDlpBackend {
     fn http(&self, proxy: &Option<String>) -> reqwest::Client {
         let mut g = self.http.lock();
         if g.0 != *proxy {
-            *g = (proxy.clone(), probe_client(proxy.as_deref()));
+            *g = (proxy.clone(), http_client(proxy.as_deref()));
         }
         g.1.clone()
     }
@@ -196,14 +196,14 @@ impl YtDlpBackend {
             let probes: Vec<_> = pending
                 .iter()
                 .map(|&i| {
-                    let url = match out.get(&ids[i]) {
-                        Some(Ok(info)) => probe_target(info, cfg),
+                    let info = match out.get(&ids[i]) {
+                        Some(Ok(info)) => Some(info.clone()),
                         _ => None,
                     };
-                    let http = self.http(&cfg.proxy);
+                    let (http, cfg) = (self.http(&cfg.proxy), cfg.clone());
                     tokio::spawn(async move {
-                        match url {
-                            Some((url, headers)) => probe(&http, &url, &headers).await,
+                        match info {
+                            Some(info) => probe_info(&http, &info, &cfg).await,
                             None => Ok(()),
                         }
                     })
@@ -430,44 +430,6 @@ impl YtDlpBackend {
     }
 }
 
-/// The URL we'd play from `info` and its headers, if it's long enough to tell a capped session.
-fn probe_target(info: &StreamInfo, cfg: &ResolverConfig) -> Option<(String, Vec<(String, String)>)> {
-    let f = select_format(&info.formats, &cfg.quality, cfg.prefer)?;
-    let len = f.content_length?;
-    // Can't probe before the URL is live (ad-gated TV URLs); those come from full sessions anyway.
-    if f.protocol != Protocol::Https || len < PROBE_MIN_LEN || f.available_at.is_some_and(|t| t > SystemTime::now()) {
-        return None;
-    }
-    Some((range_url(&f.url, len - 1, len - 1), f.headers.clone()))
-}
-
-/// Fetches the last byte. Capped sessions answer 403 past ~1 MiB. Network trouble passes: the
-/// player will find out soon enough, and we don't want a flaky probe to throw away good URLs.
-async fn probe(http: &reqwest::Client, url: &str, headers: &[(String, String)]) -> Result<(), ResolveError> {
-    let mut req = http.get(url).timeout(Duration::from_secs(8));
-    for (k, v) in headers {
-        req = req.header(k.as_str(), v.as_str());
-    }
-    match req.send().await {
-        Ok(r) if r.status().is_success() => Ok(()),
-        Ok(r) if r.status().as_u16() == 403 || r.status().as_u16() == 401 => {
-            Err(ResolveError::Rejected(r.status().as_u16()))
-        }
-        Ok(r) => {
-            tracing::debug!("probe answered {}", r.status());
-            Ok(())
-        }
-        Err(e) => {
-            tracing::debug!("probe failed: {e}");
-            Ok(())
-        }
-    }
-}
-
-fn probe_client(proxy: Option<&str>) -> reqwest::Client {
-    install::build_client(proxy)
-}
-
 fn read_dumps(dir: &Path) -> Vec<json::PlayerLoudness> {
     let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
     rd.flatten()
@@ -528,6 +490,15 @@ pub(crate) fn no_window(cmd: &mut tokio::process::Command) {
 impl StreamBackend for YtDlpBackend {
     fn name(&self) -> &'static str {
         "yt-dlp"
+    }
+
+    fn signs_in(&self, config: &ResolverConfig) -> bool {
+        // With cookies and a JS runtime its plan starts with the signed-in `Default`.
+        self.plan_for(config).first() == Some(&Strategy::Default)
+    }
+
+    fn ytdlp(&self) -> Option<&YtDlpBackend> {
+        Some(self)
     }
 
     fn extract<'a>(&'a self, req: ExtractRequest<'a>) -> BoxFuture<'a, Vec<Result<StreamInfo, ResolveError>>> {

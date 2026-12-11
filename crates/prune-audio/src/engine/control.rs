@@ -7,12 +7,11 @@ use super::mixer::Switch;
 use super::render::{NONE, RenderCmd, RenderCtrl, RenderStatus};
 use super::{Current, EngineShared, clock_at, tag, tag_id};
 use crate::dsp::{ProcessorChain, db_to_gain};
-use crate::output::Timeline;
 use crate::output::analyser::Tap;
+use crate::output::{OutputEvent, OutputSink, Timeline};
 use crate::{CrossfadeConfig, EngineConfig, EngineEvent, ErrorKind, LoadId, SkipSilenceConfig, StreamSource};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use crossbeam_queue::ArrayQueue;
-use rune_media::{AudioEvent, AudioOutput};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -46,7 +45,7 @@ pub(crate) struct Control {
     pub(crate) status: Arc<RenderStatus>,
     pub(crate) cmds: Arc<ArrayQueue<RenderCmd>>,
     pub(crate) deck_garbage: Arc<ArrayQueue<DeckReader>>,
-    pub(crate) output: AudioOutput,
+    pub(crate) output: Arc<dyn OutputSink>,
     pub(crate) timeline: Arc<Timeline>,
     pub(crate) tap: Arc<Tap>,
     pub(crate) chain: ProcessorChain,
@@ -56,6 +55,8 @@ pub(crate) struct Control {
     pub(crate) next: Option<Deck>,
     pub(crate) retiring: Vec<(Deck, Instant)>,
     pub(crate) output_paused: bool,
+    /// Paused by an audio session interruption, to resume when it ends.
+    pub(crate) resume_after_interruption: bool,
     pub(crate) near_end_sent: bool,
     pub(crate) crossfade: Option<CrossfadeConfig>,
     pub(crate) loudness: Option<f32>,
@@ -144,8 +145,14 @@ impl Control {
                     self.send_render(RenderCmd::SetNext(None));
                 }
             }
-            Ctl::Play => self.play(),
-            Ctl::Pause => self.pause(),
+            Ctl::Play => {
+                self.resume_after_interruption = false;
+                self.play();
+            }
+            Ctl::Pause => {
+                self.resume_after_interruption = false;
+                self.pause();
+            }
             Ctl::Stop => {
                 self.pause();
                 self.send_render(RenderCmd::Clear);
@@ -295,20 +302,11 @@ impl Control {
         let now = Instant::now();
         self.retiring.retain(|(_, until)| *until > now);
 
-        for ev in self.output.take_events() {
-            match ev {
-                AudioEvent::DeviceLost(m) => {
-                    let id = self.shared.current.lock().id.unwrap_or_default();
-                    self.emit(EngineEvent::Error { id, kind: ErrorKind::Output, message: m });
-                }
-                AudioEvent::DeviceChanged { sample_rate, channels } => {
-                    tracing::info!("audio output moved to a new device ({sample_rate} Hz, {channels} ch)");
-                }
-                _ => {}
-            }
+        for ev in self.output.poll() {
+            self.output_event(ev);
         }
 
-        let heard = self.output.position().heard_frames();
+        let heard = self.output.heard_frames();
         let playing = self.playing();
         self.tap.set_heard(heard, playing && !self.output_paused);
         let anchor = self.timeline.lookup(heard);
@@ -369,6 +367,32 @@ impl Control {
             }
         }
         self.park_if_done(heard);
+    }
+
+    fn output_event(&mut self, ev: OutputEvent) {
+        match ev {
+            OutputEvent::Lost(m) => {
+                let id = self.shared.current.lock().id.unwrap_or_default();
+                self.emit(EngineEvent::Error { id, kind: ErrorKind::Output, message: m });
+            }
+            OutputEvent::Changed(m) => tracing::info!("audio output moved: {m}"),
+            OutputEvent::Interrupted => {
+                tracing::info!("audio output interrupted");
+                if self.playing() {
+                    self.pause();
+                    self.resume_after_interruption = true;
+                }
+                // The OS has already silenced it: no fade to wait for.
+                self.output.pause();
+                self.output_paused = true;
+            }
+            OutputEvent::InterruptionEnded { resume } => {
+                tracing::info!("audio output interruption ended (resume: {resume})");
+                if std::mem::take(&mut self.resume_after_interruption) && resume {
+                    self.play();
+                }
+            }
+        }
     }
 
     /// Pauses the device once the pause fade has been heard, so it doesn't play silence.

@@ -1,0 +1,419 @@
+{
+  "track": {
+    "id": "dQw4w9WgXcQ",
+    "title": "Plum Song",
+    "artists": [
+      {
+        "id": "UCartist",
+        "name": "The Plums"
+      }
+    ],
+    "album": {
+      "id": "MPREb_album",
+      "name": "Orchard"
+    },
+    "duration": 213.0,
+    "thumbnails": [
+      {
+        "url": "https://lh3.googleusercontent.com/x=w120-h120",
+        "width": 120,
+        "height": 120
+      }
+    ],
+    "kind": "Song",
+    "explicit": false,
+    "like": "Indifferent",
+    "view_count": null,
+    "loudness_db": -4.5
+  },
+  "player": {
+    "play": {
+      "type": "play"
+    },
+    "pause": {
+      "type": "pause"
+    },
+    "play_pause": {
+      "type": "play_pause"
+    },
+    "stop": {
+      "type": "stop"
+    },
+    "next": {
+      "type": "next"
+    },
+    "previous": {
+      "type": "previous"
+    },
+    "seek": {
+      "type": "seek",
+      "value": 12.5
+    },
+    "set_volume": {
+      "type": "set_volume",
+      "value": 0.25
+    },
+    "toggle_shuffle": {
+      "type": "toggle_shuffle"
+    },
+    "set_shuffle": {
+      "type": "set_shuffle",
+      "value": true
+    },
+    "cycle_repeat": {
+      "type": "cycle_repeat"
+    },
+    "set_repeat": {
+      "type": "set_repeat",
+      "value": "One"
+    },
+    "play_tracks": {
+      "type": "play_tracks",
+      "value": {
+        "tracks": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Plum Song",
+            "artists": [
+              {
+                "id": "UCartist",
+                "name": "The Plums"
+              }
+            ],
+            "album": {
+              "id": "MPREb_album",
+              "name": "Orchard"
+            },
+            "duration": 213.0,
+            "thumbnails": [
+              {
+                "url": "https://lh3.googleusercontent.com/x=w120-h120",
+                "width": 120,
+                "height": 120
+              }
+            ],
+            "kind": "Song",
+            "explicit": false,
+            "like": "Indifferent",
+            "view_count": null,
+            "loudness_db": -4.5
+          }
+        ],
+        "start": 0,
+        "source": {
+          "Album": "MPREb_album"
+        }
+      }
+    },
+    "play_tracks_unsourced": {
+      "type": "play_tracks",
+      "value": {
+        "tracks": [
+          {
+            "id": "dQw4w9WgXcQ",
+            "title": "Plum Song",
+            "artists": [
+              {
+                "id": "UCartist",
+                "name": "The Plums"
+              }
+            ],
+            "album": {
+              "id": "MPREb_album",
+              "name": "Orchard"
+            },
+            "duration": 213.0,
+            "thumbnails": [
+              {
+                "url": "https://lh3.googleusercontent.com/x=w120-h120",
+                "width": 120,
+                "height": 120
+              }
+            ],
+            "kind": "Song",
+            "explicit": false,
+            "like": "Indifferent",
+            "view_count": null,
+            "loudness_db": -4.5
+          }
+        ],
+        "start": 0,
+        "source": "None"
+      }
+    },
+    "play_radio": {
+      "type": "play_radio",
+      "value": {
+        "id": "dQw4w9WgXcQ",
+        "title": "Plum Song",
+        "artists": [
+          {
+            "id": "UCartist",
+            "name": "The Plums"
+          }
+        ],
+        "album": {
+          "id": "MPREb_album",
+          "name": "Orchard"
+        },
+        "duration": 213.0,
+        "thumbnails": [
+          {
+            "url": "https://lh3.googleusercontent.com/x=w120-h120",
+            "width": 120,
+            "height": 120
+          }
+        ],
+        "kind": "Song",
+        "explicit": false,
+        "like": "Indifferent",
+        "view_count": null,
+        "loudness_db": -4.5
+      }
+    },
+    "enqueue": {
+      "type": "enqueue",
+      "value": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "Plum Song",
+          "artists": [
+            {
+              "id": "UCartist",
+              "name": "The Plums"
+            }
+          ],
+          "album": {
+            "id": "MPREb_album",
+            "name": "Orchard"
+          },
+          "duration": 213.0,
+          "thumbnails": [
+            {
+              "url": "https://lh3.googleusercontent.com/x=w120-h120",
+              "width": 120,
+              "height": 120
+            }
+          ],
+          "kind": "Song",
+          "explicit": false,
+          "like": "Indifferent",
+          "view_count": null,
+          "loudness_db": -4.5
+        }
+      ]
+    },
+    "play_next": {
+      "type": "play_next",
+      "value": [
+        {
+          "id": "dQw4w9WgXcQ",
+          "title": "Plum Song",
+          "artists": [
+            {
+              "id": "UCartist",
+              "name": "The Plums"
+            }
+          ],
+          "album": {
+            "id": "MPREb_album",
+            "name": "Orchard"
+          },
+          "duration": 213.0,
+          "thumbnails": [
+            {
+              "url": "https://lh3.googleusercontent.com/x=w120-h120",
+              "width": 120,
+              "height": 120
+            }
+          ],
+          "kind": "Song",
+          "explicit": false,
+          "like": "Indifferent",
+          "view_count": null,
+          "loudness_db": -4.5
+        }
+      ]
+    },
+    "jump_to": {
+      "type": "jump_to",
+      "value": 3
+    },
+    "remove_from_queue": {
+      "type": "remove_from_queue",
+      "value": 2
+    },
+    "move_in_queue": {
+      "type": "move_in_queue",
+      "value": {
+        "from": 1,
+        "to": 4
+      }
+    },
+    "clear_queue": {
+      "type": "clear_queue"
+    },
+    "set_like": {
+      "type": "set_like",
+      "value": "Like"
+    },
+    "toggle_like": {
+      "type": "toggle_like"
+    },
+    "toggle_dislike": {
+      "type": "toggle_dislike"
+    }
+  },
+  "envelopes": {
+    "player": {
+      "id": 7,
+      "command": {
+        "type": "player",
+        "command": {
+          "type": "play_pause"
+        }
+      }
+    },
+    "home": {
+      "id": 7,
+      "command": {
+        "type": "home"
+      }
+    },
+    "explore": {
+      "id": 7,
+      "command": {
+        "type": "explore"
+      }
+    },
+    "library": {
+      "id": 7,
+      "command": {
+        "type": "library"
+      }
+    },
+    "account": {
+      "id": 7,
+      "command": {
+        "type": "account"
+      }
+    },
+    "lyrics": {
+      "id": 7,
+      "command": {
+        "type": "lyrics"
+      }
+    },
+    "lyrics_choices": {
+      "id": 7,
+      "command": {
+        "type": "lyrics_choices"
+      }
+    },
+    "sign_out": {
+      "id": 7,
+      "command": {
+        "type": "sign_out"
+      }
+    },
+    "settings": {
+      "id": 7,
+      "command": {
+        "type": "settings"
+      }
+    },
+    "state": {
+      "id": 7,
+      "command": {
+        "type": "state"
+      }
+    },
+    "search": {
+      "id": 7,
+      "command": {
+        "type": "search",
+        "query": "plums"
+      }
+    },
+    "suggestions": {
+      "id": 7,
+      "command": {
+        "type": "suggestions",
+        "query": "plu"
+      }
+    },
+    "album": {
+      "id": 7,
+      "command": {
+        "type": "album",
+        "id": "MPREb_album"
+      }
+    },
+    "artist": {
+      "id": 7,
+      "command": {
+        "type": "artist",
+        "id": "UCartist"
+      }
+    },
+    "playlist": {
+      "id": 7,
+      "command": {
+        "type": "playlist",
+        "id": "PLlist"
+      }
+    },
+    "mood": {
+      "id": 7,
+      "command": {
+        "type": "mood",
+        "id": "ggMPOg1uX1"
+      }
+    },
+    "choose_lyrics": {
+      "id": 7,
+      "command": {
+        "type": "choose_lyrics",
+        "provider": "lrclib"
+      }
+    },
+    "sign_in": {
+      "id": 7,
+      "command": {
+        "type": "sign_in",
+        "cookie_header": "SID=a; HSID=b"
+      }
+    },
+    "set_quality": {
+      "id": 7,
+      "command": {
+        "type": "set_quality",
+        "quality": "high"
+      }
+    },
+    "set_equalizer": {
+      "id": 7,
+      "command": {
+        "type": "set_equalizer",
+        "preset": "bass"
+      }
+    },
+    "foreground": {
+      "id": 7,
+      "command": {
+        "type": "foreground",
+        "foreground": true
+      }
+    },
+    "verify_update": {
+      "id": 7,
+      "command": {
+        "type": "verify_update",
+        "version": "0.1.42",
+        "file": "Prune.apk",
+        "sha256": "00ff",
+        "signature": "AA=="
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "lyrics",
+  "video_id": "dQw4w9WgXcQ",
+  "result": {
+    "attribution": {
+      "name": "A provider",
+      "url": "https://example.com"
+    },
+    "cached": false,
+    "found": true,
+    "instrumental": false,
+    "plain": "Just words\nNo timing",
+    "source": "youtubemusic",
+    "synced": []
+  }
+}

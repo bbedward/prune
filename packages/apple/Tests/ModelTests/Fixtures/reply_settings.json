@@ -1,0 +1,10 @@
+{
+  "type": "reply",
+  "id": 7,
+  "ok": true,
+  "value": {
+    "equalizer": "bass",
+    "quality": "high"
+  },
+  "error": null
+}

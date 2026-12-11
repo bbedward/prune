@@ -1,0 +1,79 @@
+{
+  "type": "reply",
+  "id": 7,
+  "ok": true,
+  "value": {
+    "continuation": null,
+    "description": null,
+    "summary": {
+      "author": "Someone",
+      "id": "VLPLlist",
+      "name": "A Playlist",
+      "thumbnails": [
+        {
+          "height": 60,
+          "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+          "width": 60
+        },
+        {
+          "height": 544,
+          "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+          "width": 544
+        }
+      ],
+      "track_count": 42
+    },
+    "tracks": [
+      {
+        "album": {
+          "id": "MPREb_album",
+          "name": "An Album"
+        },
+        "artists": [
+          {
+            "id": "UCartist",
+            "name": "An Artist"
+          },
+          {
+            "id": null,
+            "name": "A Guest"
+          }
+        ],
+        "duration": 215.5,
+        "explicit": true,
+        "id": "dQw4w9WgXcQ",
+        "kind": "Song",
+        "like": "Like",
+        "loudness_db": -6.5,
+        "thumbnails": [
+          {
+            "height": 60,
+            "url": "https://lh3.googleusercontent.com/art=w60-h60-l90-rj",
+            "width": 60
+          },
+          {
+            "height": 544,
+            "url": "https://lh3.googleusercontent.com/art=w544-h544-l90-rj",
+            "width": 544
+          }
+        ],
+        "title": "A Song",
+        "view_count": 1234567
+      },
+      {
+        "album": null,
+        "artists": [],
+        "duration": null,
+        "explicit": false,
+        "id": "bareVideo01",
+        "kind": "Video",
+        "like": "Indifferent",
+        "loudness_db": null,
+        "thumbnails": [],
+        "title": "A video",
+        "view_count": null
+      }
+    ]
+  },
+  "error": null
+}

@@ -1,0 +1,73 @@
+[
+  {
+    "command": {
+      "type": "home"
+    },
+    "id": 1
+  },
+  {
+    "command": {
+      "query": "a song",
+      "type": "search"
+    },
+    "id": 2
+  },
+  {
+    "command": {
+      "id": "MPREb_album",
+      "type": "album"
+    },
+    "id": 3
+  },
+  {
+    "command": {
+      "cookie_header": "SID=a; HSID=b",
+      "type": "sign_in"
+    },
+    "id": 4
+  },
+  {
+    "command": {
+      "quality": "high",
+      "type": "set_quality"
+    },
+    "id": 5
+  },
+  {
+    "command": {
+      "preset": "bass",
+      "type": "set_equalizer"
+    },
+    "id": 6
+  },
+  {
+    "command": {
+      "command": {
+        "type": "seek",
+        "value": 12.5
+      },
+      "type": "player"
+    },
+    "id": 7
+  },
+  {
+    "command": {
+      "foreground": false,
+      "type": "foreground"
+    },
+    "id": 8
+  },
+  {
+    "command": {
+      "id": "mood",
+      "type": "mood"
+    },
+    "id": 9
+  },
+  {
+    "command": {
+      "type": "settings"
+    },
+    "id": 10
+  }
+]
