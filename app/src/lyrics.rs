@@ -84,7 +84,7 @@ pub fn accents(s: &mut App, rgba: &[u8], w: u32, h: u32) {
 /// A dark (or, in light mode, pale) version of the cover's saturated average, in OKLab.
 fn tint(rgba: &[u8], light: bool) -> rune::Color {
     let (mut r, mut g, mut b, mut n) = (0f32, 0f32, 0f32, 0f32);
-    for px in rgba.chunks_exact(4) {
+    for px in rgba.as_chunks::<4>().0 {
         let [pr, pg, pb] = [px[0], px[1], px[2]].map(|v| f32::from(v) / 255.0);
         let w = (pr.max(pg).max(pb) - pr.min(pg).min(pb)) + 0.05;
         r += pr * w;
