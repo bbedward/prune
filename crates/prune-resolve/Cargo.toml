@@ -13,6 +13,8 @@ ytdlp = ["dep:sha2", "dep:zip", "dep:tempfile", "tokio/process", "tokio/fs", "to
 
 [dependencies]
 prune-core = { workspace = true }
+# Its cookie parsing and SAPISIDHASH, for signed-in player requests.
+prune-ytm = { workspace = true }
 # prune-core derives serde for Arc<str> but doesn't enable serde/rc itself.
 serde = { workspace = true, features = ["rc"] }
 serde_json = { workspace = true }

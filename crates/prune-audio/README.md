@@ -38,10 +38,14 @@ silent output, or a clock-paced thread when Rune isn't built in.
 - iOS: the app sets up the `AVAudioSession` (category `.playback`, active). cpal stops and
   restarts its RemoteIO unit on an interruption; the engine listens for it too and pauses
   (`Paused`), then plays again (`Playing`) when iOS says it should resume.
+- The cpal stream opens on the first play, not in `Engine::new`: right after boot Android's audio
+  server can refuse it (`IllegalArgument`), and the engine has to start anyway.
 - When a cpal stream breaks (AAudio disconnects it when Bluetooth comes or goes, a device
-  vanishes, the media server resets), the engine reopens the default device from the heard frame
-  and replays the audio the old stream never played. While no device opens it retries every
-  second and emits `Error { kind: Output }` once. Pause stops the stream after its fade.
+  vanishes, the media server resets), or the first open fails, the engine reopens the default
+  device from the heard frame and replays the audio the old stream never played. While no device
+  opens it retries every second and emits `Error { kind: Output }` once, with no track id
+  (`LoadId(0)`): the player shows it without skipping the track. Pause stops the stream after its
+  fade.
 
 ## Position
 

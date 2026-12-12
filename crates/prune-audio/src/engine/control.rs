@@ -371,9 +371,9 @@ impl Control {
 
     fn output_event(&mut self, ev: OutputEvent) {
         match ev {
+            // Not the track's fault: no id, so players don't skip it. The output keeps retrying.
             OutputEvent::Lost(m) => {
-                let id = self.shared.current.lock().id.unwrap_or_default();
-                self.emit(EngineEvent::Error { id, kind: ErrorKind::Output, message: m });
+                self.emit(EngineEvent::Error { id: LoadId::default(), kind: ErrorKind::Output, message: m })
             }
             OutputEvent::Changed(m) => tracing::info!("audio output moved: {m}"),
             OutputEvent::Interrupted => {

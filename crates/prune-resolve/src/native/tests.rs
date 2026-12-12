@@ -1,7 +1,7 @@
-//! Reading captured visionos player responses.
+//! Reading captured player responses, and the order the clients are asked in.
 
-use super::SOURCE;
-use super::player::parse_player_response;
+use super::player::{CLIENTS, IOS_PRODUCER, ORIGIN, VISIONOS, parse_player_response, player_headers};
+use super::{first_working, load_cookies};
 use crate::stream::from_unix_secs;
 use crate::*;
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ fn player() -> Value {
 }
 
 fn parse(v: &Value) -> Result<StreamInfo, ResolveError> {
-    parse_player_response(v, ID, SOURCE, from_unix_secs(1_797_000_000))
+    parse_player_response(v, ID, &VISIONOS, from_unix_secs(1_797_000_000))
 }
 
 fn adaptive(v: &mut Value, itag: u64) -> &mut Value {
@@ -163,6 +163,114 @@ fn playability_errors() {
 #[test]
 fn another_videos_player_is_a_block() {
     let v = player();
-    let e = parse_player_response(&v, "dQw4w9WgXcQ", SOURCE, SystemTime::now()).unwrap_err();
+    let e = parse_player_response(&v, "dQw4w9WgXcQ", &VISIONOS, SystemTime::now()).unwrap_err();
     assert!(matches!(e, ResolveError::Blocked(_)), "{e:?}");
+}
+
+#[test]
+fn ios_producer_is_aac_only() {
+    let v: Value =
+        serde_json::from_str(include_str!("../../tests/fixtures/native_ios_producer_player_LUjGtyYEi90.json")).unwrap();
+    let i = parse_player_response(&v, ID, &IOS_PRODUCER, from_unix_secs(1_797_000_000)).unwrap();
+    assert_eq!(i.source, "native/ios_producer");
+    let mut itags: Vec<u32> = i.formats.iter().map(|f| f.itag).collect();
+    itags.sort();
+    assert_eq!(itags, [139, 140]);
+    let f = select_format(&i.formats, &Quality::Best, CodecPreference::Opus).unwrap();
+    assert_eq!(f.itag, 140, "no Opus: the best AAC");
+    assert_eq!(f.content_length, Some(5_152_490));
+    assert!(f.headers.iter().any(|(k, v)| k == "User-Agent" && v.starts_with("com.google.ios.youtubeproducer/")));
+}
+
+#[test]
+fn signed_in_headers() {
+    let header = "SID=s; __Secure-3PAPISID=abc; SAPISID=abc";
+    let cookies = prune_ytm::auth::Cookies::from_header(header).unwrap();
+    let h = player_headers(&IOS_PRODUCER, "Cgvisitor", Some(&cookies), 1_700_000_000);
+    let get = |k: &str| h.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
+    assert_eq!(get("X-YouTube-Client-Name"), Some("92"));
+    assert_eq!(get("Cookie"), Some(header));
+    assert_eq!(get("Authorization"), cookies.authorization(1_700_000_000, ORIGIN).as_deref());
+    assert!(get("Authorization").unwrap().starts_with("SAPISIDHASH 1700000000_"));
+    assert_eq!(get("X-Goog-AuthUser"), Some("0"));
+    let anon = player_headers(&VISIONOS, "Cgvisitor", None, 1_700_000_000);
+    assert!(anon.iter().all(|(k, _)| *k != "Cookie" && *k != "Authorization"));
+    assert!(anon.iter().any(|(k, v)| *k == "X-Goog-Visitor-Id" && v == "Cgvisitor"));
+}
+
+#[test]
+fn cookies_from_either_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let header = dir.path().join("ytm-cookies.txt");
+    std::fs::write(&header, "SAPISID=abc; SID=s\n").unwrap();
+    assert_eq!(load_cookies(&header).unwrap().get("SID"), Some("s"));
+    let netscape = dir.path().join("cookies.txt");
+    std::fs::write(&netscape, "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSAPISID\tabc\n").unwrap();
+    assert_eq!(load_cookies(&netscape).unwrap().sapisid(), Some("abc"));
+    std::fs::write(&header, "NOT=signed-in").unwrap();
+    assert!(load_cookies(&header).is_none());
+    assert!(load_cookies(&dir.path().join("missing")).is_none());
+}
+
+/// Runs [`first_working`] with each (client, signed in) attempt answered by `answer`; returns the
+/// result and the attempts made.
+fn chain(
+    cookies: bool,
+    answer: impl Fn(&str, bool) -> Result<&'static str, ResolveError>,
+) -> (Result<&'static str, ResolveError>, Vec<String>) {
+    let tried = std::cell::RefCell::new(Vec::new());
+    let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let r = rt.block_on(first_working(cookies, |client, signed_in| {
+        let who = format!("{}{}", client.source, if signed_in { "+cookies" } else { "" });
+        tried.borrow_mut().push(who);
+        let r = answer(client.source, signed_in);
+        async move { r }
+    }));
+    (r, tried.into_inner())
+}
+
+#[test]
+fn clients_in_order() {
+    assert_eq!(CLIENTS.map(|c| c.source), ["native/visionos", "native/ios_producer"]);
+    let bot = || ResolveError::Blocked("Sign in to confirm you're not a bot".into());
+
+    // The first that works wins.
+    let (r, tried) = chain(true, |_, _| Ok("ok"));
+    assert_eq!((r.unwrap(), tried.len()), ("ok", 1));
+    let (r, tried) = chain(false, |c, _| if c == "native/visionos" { Err(bot()) } else { Ok("aac") });
+    assert_eq!(r.unwrap(), "aac");
+    assert_eq!(tried, ["native/visionos", "native/ios_producer"]);
+
+    // Bot-checked everywhere: signed in when there are cookies, else blocked.
+    let (r, tried) = chain(false, |_, _| Err(bot()));
+    assert!(matches!(r, Err(ResolveError::Blocked(_))), "{r:?}");
+    assert_eq!(tried.len(), 2);
+    let (r, tried) = chain(true, |_, signed_in| if signed_in { Ok("signed in") } else { Err(bot()) });
+    assert_eq!(r.unwrap(), "signed in");
+    assert_eq!(tried, ["native/visionos", "native/ios_producer", "native/visionos+cookies"]);
+    let (r, tried) = chain(true, |_, _| Err(bot()));
+    assert!(matches!(r, Err(ResolveError::Blocked(_))), "{r:?}");
+    assert_eq!(tried.len(), 4);
+    // Blocked wins over the other client's failure.
+    let (r, _) =
+        chain(false, |c, _| if c == "native/visionos" { Err(bot()) } else { Err(ResolveError::Rejected(403)) });
+    assert!(matches!(r, Err(ResolveError::Blocked(_))), "{r:?}");
+
+    // The video itself: no other client.
+    let (r, tried) = chain(true, |_, _| Err(ResolveError::Unavailable("Video unavailable".into())));
+    assert!(matches!(r, Err(ResolveError::Unavailable(_))));
+    assert_eq!(tried.len(), 1);
+    // An age gate: straight to signed in, if possible.
+    let age = || ResolveError::LoginRequired("Sign in to confirm your age".into());
+    let (r, tried) = chain(false, |_, _| Err(age()));
+    assert!(matches!(r, Err(ResolveError::LoginRequired(_))));
+    assert_eq!(tried.len(), 1);
+    let (r, tried) = chain(true, |_, signed_in| if signed_in { Ok("adult") } else { Err(age()) });
+    assert_eq!(r.unwrap(), "adult");
+    assert_eq!(tried, ["native/visionos", "native/visionos+cookies"]);
+
+    // Other failures move on, without signing in.
+    let (r, tried) = chain(true, |_, _| Err(ResolveError::Rejected(403)));
+    assert!(matches!(r, Err(ResolveError::Rejected(403))));
+    assert_eq!(tried.len(), 2);
 }

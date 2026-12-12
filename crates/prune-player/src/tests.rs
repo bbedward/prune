@@ -265,6 +265,20 @@ fn ended_advances_and_volume_round_trips() {
 }
 
 #[test]
+fn output_error_shows_without_skipping() {
+    let h = harness();
+    h.play_three();
+    h.drain(Duration::from_millis(100));
+    let message = "couldn't open audio output: IllegalArgument".to_owned();
+    h.audio_tx.send(AudioEvent::Error { id: 0, message: message.clone(), expired: false }).unwrap();
+    h.until(|e| matches!(e, PlayerEvent::Error(m) if *m == message));
+    let seen = h.drain(Duration::from_millis(300));
+    assert!(seen.iter().all(|e| !matches!(e, PlayerEvent::TrackChanged(_))), "{seen:#?}");
+    assert_eq!(h.st.lock().loads.len(), 1);
+    assert_eq!(h.hub.snapshot().error.as_deref(), Some(message.as_str()));
+}
+
+#[test]
 fn like_updates_track_and_calls_catalog() {
     let h = harness();
     h.play_three();

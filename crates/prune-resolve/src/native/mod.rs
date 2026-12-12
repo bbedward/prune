@@ -1,9 +1,12 @@
-//! The native backend: asks InnerTube's `/youtubei/v1/player` for the audio formats itself, as
-//! yt-dlp's `visionos` client, in-process. One request with a cached visitor session, no player
-//! JS and no ad wait; it runs where yt-dlp can't (iOS, Android).
+//! The native backend: asks InnerTube's `/youtubei/v1/player` for the audio formats itself,
+//! in-process, as the yt-dlp clients that need no player JS and no PO token ([`player::CLIENTS`]:
+//! `visionos`, then `ios_producer`). A request each with a cached visitor session and no ad wait;
+//! it runs where yt-dlp can't (iOS, Android).
 //!
-//! Formats that need the player JS (a `signatureCipher`, an `n` challenge) are left out; when
-//! none are left the resolver falls back to yt-dlp.
+//! Formats that need the player JS (a `signatureCipher`, an `n` challenge) are left out. When
+//! YouTube asks for a sign-in (its bot check, which data-centre IPs get, or an age gate) and the
+//! user is signed in, the clients are asked again with their cookies. Only then is it
+//! [`ResolveError::Blocked`]; elsewhere the resolver falls back to yt-dlp.
 
 pub mod player;
 #[cfg(test)]
@@ -16,14 +19,14 @@ use crate::probe::probe_info;
 use crate::stream::{ResolveError, StreamInfo};
 use crate::visitor::{self, VisitorStore};
 use parking_lot::Mutex;
-use player::{PLAYER_URL, parse_player_response, player_body, player_headers};
+use player::{CLIENTS, Client, PLAYER_URL, parse_player_response, player_body, player_headers};
+use prune_ytm::auth::{Cookies, unix_now};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::future::Future;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-/// `StreamInfo::source` of what this backend extracts.
-pub const SOURCE: &str = "native/visionos";
 const PLAYER_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub struct NativeBackend {
@@ -58,6 +61,28 @@ impl NativeBackend {
         result
     }
 
+    /// [`extract_one`](Self::extract_one) as `client` alone, signed in with `cfg.cookies_file` or
+    /// not: to see which clients work.
+    pub async fn extract_as(
+        &self,
+        client: &'static Client,
+        video_id: &str,
+        cfg: &ResolverConfig,
+        signed_in: bool,
+    ) -> Result<StreamInfo, ResolveError> {
+        let cookies = match signed_in {
+            true => Some(
+                cfg.cookies_file
+                    .as_deref()
+                    .and_then(load_cookies)
+                    .ok_or_else(|| ResolveError::LoginRequired("no signed-in cookies in the cookies file".into()))?,
+            ),
+            false => None,
+        };
+        let http = self.http(&cfg.proxy);
+        attempt(self.visitor, &http, cfg, video_id, client, cookies.as_ref()).await.map(|(info, _)| info)
+    }
+
     fn remember(&self, id: &Arc<str>, cfg: &ResolverConfig, visitor: Option<String>) {
         let Some(v) = visitor else { return };
         let mut used = self.visitors_used.lock();
@@ -68,43 +93,115 @@ impl NativeBackend {
     }
 }
 
-/// The player request, then the last-byte probe. A 403 or a bot check drops the visitor session
-/// and tries once more with a fresh one. Returns the session the result came from.
+/// The signed-in session in `cfg.cookies_file`: a Netscape `cookies.txt`, or a `Cookie:` header
+/// (what prune-ytm keeps in `ytm-cookies.txt`).
+fn load_cookies(path: &Path) -> Option<Cookies> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let cookies = match text.contains('\t') {
+        true => Cookies::from_netscape(&text),
+        false => Cookies::from_header(text.trim()),
+    };
+    cookies.map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
+}
+
+/// Asks each client in turn until one gives a URL that plays to the end: anonymously, then signed
+/// in when YouTube asked for a sign-in and there are `cookies`. An error about the video itself
+/// stops it; a bot check is the error only once every attempt has failed.
+async fn first_working<T, F, Fut>(cookies: bool, mut attempt: F) -> Result<T, ResolveError>
+where
+    F: FnMut(&'static Client, bool) -> Fut,
+    Fut: Future<Output = Result<T, ResolveError>>,
+{
+    let mut blocked = None;
+    let mut last = ResolveError::NoAudioFormat;
+    for signed_in in [false, true] {
+        let wants_sign_in = blocked.is_some() || matches!(last, ResolveError::LoginRequired(_));
+        if signed_in && !(cookies && wants_sign_in) {
+            break;
+        }
+        for client in CLIENTS {
+            match attempt(client, signed_in).await {
+                Ok(v) => return Ok(v),
+                Err(e @ ResolveError::Blocked(_)) => blocked = Some(e),
+                // Every client gets the same age gate; signed in might get past it.
+                Err(e @ ResolveError::LoginRequired(_)) => {
+                    last = e;
+                    break;
+                }
+                Err(e) if e.is_permanent() => return Err(e),
+                Err(e) => last = e,
+            }
+        }
+    }
+    Err(blocked.unwrap_or(last))
+}
+
+/// The clients in turn ([`first_working`]). Returns the visitor session the result came from.
 async fn resolve(
     store: &'static VisitorStore,
     http: reqwest::Client,
     cfg: Arc<ResolverConfig>,
     id: Arc<str>,
 ) -> (Result<StreamInfo, ResolveError>, Option<String>) {
-    let mut last = ResolveError::NoAudioFormat;
-    for attempt in 0..2 {
-        let visitor = match store.get(&cfg.data_dir, &http).await {
-            Ok(v) => v,
-            Err(e) => return (Err(e), None),
-        };
-        let t = Instant::now();
-        let result = match fetch_player(&http, &id, &visitor).await {
-            Ok(info) => probe_info(&http, &info, &cfg).await.map(|()| info),
-            Err(e) => Err(e),
-        };
-        tracing::debug!("native player for {id} took {:?}", t.elapsed());
-        match result {
-            Ok(info) => return (Ok(info), Some(visitor)),
-            Err(e @ (ResolveError::Rejected(_) | ResolveError::Blocked(_))) => {
-                let next = if attempt == 0 { "retrying with a new session" } else { "giving up" };
-                tracing::info!("{id}: native: {e}; {next}");
-                store.rotate(&cfg.data_dir, &visitor);
-                last = e;
-            }
-            Err(e) => return (Err(e), None),
-        }
+    let cookies = cfg.cookies_file.as_deref().and_then(load_cookies);
+    let result = first_working(cookies.is_some(), |client, signed_in| {
+        let cookies = cookies.as_ref().filter(|_| signed_in);
+        attempt(store, &http, &cfg, &id, client, cookies)
+    })
+    .await;
+    match result {
+        Ok((info, visitor)) => (Ok(info), Some(visitor)),
+        Err(e) => (Err(e), None),
     }
-    (Err(last), None)
 }
 
-async fn fetch_player(http: &reqwest::Client, id: &str, visitor: &str) -> Result<StreamInfo, ResolveError> {
-    let mut req = http.post(PLAYER_URL).timeout(PLAYER_TIMEOUT).json(&player_body(id));
-    for (k, v) in player_headers(visitor) {
+/// One client: the player request, then the last-byte probe. A 403 drops the visitor session and
+/// tries once more with a fresh one; a bot check drops it too, for the next client.
+async fn attempt(
+    store: &'static VisitorStore,
+    http: &reqwest::Client,
+    cfg: &ResolverConfig,
+    id: &str,
+    client: &'static Client,
+    cookies: Option<&Cookies>,
+) -> Result<(StreamInfo, String), ResolveError> {
+    let label = format!("{}{}", client.source, if cookies.is_some() { " (signed in)" } else { "" });
+    let mut retried = false;
+    loop {
+        let visitor = store.get(&cfg.data_dir, http).await?;
+        let t = Instant::now();
+        let result = match fetch_player(http, client, id, &visitor, cookies).await {
+            Ok(info) => probe_info(http, &info, cfg).await.map(|()| info),
+            Err(e) => Err(e),
+        };
+        tracing::debug!("{id}: {label} took {:?}", t.elapsed());
+        match result {
+            Ok(info) => return Ok((info, visitor)),
+            Err(e @ (ResolveError::Rejected(_) | ResolveError::Blocked(_))) => {
+                tracing::info!("{id}: {label}: {e}");
+                store.rotate(&cfg.data_dir, &visitor);
+                if retried || matches!(e, ResolveError::Blocked(_)) {
+                    return Err(e);
+                }
+                retried = true;
+            }
+            Err(e) => {
+                tracing::debug!("{id}: {label}: {e}");
+                return Err(e);
+            }
+        }
+    }
+}
+
+async fn fetch_player(
+    http: &reqwest::Client,
+    client: &Client,
+    id: &str,
+    visitor: &str,
+    cookies: Option<&Cookies>,
+) -> Result<StreamInfo, ResolveError> {
+    let mut req = http.post(PLAYER_URL).timeout(PLAYER_TIMEOUT).json(&player_body(client, id));
+    for (k, v) in player_headers(client, visitor, cookies, unix_now()) {
         req = req.header(k, v);
     }
     let resp = req.send().await.map_err(|e| match e.is_timeout() {
@@ -123,7 +220,7 @@ async fn fetch_player(http: &reqwest::Client, id: &str, visitor: &str) -> Result
     }
     let v: serde_json::Value =
         serde_json::from_slice(&body).map_err(|e| ResolveError::Extractor(format!("bad player JSON: {e}")))?;
-    parse_player_response(&v, id, SOURCE, SystemTime::now())
+    parse_player_response(&v, id, client, SystemTime::now())
 }
 
 impl StreamBackend for NativeBackend {
