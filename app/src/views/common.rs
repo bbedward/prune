@@ -205,7 +205,7 @@ pub fn card(s: &App, k: &Kit, key: String, it: &Item, size: f32) -> El {
         .gap(8.0)
         .role("button")
         .label(it.title().to_owned())
-        .child(artwork(s, it.thumbnails(), &id, size, if round { size / 2.0 } else { 6.0 }).hover_brightness(1.08))
+        .child(artwork(s, it.thumbnails(), &id, size, if round { size / 2.0 } else { 6.0 }))
         .child(text(it.title().to_owned()).font(k.ty.ui_medium).color(c.text_base).truncate())
         .child(text(item_subtitle(it)).font(k.ty.small).color(c.text_muted).truncate())
         .on_press(move |s: &mut App| open_item(s, &owned))

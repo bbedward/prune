@@ -183,7 +183,6 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
         .role("button")
         .label(if playing { "Pause" } else { "Play" })
         .focusable(true)
-        .hover_scale(1.05)
         .child(if busy { rune_kit::Spinner::new().build(k) } else { icon(play_icon, 22.0).color(c.text_contrast) })
         .on_press(|s: &mut App| s.send(Command::PlayPause));
     let transport = row()
@@ -204,7 +203,7 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
             snap.repeat != RepeatMode::None,
             |s: &mut App| s.send(Command::CycleRepeat),
         ));
-    let seek = wavy_seek(k, pos, dur, playing && !busy, track_w);
+    let seek = seek_bar(k, pos, dur, track_w);
     let middle = col().grow(1.0).shrink().max_w(640.0).gap(4.0).items_center().child(transport).child(
         row()
             .w_full()
@@ -384,70 +383,34 @@ fn visualizer(s: &App, k: &Kit, art: El) -> El {
     el().size(56.0, 56.0).child(art.layer_opacity(0.55)).child(bars)
 }
 
-/// The seek bar: a wave while playing (Material 3's expressive progress), flat while paused or
-/// loading. The played part waves and drifts, the rest is a flat track, and a pill marks where
-/// playback is. Press or drag anywhere on it to seek; the wave follows the drag.
-fn wavy_seek(k: &Kit, pos: f64, dur: f64, waving: bool, width: Option<f32>) -> El {
-    use rune::{LineCap, Path, Shape};
-    const H: f32 = 22.0;
-    const WAVELENGTH: f32 = 28.0;
-    const AMPLITUDE: f32 = 2.6;
-    const STROKE: f32 = 4.0;
-    // One wavelength a second, drifting right, the same way the line plays.
-    static DRIFT: &[rune::Beat] = &[
-        rune::Beat::new(0.0).translate(-WAVELENGTH, 0.0).easing(rune::Easing::LINEAR),
-        rune::Beat::new(1.1).translate(0.0, 0.0).easing(rune::Easing::LINEAR),
-    ];
+/// The seek bar: a flat track, the played part in the accent, and a round thumb that shows
+/// while the pointer is over it (or a drag holds it). Press or drag anywhere to seek.
+fn seek_bar(k: &Kit, pos: f64, dur: f64, width: Option<f32>) -> El {
+    const H: f32 = 16.0;
+    const TRACK: f32 = 4.0;
+    const THUMB: f32 = 12.0;
     let c = &k.c;
-    let accent = c.text_accent;
     let w = width.unwrap_or(0.0).max(0.0);
     let frac = if dur > 0.0 { (pos / dur).clamp(0.0, 1.0) as f32 } else { 0.0 };
-    let played = (w * frac).max(0.0);
-    let mid = H / 2.0;
-
-    // The rest of the track, flat, from just after the thumb.
-    let rest_x = (played + 6.0).min(w);
-    let rest = Shape::new().line([rest_x, mid], [w.max(rest_x), mid], STROKE, LineCap::Round, c.border_base);
-
-    // The played part: a sine wave one wavelength wider than it, slid along by `DRIFT` and cut
-    // to the played width by its parent.
-    let played_el = if waving && played > 2.0 {
-        let span = played + WAVELENGTH * 2.0;
-        let mut path = Path::new().move_to([0.0, mid]);
-        let steps = (span / 2.0).ceil() as usize;
-        for n in 1..=steps {
-            let x = n as f32 * 2.0;
-            let y = mid + AMPLITUDE * (x / WAVELENGTH * std::f32::consts::TAU).sin();
-            path = path.line_to([x, y]);
-        }
-        let wave = el()
-            .key("seek-wave")
-            .absolute(0.0, 0.0)
-            .size(span, H)
-            .shape(Shape::new().stroke_path(&path, STROKE, LineCap::Round, accent))
-            .sequence(rune::Sequence::new(DRIFT).repeating());
-        el().key("seek-played").absolute(0.0, 0.0).size((played - 3.0).max(0.0), H).clip_rounded(0.0).child(wave)
-    } else {
-        el().key("seek-played").absolute(0.0, 0.0).size(played, H).shape(Shape::new().line(
-            [STROKE / 2.0, mid],
-            [(played - 4.0).max(STROKE / 2.0), mid],
-            STROKE,
-            LineCap::Round,
-            accent,
-        ))
-    };
-    let thumb =
-        el().key("seek-thumb").absolute((played - 2.0).max(0.0), mid - 9.0).size(4.0, 18.0).radius(2.0).fill(accent);
-
+    let played = w * frac;
+    let y = (H - TRACK) / 2.0;
     el().key("seek-track")
         .grow(1.0)
         .h(H)
         .role("slider")
         .label("Seek")
         .cursor(rune::Cursor::Pointer)
-        .shape(rest)
-        .child(played_el)
-        .child(thumb)
+        .hover_group()
+        .child(el().key("seek-rest").absolute(0.0, y).w(w).h(TRACK).radius(TRACK / 2.0).fill(c.border_base))
+        .child(el().key("seek-played").absolute(0.0, y).w(played).h(TRACK).radius(TRACK / 2.0).fill(c.text_accent))
+        .child(
+            el().key("seek-thumb")
+                .absolute((played - THUMB / 2.0).clamp(0.0, (w - THUMB).max(0.0)), (H - THUMB) / 2.0)
+                .size(THUMB, THUMB)
+                .radius(THUMB / 2.0)
+                .fill(c.text_base)
+                .group_opacity(0.0, 1.0),
+        )
         .on_drag(|s: &mut App, d: &mut rune::Drag, _: &mut rune::Tx| {
             let dur = s.snap.duration().unwrap_or(0.0);
             if dur <= 0.0 || d.w <= 0.0 {
