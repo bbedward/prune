@@ -217,6 +217,7 @@ pub fn panel_video(v: &Value) -> Option<Track> {
     };
     let id = r["videoId"].as_str()?;
     let mut b = byline(&r["longBylineText"]);
+    unlinked_artists(&mut b);
     if b.artists.is_empty() {
         b = byline(&r["shortBylineText"]);
         unlinked_artists(&mut b);
@@ -245,6 +246,25 @@ mod tests {
         assert_eq!(parse_count("908K plays"), Some(908_000));
         assert_eq!(parse_count("1,234 views"), Some(1234));
         assert_eq!(parse_count("50 songs"), None);
+    }
+
+    #[test]
+    fn panel_video_unlinked_artist_keeps_album() {
+        let v = serde_json::json!({"playlistPanelVideoRenderer": {
+            "videoId": "-E0cRZkPviY",
+            "title": {"runs": [{"text": "Get Lucky"}]},
+            "longBylineText": {"runs": [
+                {"text": "Flash Mob Jazz"}, {"text": " • "},
+                {"text": "Around The World - A Daft Punk Tribute", "navigationEndpoint": {"browseEndpoint": {"browseId": "MPREb_x", "browseEndpointContextSupportedConfigs": {"browseEndpointContextMusicConfig": {"pageType": "MUSIC_PAGE_TYPE_ALBUM"}}}}},
+                {"text": " • "}, {"text": "2022"}
+            ]},
+            "shortBylineText": {"runs": [{"text": "Flash Mob Jazz"}]},
+            "lengthText": {"runs": [{"text": "4:08"}]}
+        }});
+        let t = panel_video(&v).unwrap();
+        assert_eq!(t.artists[0].name, "Flash Mob Jazz");
+        assert_eq!(t.album.unwrap().name, "Around The World - A Daft Punk Tribute");
+        assert_eq!(t.duration, Some(248.0));
     }
 
     #[test]

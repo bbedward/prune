@@ -33,13 +33,31 @@ async fn search_finds_weird_fishes() {
     let (y, _d) = ytm();
     let r = y.search("radiohead weird fishes").await.unwrap();
     eprintln!("top: {:?}", r.top.as_ref().map(Item::title));
-    assert!(r.tracks.iter().any(|t| &*t.id == WEIRD_FISHES), "{:#?}", r.tracks);
+    let t = r.tracks.iter().find(|t| &*t.id == WEIRD_FISHES).unwrap_or_else(|| panic!("{:#?}", r.tracks));
+    assert_eq!(t.artists[0].id.as_deref(), Some(RADIOHEAD));
+    assert_eq!(t.album.as_ref().map(|a| a.id.as_str()), Some(IN_RAINBOWS));
+    for t in r.tracks.iter().chain(&r.videos) {
+        assert!(!t.artists.is_empty() && t.duration.is_some(), "{t:?}");
+    }
+    assert!(r.tracks.iter().all(|t| t.album.as_ref().is_some_and(|a| !a.name.is_empty())), "{:#?}", r.tracks);
     let tracks = y.search_filtered("radiohead weird fishes", SearchKind::Tracks).await.unwrap();
     assert!(tracks.iter().any(|i| matches!(i, Item::Track(t) if &*t.id == WEIRD_FISHES)));
     let videos = y.search_filtered("radiohead", SearchKind::Videos).await.unwrap();
     assert!(videos.iter().any(|i| matches!(i, Item::Track(t) if t.kind == TrackKind::Video)));
     let s = y.suggestions("radioh").await.unwrap();
     assert!(s.iter().any(|s| s.contains("radiohead")), "{s:?}");
+}
+
+#[tokio::test]
+#[ignore]
+async fn search_get_lucky_has_artists_and_album() {
+    let (y, _d) = ytm();
+    let r = y.search("daft punk get lucky").await.unwrap();
+    let Some(Item::Track(top)) = &r.top else { panic!("{:?}", r.top) };
+    assert!(top.artists.iter().any(|a| a.name == "Daft Punk" && a.id.is_some()), "{top:?}");
+    assert!(top.album.is_some() && top.duration.is_some(), "{top:?}");
+    assert!(r.tracks.iter().all(|t| !t.artists.is_empty() && t.album.is_some()), "{:#?}", r.tracks);
+    assert!(r.albums.iter().all(|a| !a.artists.is_empty()));
 }
 
 #[tokio::test]

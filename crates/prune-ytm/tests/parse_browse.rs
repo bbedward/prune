@@ -2,6 +2,7 @@
 //! music.youtube.com (2026-12-11).
 
 use prune_core::{Item, TrackKind};
+use prune_ytm::SearchResults;
 use prune_ytm::parse::{browse, pages};
 use serde_json::Value;
 
@@ -98,6 +99,58 @@ fn search_main_page() {
     assert!(kinds(|i| matches!(i, Item::Track(t) if t.kind == TrackKind::Video)) >= 1);
     let artist = p.items.iter().find_map(|i| if let Item::Artist(a) = i { Some(a) } else { None }).unwrap();
     assert_eq!(artist.id, "UCr_iyUANcn9OX_yy9piYoLw");
+}
+
+/// The main page's song rows say only "Song • Artist" and a play count; `get_queue` gives the
+/// album and the duration.
+#[test]
+fn search_rows_filled_from_queue() {
+    let mut r = SearchResults::from(browse::search(&fixture("search_main.json")));
+    let let_down = r.tracks.iter().find(|t| &*t.id == "ZVgHPSyEIqk").unwrap();
+    assert_eq!(let_down.artists[0].id.as_deref(), Some("UCr_iyUANcn9OX_yy9piYoLw"));
+    assert!(let_down.album.is_none() && let_down.duration.is_none());
+    let missing = r.incomplete();
+    assert!(missing.iter().any(|id| &**id == "ZVgHPSyEIqk"));
+    assert_eq!(missing.iter().filter(|id| &***id == "LUjGtyYEi90").count(), 1, "the top card repeats a row");
+
+    r.fill_in(&pages::queue(&fixture("get_queue.json")));
+    assert!(r.incomplete().is_empty(), "{:?}", r.incomplete());
+    let Some(Item::Track(top)) = &r.top else { panic!() };
+    assert_eq!(
+        top.album.as_ref().map(|a| (a.id.as_str(), a.name.as_str())),
+        Some(("MPREb_R6C9lU4QEg2", "In Rainbows"))
+    );
+    let let_down = r.tracks.iter().find(|t| &*t.id == "ZVgHPSyEIqk").unwrap();
+    assert_eq!(let_down.album.as_ref().unwrap().name, "OK Computer OKNOTOK 1997 2017");
+    assert_eq!(let_down.duration, Some(300.0));
+    assert_eq!(let_down.view_count, Some(236_000_000));
+    for t in r.tracks.iter().chain(&r.videos) {
+        assert!(!t.artists.is_empty() && t.duration.is_some(), "{t:?}");
+    }
+    assert!(r.videos.iter().all(|t| t.kind == TrackKind::Video));
+    assert_eq!(r.albums[0].name, "In Rainbows");
+    assert_eq!(r.albums[0].artists[0].name, "Radiohead");
+    assert_eq!(r.albums[0].year, Some(2007));
+    let presenting = r.playlists.iter().find(|p| p.name == "Presenting Radiohead").unwrap();
+    assert_eq!((presenting.author.as_deref(), presenting.track_count), (Some("YouTube Music"), Some(31)));
+}
+
+#[test]
+fn search_daft_punk_artists() {
+    let mut r = SearchResults::from(browse::search(&fixture("search_main_daft_punk.json")));
+    r.fill_in(&pages::queue(&fixture("get_queue_daft_punk.json")));
+    let Some(Item::Track(top)) = &r.top else { panic!("{:?}", r.top) };
+    assert_eq!(&*top.id, "4D7u5KF7SP8");
+    let names: Vec<&str> = top.artists.iter().map(|a| a.name.as_str()).collect();
+    assert_eq!(names, ["Daft Punk", "Pharrell Williams", "Nile Rodgers"]);
+    assert!(top.artists.iter().all(|a| a.id.is_some()));
+    assert_eq!(top.album.as_ref().unwrap().name, "Random Access Memories");
+    assert_eq!(top.duration, Some(370.0));
+    assert!(r.tracks.iter().all(|t| t.album.is_some() && !t.artists.is_empty()), "{:#?}", r.tracks);
+    assert_eq!(r.videos[0].artists[0].name, "Robot Remakes");
+    assert_eq!(r.artists[0].name, "Daft Punk");
+    assert_eq!(r.albums[0].artists[0].name, "Robin Flux");
+    assert_eq!(r.albums[0].kind, "Single");
 }
 
 #[test]

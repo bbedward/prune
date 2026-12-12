@@ -1,9 +1,9 @@
 //! Search and suggestions.
 
 use crate::innertube::{Auth, ClientKind};
-use crate::parse::browse::{list, search, suggestions};
+use crate::parse::browse::{SearchPage, list, search, suggestions};
 use crate::{Result, Ytm};
-use prune_core::{AlbumSummary, ArtistSummary, Item, PlaylistSummary, Track, TrackKind};
+use prune_core::{AlbumSummary, ArtistSummary, Item, PlaylistSummary, Track, TrackKind, VideoId};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -47,20 +47,19 @@ impl SearchKind {
 }
 
 impl Ytm {
-    /// The main search page, bucketed by kind (episodes and podcasts are left out).
+    /// The main search page, bucketed by kind (episodes and podcasts are left out). Its rows
+    /// leave out the album and most durations, so they are filled in from `music/get_queue`.
     pub async fn search(&self, q: &str) -> Result<SearchResults> {
         let v = self.it().post(ClientKind::WebRemix, "search", json!({ "query": q }), Auth::IfSignedIn).await?;
-        let page = search(&v);
-        let mut out = SearchResults { top: page.top, corrected_query: page.corrected_query, ..Default::default() };
-        for item in page.items {
-            match item {
-                Item::Track(t) if t.kind == TrackKind::Song => push_track(&mut out.tracks, t),
-                Item::Track(t) if t.kind == TrackKind::Video => push_track(&mut out.videos, t),
-                Item::Track(_) => {}
-                Item::Album(a) => out.albums.push(a),
-                Item::Artist(a) => out.artists.push(a),
-                Item::Playlist(p) => out.playlists.push(p),
-            }
+        let mut out = SearchResults::from(search(&v));
+        let missing = out.incomplete();
+        if missing.is_empty() {
+            return Ok(out);
+        }
+        let ids: Vec<&str> = missing.iter().map(|id| &**id).collect();
+        match self.tracks(&ids).await {
+            Ok(full) => out.fill_in(&full),
+            Err(e) => tracing::warn!("ytm: could not fill in the search rows: {e}"),
         }
         Ok(out)
     }
@@ -79,6 +78,72 @@ impl Ytm {
             .post(ClientKind::WebRemix, "music/get_search_suggestions", json!({ "input": q }), Auth::Never)
             .await?;
         Ok(suggestions(&v))
+    }
+}
+
+impl From<SearchPage> for SearchResults {
+    fn from(page: SearchPage) -> Self {
+        let mut out = SearchResults { top: page.top, corrected_query: page.corrected_query, ..Default::default() };
+        for item in page.items {
+            match item {
+                Item::Track(t) if t.kind == TrackKind::Song => push_track(&mut out.tracks, t),
+                Item::Track(t) if t.kind == TrackKind::Video => push_track(&mut out.videos, t),
+                Item::Track(_) => {}
+                Item::Album(a) => out.albums.push(a),
+                Item::Artist(a) => out.artists.push(a),
+                Item::Playlist(p) => out.playlists.push(p),
+            }
+        }
+        out
+    }
+}
+
+impl SearchResults {
+    fn rows(&self) -> impl Iterator<Item = &Track> {
+        let top = match &self.top {
+            Some(Item::Track(t)) => Some(t),
+            _ => None,
+        };
+        top.into_iter().chain(&self.tracks).chain(&self.videos)
+    }
+
+    fn rows_mut(&mut self) -> impl Iterator<Item = &mut Track> {
+        let top = match &mut self.top {
+            Some(Item::Track(t)) => Some(t),
+            _ => None,
+        };
+        top.into_iter().chain(self.tracks.iter_mut()).chain(self.videos.iter_mut())
+    }
+
+    /// The songs and videos missing their artists, a song's album or a duration.
+    pub fn incomplete(&self) -> Vec<VideoId> {
+        let mut ids: Vec<VideoId> = Vec::new();
+        for t in self.rows() {
+            let missing =
+                t.artists.is_empty() || t.duration.is_none() || (t.kind == TrackKind::Song && t.album.is_none());
+            if missing && !ids.contains(&t.id) {
+                ids.push(t.id.clone());
+            }
+        }
+        ids
+    }
+
+    /// Fills what the rows left out from the full tracks (`music/get_queue`).
+    pub fn fill_in(&mut self, full: &[Track]) {
+        for t in self.rows_mut() {
+            let Some(f) = full.iter().find(|f| f.id == t.id) else {
+                continue;
+            };
+            if t.artists.is_empty() {
+                t.artists = f.artists.clone();
+            }
+            if t.album.is_none() {
+                t.album = f.album.clone();
+            }
+            if t.duration.is_none() {
+                t.duration = f.duration;
+            }
+        }
     }
 }
 

@@ -54,6 +54,17 @@ pub fn shelf(section: &Value) -> Option<Shelf> {
     (!items.is_empty()).then_some(Shelf { title, items })
 }
 
+/// `music/get_queue`: full metadata (artists, album, duration) of the videos asked for.
+pub fn queue(v: &Value) -> Vec<Track> {
+    v["queueDatas"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|q| panel_video(&q["content"]))
+        .collect()
+}
+
 /// What `next` says about a video: the queue, its continuation, and the side tabs.
 #[derive(Debug, Default)]
 pub struct NextPage {

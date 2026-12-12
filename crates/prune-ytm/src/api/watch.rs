@@ -85,6 +85,16 @@ impl Ytm {
         Ok(t)
     }
 
+    /// Full metadata for several videos in one request (`music/get_queue`).
+    pub async fn tracks(&self, video_ids: &[&str]) -> Result<Vec<Track>> {
+        if video_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let body = json!({ "videoIds": video_ids });
+        let v = self.it().post(ClientKind::WebRemix, "music/get_queue", body, Auth::IfSignedIn).await?;
+        Ok(pages::queue(&v))
+    }
+
     /// YTM's own lyrics: synced lines when YTM has timed lyrics (they come from the Android
     /// app's client), else plain text. `None` when YTM has no lyrics for the track.
     pub async fn lyrics(&self, video_id: &str) -> Result<Option<Lyrics>> {
