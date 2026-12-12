@@ -610,6 +610,11 @@ impl Run {
                     self.fail(message);
                 }
             }
+            // The audio device, not a track: say so without skipping. The engine keeps retrying.
+            AudioEvent::Error { id: 0, message, .. } => {
+                self.hub.update(|s| s.error = Some(message.clone()));
+                self.hub.publish(PlayerEvent::Error(message));
+            }
             AudioEvent::Error { id, .. } => {
                 if self.preloaded.is_some_and(|(p, _)| p == id) {
                     self.preloaded = None;

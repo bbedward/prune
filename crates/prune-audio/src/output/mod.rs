@@ -83,7 +83,7 @@ pub(crate) fn open(cfg: &EngineConfig, rate: u32, render: Renderer) -> Result<Ar
     match cfg.output {
         crate::OutputMode::Silent => Ok(Arc::new(silent::SilentSink::open(rate, render)?)),
         #[cfg(cpal_out)]
-        crate::OutputMode::Device => Ok(Arc::new(cpal::CpalSink::open(rate, render)?)),
+        crate::OutputMode::Device => Ok(Arc::new(cpal::CpalSink::open(rate, render))),
         #[cfg(not(cpal_out))]
         crate::OutputMode::Device => Err(EngineError::Output("built without an audio output".into())),
     }

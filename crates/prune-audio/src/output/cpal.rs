@@ -5,13 +5,16 @@
 //! instant minus its callback instant is the latency); the heard frame is extrapolated from the
 //! last stamp at wall-clock speed, never past the frames written, and never backwards.
 //!
+//! The stream is opened on the first `play`, not before: right after boot Android's audio server
+//! can refuse it (AAudio's `IllegalArgument`). A failed first open takes the same path as a broken
+//! stream: the control thread retries every second.
+//!
 //! cpal follows the default device on its own where the OS reroutes (iOS routes, macOS default
 //! changes). When the stream breaks instead (AAudio disconnects it when Bluetooth comes or goes,
 //! a device vanishes, the media server resets), it's rebuilt on the new default device from the
 //! heard frame, and the render callback replays what the old stream never played.
 
 use super::{OutputEvent, OutputSink, RenderInfo, Renderer};
-use crate::EngineError;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{BufferSize, ErrorKind, OutputCallbackInfo, StreamConfig};
 use parking_lot::Mutex;
@@ -111,9 +114,11 @@ impl Shared {
 struct State {
     stream: Option<cpal::Stream>,
     playing: bool,
-    /// When to try opening a device again, while there's no stream.
+    /// When to try opening a device (again), while there's no stream. `None` until the first play.
     retry_at: Option<Instant>,
     lost: bool,
+    /// A stream has been open before, so a new one is a move to another device.
+    opened: bool,
 }
 
 pub(crate) struct CpalSink {
@@ -125,7 +130,8 @@ pub(crate) struct CpalSink {
 }
 
 impl CpalSink {
-    pub(crate) fn open(rate: u32, render: Renderer) -> Result<Self, EngineError> {
+    /// Opens no device yet: the first [`play`](OutputSink::play) does.
+    pub(crate) fn open(rate: u32, render: Renderer) -> Self {
         let events = Arc::new(Mutex::new(Vec::new()));
         let shared = Arc::new(Shared {
             rate,
@@ -142,14 +148,13 @@ impl CpalSink {
             broken: Mutex::new(None),
             events: events.clone(),
         });
-        let stream = build(&shared, &render).map_err(EngineError::Output)?;
-        Ok(Self {
+        Self {
             shared,
             render,
-            state: Mutex::new(State { stream: Some(stream), playing: false, retry_at: None, lost: false }),
+            state: Mutex::new(State { stream: None, playing: false, retry_at: None, lost: false, opened: false }),
             #[cfg(target_os = "ios")]
             _interruptions: super::ios::Interruptions::observe(events),
-        })
+        }
     }
 
     /// Drops a broken stream and carries on from the heard frame once a new one opens.
@@ -200,7 +205,11 @@ impl OutputSink for CpalSink {
     fn play(&self) {
         let mut st = self.state.lock();
         st.playing = true;
-        let Some(stream) = &st.stream else { return };
+        let Some(stream) = &st.stream else {
+            // `poll` opens it on the control thread's next tick, and retries if that fails.
+            st.retry_at.get_or_insert_with(Instant::now);
+            return;
+        };
         if let Err(e) = stream.play() {
             self.drop_stream(&mut st, &e.to_string());
         }
@@ -251,7 +260,9 @@ impl OutputSink for CpalSink {
                 st.stream = Some(stream);
                 st.retry_at = None;
                 st.lost = false;
-                events.push(OutputEvent::Changed("the default output device".into()));
+                if std::mem::replace(&mut st.opened, true) {
+                    events.push(OutputEvent::Changed("the default output device".into()));
+                }
             }
             Err(e) => {
                 st.retry_at = Some(now + RETRY);
@@ -301,6 +312,30 @@ mod tests {
         assert_eq!(shared.heard(), 96_512);
     }
 
+    /// No device is opened before the first play; a first open that fails is retried by `poll`
+    /// like a broken stream.
+    #[test]
+    fn opens_on_first_play() {
+        let render: Renderer = Arc::new(|out: &mut [f32], _| {
+            out.fill(0.0);
+            out.len() / 2
+        });
+        let sink = CpalSink::open(48_000, render);
+        assert!(sink.poll().is_empty());
+        assert!(sink.state.lock().stream.is_none() && sink.state.lock().retry_at.is_none());
+        sink.play();
+        assert!(sink.state.lock().retry_at.is_some(), "play asks the control thread to open it");
+        let events = sink.poll();
+        let st = sink.state.lock();
+        match &st.stream {
+            Some(_) => assert!(events.is_empty() && st.retry_at.is_none(), "{events:?}"),
+            None => {
+                assert!(matches!(events.as_slice(), [OutputEvent::Lost(_)]), "{events:?}");
+                assert!(st.retry_at.is_some_and(|t| t > Instant::now()), "retried later");
+            }
+        }
+    }
+
     /// On the real default device, with silence: a broken stream is rebuilt and asked for audio
     /// again from the heard frame.
     #[test]
@@ -312,11 +347,13 @@ mod tests {
             a.lock().push((info.frame_index, (out.len() / 2) as u64));
             out.len() / 2
         });
-        let Ok(sink) = CpalSink::open(device_rate(48_000), render) else {
+        let sink = CpalSink::open(device_rate(48_000), render);
+        sink.play();
+        sink.poll();
+        if sink.state.lock().stream.is_none() {
             eprintln!("skipping: no output device");
             return;
-        };
-        sink.play();
+        }
         std::thread::sleep(Duration::from_millis(300));
         let heard = sink.heard_frames();
         assert!(heard > 0);

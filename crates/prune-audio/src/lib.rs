@@ -113,6 +113,7 @@ pub enum EngineEvent {
     /// Playback moved to the preloaded track: at its end (gapless or crossfade), or right away
     /// through [`Engine::play_preloaded`]. The new track is now the current one.
     SwitchedToPreloaded(LoadId),
+    /// A track failed, or with `kind: Output` and no id (`LoadId(0)`), the audio device did.
     Error {
         id: LoadId,
         kind: ErrorKind,
