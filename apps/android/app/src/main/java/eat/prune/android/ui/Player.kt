@@ -133,6 +133,7 @@ fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
     val position = rememberPosition(state)
     val art = state.artUrl ?: track.thumbnails.art(544)
     BackHandler(onBack = onClose)
+    KeepScreenOn(showLyrics && state.playing)
     Box(Modifier.fillMaxSize().background(Palette.background).clickable(interactionSource = null, indication = null) {}) {
         if (art != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             AsyncImage(

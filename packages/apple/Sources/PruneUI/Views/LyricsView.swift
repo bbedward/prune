@@ -9,6 +9,20 @@ struct LyricsView: View {
     let accent: Color
 
     var body: some View {
+        content
+            // Reading along shouldn't need a tap every 30 seconds: the phone stays awake while
+            // the lyrics are open and the song is playing, and sleeps as usual once paused.
+            .onChange(of: store.state?.isPlaying ?? false, initial: true) { _, playing in keepAwake(playing) }
+            .onDisappear { keepAwake(false) }
+    }
+
+    private func keepAwake(_ on: Bool) {
+        #if canImport(UIKit)
+        UIApplication.shared.isIdleTimerDisabled = on
+        #endif
+    }
+
+    @ViewBuilder private var content: some View {
         switch store.lyrics {
         case .none:
             message("Nothing is playing", symbol: "music.note")
