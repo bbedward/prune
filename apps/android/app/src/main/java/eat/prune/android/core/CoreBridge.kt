@@ -62,17 +62,10 @@ class CoreBridge {
     @Volatile
     var started = false
         private set
-    private var context: Context? = null
-    private var lastTry = 0L
 
-    /**
-     * Starts the core. It can fail when the audio output can't be opened yet (just after the phone
-     * starts, say); the next command then tries again.
-     */
+    /** Starts the core. Its audio output opens on the first play, so this doesn't wait for one. */
     fun start(context: Context): Boolean {
         if (started) return true
-        this.context = context.applicationContext
-        lastTry = System.currentTimeMillis()
         val config = jsonOf(
             mapOf(
                 "data_dir" to context.filesDir.resolve("core").path,
@@ -86,26 +79,18 @@ class CoreBridge {
         return started
     }
 
-    /** Tries to start again, at most every two seconds, if the first start failed. */
-    private fun ready(): Boolean {
-        if (started) return true
-        val context = context ?: return false
-        if (System.currentTimeMillis() - lastTry < 2000) return false
-        return start(context)
-    }
-
     /** Sends a `prune_core::Command` ([PlayerCommand]) to the player. */
     fun player(command: JsonElement) = send(mapOf("type" to "player", "command" to command))
 
     /** Sends a command nobody waits on. */
     fun send(command: Map<String, Any?>) {
-        if (!ready()) return
+        if (!started) return
         Core.nativeCommand(jsonOf(mapOf("id" to 0, "command" to command)).toString())
     }
 
     /** Sends a command and waits for its reply's value. */
     suspend fun request(command: Map<String, Any?>): JsonElement {
-        if (!ready()) throw CoreError("Prune’s core didn’t start.")
+        if (!started) throw CoreError("Prune’s core didn’t start.")
         val id = nextId.incrementAndGet()
         val answer = CompletableDeferred<JsonElement>()
         waiting[id] = answer
