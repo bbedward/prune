@@ -67,6 +67,11 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         }
         None => kit(dark),
     };
+    // Hovers change at once, never fade: kit controls through the kit's motion tokens, everything
+    // else through the root's `hover_motion_within`.
+    let mut k = k;
+    k.motion.hover = Some((rune::Anim::INSTANT, rune::Anim::INSTANT));
+    let k = k;
     let c = &k.c;
     let mut layer = Vec::new();
     let main = col()
@@ -102,8 +107,13 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
             [(0.0, glow.alpha(strength)), (0.55, glow.alpha(strength * 0.25)), (1.0, glow.alpha(0.0))],
         );
     }
-    let root =
-        col().w_full().h_full().fill(c.bg_base).child(el().w_full().grow(1.0).min_h(0.0).child(split)).child(bar);
+    let root = col()
+        .w_full()
+        .h_full()
+        .fill(c.bg_base)
+        .hover_motion_within(rune::Anim::INSTANT, rune::Anim::INSTANT)
+        .child(el().w_full().grow(1.0).min_h(0.0).child(split))
+        .child(bar);
     if let Some((msg, at)) = &s.toast
         && at.elapsed() < Duration::from_secs(3)
     {
