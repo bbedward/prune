@@ -4411,6 +4411,7 @@ version = "0.1.0"
 dependencies = [
  "parking_lot",
  "prune-core",
+ "prune-ytm",
  "reqwest",
  "rustls",
  "rustls-platform-verifier",

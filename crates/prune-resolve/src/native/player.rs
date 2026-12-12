@@ -1,41 +1,79 @@
-//! The `visionos` client's `/youtubei/v1/player` request, and reading its response.
+//! The `/youtubei/v1/player` request of the InnerTube clients that need no player JS and no PO
+//! token, and reading its response.
 
 use crate::select::{parse_expire, url_param};
 use crate::stream::{AudioFormat, Codec, Protocol, ResolveError, StreamInfo, classify_error};
+use prune_ytm::auth::Cookies;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-// yt-dlp's `visionos` client (`INNERTUBE_CLIENTS` in yt_dlp/extractor/youtube/_base.py).
-pub const CLIENT_NAME: &str = "VISIONOS";
-pub const CLIENT_VERSION: &str = "1.02";
-/// `INNERTUBE_CONTEXT_CLIENT_NAME`, sent as `X-YouTube-Client-Name`.
-pub const CLIENT_ID: &str = "101";
-pub const CLIENT_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
-const DEVICE_MAKE: &str = "Apple";
-const DEVICE_MODEL: &str = "RealityDevice17,1";
-const OS_NAME: &str = "visionOS";
-const OS_VERSION: &str = "26.5.23O471";
+/// One of yt-dlp's `INNERTUBE_CLIENTS` (yt_dlp/extractor/youtube/_base.py).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Client {
+    /// `StreamInfo::source` of what it extracts.
+    pub source: &'static str,
+    pub name: &'static str,
+    pub version: &'static str,
+    /// `INNERTUBE_CONTEXT_CLIENT_NAME`, sent as `X-YouTube-Client-Name`.
+    pub id: &'static str,
+    pub user_agent: &'static str,
+    pub device_make: &'static str,
+    pub device_model: &'static str,
+    pub os_name: &'static str,
+    pub os_version: &'static str,
+}
+
+/// Every format, Opus and AAC. Not for "made for kids" videos.
+pub const VISIONOS: Client = Client {
+    source: "native/visionos",
+    name: "VISIONOS",
+    version: "1.02",
+    id: "101",
+    user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+    device_make: "Apple",
+    device_model: "RealityDevice17,1",
+    os_name: "visionOS",
+    os_version: "26.5.23O471",
+};
+
+/// AAC only (139, 140).
+pub const IOS_PRODUCER: Client = Client {
+    source: "native/ios_producer",
+    name: "IOS_PRODUCER",
+    version: "0.147.945",
+    id: "92",
+    user_agent: "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+    device_make: "Apple",
+    device_model: "iPhone16,2",
+    os_name: "iPhone",
+    os_version: "18.3.2.22D82",
+};
+
+/// The clients the native backend asks, in order. yt-dlp's others don't work without the player
+/// JS or a PO token: `android_vr`'s URLs answer 403, `ios` and `android` give no URLs (SABR only),
+/// the `tv` and web clients need the player's signature timestamp.
+pub const CLIENTS: [&Client; 2] = [&VISIONOS, &IOS_PRODUCER];
 
 pub const PLAYER_URL: &str = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
-const ORIGIN: &str = "https://www.youtube.com";
+pub const ORIGIN: &str = "https://www.youtube.com";
 
 /// googlevideo URLs last about 6 h; used only if neither the URL nor the response says.
 const DEFAULT_LIFETIME: Duration = Duration::from_secs(5 * 3600);
 
-/// The request body yt-dlp sends for this client (`_extract_player_response`), without the
-/// signature timestamp: visionos needs no player JS.
-pub fn player_body(video_id: &str) -> Value {
+/// The request body yt-dlp sends for `client` (`_extract_player_response`), without the
+/// signature timestamp: these clients need no player JS.
+pub fn player_body(client: &Client, video_id: &str) -> Value {
     json!({
         "context": {
             "client": {
-                "clientName": CLIENT_NAME,
-                "clientVersion": CLIENT_VERSION,
-                "deviceMake": DEVICE_MAKE,
-                "deviceModel": DEVICE_MODEL,
-                "userAgent": CLIENT_USER_AGENT,
-                "osName": OS_NAME,
-                "osVersion": OS_VERSION,
+                "clientName": client.name,
+                "clientVersion": client.version,
+                "deviceMake": client.device_make,
+                "deviceModel": client.device_model,
+                "userAgent": client.user_agent,
+                "osName": client.os_name,
+                "osVersion": client.os_version,
                 "hl": "en",
                 "timeZone": "UTC",
                 "utcOffsetMinutes": 0,
@@ -48,23 +86,38 @@ pub fn player_body(video_id: &str) -> Value {
     })
 }
 
-/// The headers of the player request (yt-dlp's `generate_api_headers`).
-pub fn player_headers(visitor: &str) -> [(&'static str, &str); 5] {
-    [
-        ("X-YouTube-Client-Name", CLIENT_ID),
-        ("X-YouTube-Client-Version", CLIENT_VERSION),
-        ("Origin", ORIGIN),
-        ("X-Goog-Visitor-Id", visitor),
-        ("User-Agent", CLIENT_USER_AGENT),
-    ]
+/// The headers of the player request (yt-dlp's `generate_api_headers`). Signed in, they carry
+/// the cookies and their `SAPISIDHASH` for `unix_time`.
+pub fn player_headers(
+    client: &Client,
+    visitor: &str,
+    cookies: Option<&Cookies>,
+    unix_time: u64,
+) -> Vec<(&'static str, String)> {
+    let mut h = vec![
+        ("X-YouTube-Client-Name", client.id.to_owned()),
+        ("X-YouTube-Client-Version", client.version.to_owned()),
+        ("Origin", ORIGIN.to_owned()),
+        ("X-Goog-Visitor-Id", visitor.to_owned()),
+        ("User-Agent", client.user_agent.to_owned()),
+    ];
+    let Some(c) = cookies else { return h };
+    let Some(auth) = c.authorization(unix_time, ORIGIN) else { return h };
+    h.extend([
+        ("Cookie", c.header()),
+        ("Authorization", auth),
+        ("X-Goog-AuthUser", "0".to_owned()),
+        ("X-Origin", ORIGIN.to_owned()),
+    ]);
+    h
 }
 
-/// A player response → every audio format it offers with a URL we can play as is. `now` stands
-/// in for URLs without `expire=`.
+/// `client`'s player response → every audio format it offers with a URL we can play as is.
+/// `now` stands in for URLs without `expire=`.
 pub fn parse_player_response(
     v: &Value,
     video_id: &str,
-    source: &str,
+    client: &Client,
     now: SystemTime,
 ) -> Result<StreamInfo, ResolveError> {
     playability(v)?;
@@ -84,7 +137,7 @@ pub fn parse_player_response(
     let mut formats = Vec::new();
     let mut needs_js = 0;
     for f in sd.get("adaptiveFormats").and_then(Value::as_array).into_iter().flatten() {
-        match parse_format(f, now + lifetime, track_db) {
+        match parse_format(f, now + lifetime, track_db, client.user_agent) {
             Parsed::Audio(a) => formats.push(*a),
             Parsed::NeedsJs(itag) => {
                 tracing::debug!("{video_id}: format {itag} needs the player JS (signatureCipher or n); skipped");
@@ -106,7 +159,7 @@ pub fn parse_player_response(
         duration: num(details.and_then(|d| d.get("lengthSeconds"))).filter(|&s| s > 0).map(|s| s as f64),
         loudness_db: track_db,
         formats,
-        source: source.to_owned(),
+        source: client.source.to_owned(),
     })
 }
 
@@ -153,7 +206,7 @@ enum Parsed {
     Skip,
 }
 
-fn parse_format(f: &Value, default_expiry: SystemTime, track_db: Option<f32>) -> Parsed {
+fn parse_format(f: &Value, default_expiry: SystemTime, track_db: Option<f32>, user_agent: &str) -> Parsed {
     let mime = f.get("mimeType").and_then(Value::as_str).unwrap_or("");
     let Some(itag) = f.get("itag").and_then(Value::as_u64) else { return Parsed::Skip };
     if !mime.starts_with("audio/") || f.get("drmFamilies").is_some_and(|d| d.as_array().is_none_or(|a| !a.is_empty())) {
@@ -196,7 +249,7 @@ fn parse_format(f: &Value, default_expiry: SystemTime, track_db: Option<f32>) ->
         duration,
         expires_at: parse_expire(url).unwrap_or(default_expiry),
         available_at: None,
-        headers: vec![("User-Agent".into(), CLIENT_USER_AGENT.into())],
+        headers: vec![("User-Agent".into(), user_agent.into())],
         loudness_db: f.get("loudnessDb").and_then(Value::as_f64).map(|d| d as f32).or(track_db),
         drc,
         language_preference: language_preference(audio_track),

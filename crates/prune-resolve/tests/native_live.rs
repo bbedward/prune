@@ -5,7 +5,10 @@
 //! ```
 //!
 //! Each run starts from an empty data dir, so the first resolve also fetches a visitor session.
+//! `PRUNE_TEST_COOKIES=/path/to/cookies.txt` (or a `Cookie:` header file) also tries each client
+//! signed in.
 
+use prune_resolve::native::player::CLIENTS;
 use prune_resolve::{
     CodecPreference, NativeBackend, Quality, ResolvedStream, Resolver, ResolverConfig, StreamBackend, select_format,
     to_resolved,
@@ -103,4 +106,42 @@ async fn resolver_with_only_the_native_backend() {
     let e = r.resolve("xxxxxxxxxxx").await.unwrap_err();
     eprintln!("unavailable id: {e}");
     assert!(e.is_permanent(), "{e:?}");
+}
+
+/// Each client on its own: which work from here, how fast, and that their URLs play to the end.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "network: resolves real videos through InnerTube"]
+async fn each_client_resolves_and_plays_to_the_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut cfg = ResolverConfig::new(dir.path());
+    cfg.cookies_file = std::env::var_os("PRUNE_TEST_COOKIES").map(Into::into);
+    let backend = NativeBackend::new();
+    let mut failed = Vec::new();
+    for signed_in in [false, true] {
+        if signed_in && cfg.cookies_file.is_none() {
+            eprintln!("signed in: skipped (no PRUNE_TEST_COOKIES)");
+            break;
+        }
+        for client in CLIENTS {
+            for id in IDS {
+                let t = Instant::now();
+                let who = format!("{}{}", client.source, if signed_in { " (signed in)" } else { "" });
+                match backend.extract_as(client, id, &cfg, signed_in).await {
+                    Ok(info) => {
+                        let took = t.elapsed();
+                        let f = select_format(&info.formats, &Quality::Best, CodecPreference::Opus).unwrap();
+                        let s = to_resolved(&info, f);
+                        check_plays(&s).await;
+                        eprintln!("{who} {id}: {took:?} itag={} {}", s.itag, s.mime);
+                        assert_eq!(info.source, client.source);
+                    }
+                    Err(e) => {
+                        eprintln!("{who} {id}: {:?} FAILED {e}", t.elapsed());
+                        failed.push(format!("{who} {id}: {e}"));
+                    }
+                }
+            }
+        }
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
 }

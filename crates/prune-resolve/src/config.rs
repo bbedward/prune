@@ -30,7 +30,8 @@ pub enum CodecPreference {
 pub struct ResolverConfig {
     /// Prune's data directory: the visitor session lives here, and yt-dlp is installed in `data_dir/bin`.
     pub data_dir: PathBuf,
-    /// A Netscape `cookies.txt` for a signed-in session (Premium formats, age-restricted tracks).
+    /// A signed-in session (Premium formats, age-restricted tracks): a Netscape `cookies.txt`, or
+    /// for the native backend also a `Cookie:` header. It's read when needed; it needn't exist.
     pub cookies_file: Option<PathBuf>,
     pub quality: Quality,
     pub prefer: CodecPreference,
@@ -41,7 +42,7 @@ pub struct ResolverConfig {
     /// `PATH` and in the usual install dirs.
     pub js_runtime: Option<String>,
     /// Try the native backend (InnerTube in-process) before yt-dlp. Signed-in sessions still go
-    /// to yt-dlp first, since the native backend doesn't take cookies.
+    /// to yt-dlp first, for Premium formats; the native backend signs in only when YouTube asks.
     #[serde(default = "yes")]
     pub native: bool,
 }

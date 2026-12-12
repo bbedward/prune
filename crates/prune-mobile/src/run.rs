@@ -87,6 +87,8 @@ impl Running {
         let hub = Hub::new();
         let ytm = prune_ytm::Ytm::new(&data);
         let mut cfg = prune_resolve::ResolverConfig::new(&data);
+        // The YouTube Music sign-in's cookies, for when YouTube wants a sign-in to play.
+        cfg.cookies_file = Some(prune_ytm::auth::CookieStore::new(&data).path().to_owned());
         cfg.quality = quality(
             &settings.get_value("audio.quality").and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default(),
         );

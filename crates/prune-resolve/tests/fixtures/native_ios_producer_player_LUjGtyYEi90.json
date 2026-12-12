@@ -1,0 +1,98 @@
+{
+ "playabilityStatus": {
+  "status": "OK"
+ },
+ "streamingData": {
+  "expiresInSeconds": "21540",
+  "adaptiveFormats": [
+   {
+    "itag": 139,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797056008&itag=139&source=youtube&requiressl=yes&mime=audio%2Fmp4&gir=yes&clen=1942474&dur=318.186&lmt=1772882525552489&c=IOS_PRODUCER&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.5\"",
+    "bitrate": 50538,
+    "initRange": {
+     "start": "0",
+     "end": "767"
+    },
+    "indexRange": {
+     "start": "768",
+     "end": "1183"
+    },
+    "lastModified": "1772882525552489",
+    "contentLength": "1942474",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 48838,
+    "audioQuality": "AUDIO_QUALITY_LOW",
+    "approxDurationMs": "318186",
+    "audioSampleRate": "22050",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 140,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797056008&itag=140&source=youtube&requiressl=yes&mime=audio%2Fmp4&gir=yes&clen=5152490&dur=318.186&lmt=1772882519655165&c=IOS_PRODUCER&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+    "bitrate": 131123,
+    "initRange": {
+     "start": "0",
+     "end": "758"
+    },
+    "indexRange": {
+     "start": "759",
+     "end": "1174"
+    },
+    "lastModified": "1772882519655165",
+    "contentLength": "5152490",
+    "quality": "tiny",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 129546,
+    "highReplication": true,
+    "audioQuality": "AUDIO_QUALITY_MEDIUM",
+    "approxDurationMs": "318186",
+    "audioSampleRate": "44100",
+    "audioChannels": 2,
+    "qualityOrdinal": "QUALITY_ORDINAL_UNKNOWN"
+   },
+   {
+    "itag": 137,
+    "url": "https://rr1---sn-redacted.googlevideo.com/videoplayback?expire=1797056008&itag=137&source=youtube&requiressl=yes&mime=video%2Fmp4&gir=yes&clen=8505786&dur=318.160&lmt=1772882843688153&c=IOS_PRODUCER&sig=REDACTED&lsig=REDACTED",
+    "mimeType": "video/mp4; codecs=\"avc1.640020\"",
+    "bitrate": 449827,
+    "width": 1080,
+    "height": 1080,
+    "initRange": {
+     "start": "0",
+     "end": "742"
+    },
+    "indexRange": {
+     "start": "743",
+     "end": "1326"
+    },
+    "lastModified": "1772882843688153",
+    "contentLength": "8505786",
+    "quality": "hd1080",
+    "fps": 25,
+    "qualityLabel": "1080p",
+    "projectionType": "RECTANGULAR",
+    "averageBitrate": 213874,
+    "approxDurationMs": "318160",
+    "qualityOrdinal": "QUALITY_ORDINAL_1080P"
+   }
+  ],
+  "aspectRatio": 1
+ },
+ "videoDetails": {
+  "videoId": "LUjGtyYEi90",
+  "title": "Weird Fishes / Arpeggi",
+  "lengthSeconds": "318",
+  "author": "Radiohead - Topic"
+ },
+ "playerConfig": {
+  "audioConfig": {
+   "loudnessDb": 6.84,
+   "perceptualLoudnessDb": -7.16,
+   "enablePerFormatLoudness": false
+  }
+ }
+}
