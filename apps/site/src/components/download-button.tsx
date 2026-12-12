@@ -161,7 +161,20 @@ export function DownloadButton({ children }: { children?: ReactNode }) {
         </div>
         {children}
       </div>
+      {primary.platform === "macos" && <MacNote />}
     </div>
+  )
+}
+
+/** Until Prune is notarized, macOS blocks a zip downloaded in a browser; the command doesn't. */
+function MacNote() {
+  return (
+    <p className="max-w-md text-center text-xs text-pretty text-muted-foreground">
+      The command above is the easy way on a Mac. If you download the zip
+      instead and macOS says it can't verify Prune, run{" "}
+      <code className="font-mono">xattr -cr /Applications/Prune.app</code> once,
+      or open it from System Settings → Privacy &amp; Security → Open Anyway.
+    </p>
   )
 }
 

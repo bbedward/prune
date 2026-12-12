@@ -56,6 +56,8 @@ The script picks the build for your system and processor:
 
 From then on Prune updates itself, and only installs updates signed with its release key.
 
+Prune isn't notarized by Apple yet, so macOS blocks a zip downloaded through a browser ("Apple could not verify Prune.app"). The install command avoids that. If you used the zip, run `xattr -cr /Applications/Prune.app` once, or allow it under System Settings → Privacy & Security → Open Anyway.
+
 On Android, download **Prune.apk** from the [latest release](https://github.com/bbedward/prune/releases/latest) and open it; it updates itself too. On iPhone, **Prune.ipa** is in the same release, for sideloading with AltStore or SideStore until Prune is on TestFlight.
 
 Or pick a file from the [latest release](https://github.com/bbedward/prune/releases/latest): `Prune-macos-arm64.zip`, `Prune-macos-x86_64.zip`, `Prune-windows-x86_64.zip`, `Prune-linux-x86_64.AppImage`, `Prune-linux-aarch64.AppImage`, `Prune.apk` or `Prune.ipa`.
