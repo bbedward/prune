@@ -53,6 +53,22 @@ object LyricsTiming {
     /** Whether a row is lit at `t`: started and not yet past its end and linger. */
     fun lit(row: LyricRow, t: Double): Boolean = t >= row.start && t < row.end + LINGER
 
+    /** Seconds the sweep is averaged over, so it glides through short syllables (the desktop's `SWEEP_WINDOW`). */
+    const val SWEEP_WINDOW = 0.24
+
+    /** [sung] averaged over [SWEEP_WINDOW] with triangular weights, as the desktop's sweep. */
+    fun swept(line: LyricLine, end: Double, t: Double): Double {
+        val taps = 7
+        var total = 0.0
+        var weights = 0.0
+        for (i in 0 until taps) {
+            val weight = minOf(i + 1, taps - i).toDouble()
+            total += weight * sung(line, end, t + SWEEP_WINDOW * (i.toDouble() / (taps - 1) - 0.5))
+            weights += weight
+        }
+        return total / weights
+    }
+
     /** How many characters of the line are sung at `t`, fractional within a word. */
     fun sung(line: LyricLine, end: Double, t: Double): Double {
         if (line.words.isEmpty()) return if (t >= line.start) line.text.length.toDouble() else 0.0
