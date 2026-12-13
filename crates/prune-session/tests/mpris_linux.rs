@@ -250,6 +250,23 @@ fn mpris_end_to_end() {
     std::thread::sleep(Duration::from_millis(100));
     assert_eq!(log.try_recv().ok(), Some(Command::SeekBy(2.5)));
 
+    // A track that starts late: Playing while it loads, the clock still. Clients count from the
+    // start, so once the audio starts they hear a Seeked to where it really is.
+    hub.update(|s| s.clock = PositionClock::new(0.0, 0.0));
+    hub.publish(PlayerEvent::TrackChanged(Some(t.clone())));
+    std::thread::sleep(Duration::from_millis(600));
+    drain(&sig, Duration::from_millis(50));
+    hub.update(|s| s.clock = PositionClock::new(0.0, 1.0));
+    hub.publish(PlayerEvent::StatusChanged(PlaybackStatus::Playing));
+    let got = drain(&sig, Duration::from_millis(300));
+    let seeked: Vec<i64> = got.iter().filter_map(|s| if let Signal::Seeked(p) = s { Some(*p) } else { None }).collect();
+    assert!(matches!(seeked[..], [p] if p < 100_000), "one Seeked to the start: {got:?}");
+    // In step from there: nothing more.
+    std::thread::sleep(Duration::from_millis(300));
+    hub.publish(PlayerEvent::Tick(hub.read(|s| s.clock)));
+    let got = drain(&sig, Duration::from_millis(200));
+    assert!(!got.iter().any(|s| matches!(s, Signal::Seeked(_))), "no Seeked while in step: {got:?}");
+
     // Volume round-trips exactly (pear-desktop#4672), right away and after the player confirms.
     props.set(player.clone(), "Volume", Value::from(0.39f64)).unwrap();
     assert_eq!(get_f64("Volume"), 0.39);

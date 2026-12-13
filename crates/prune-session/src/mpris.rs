@@ -1,15 +1,17 @@
 //! Linux: MPRIS 2.2 over the session bus with zbus (pure Rust).
 //!
 //! `Position` is computed from the snapshot's clock when a client asks, so it is as precise as
-//! the audio output's heard-frame counter, and `Seeked` is sent only for
-//! [`PlayerEvent::Seeked`](prune_core::PlayerEvent::Seeked) (pear-desktop#4768).
+//! the audio output's heard-frame counter. `Seeked` is sent for
+//! [`PlayerEvent::Seeked`](prune_core::PlayerEvent::Seeked), and when the audio starts or stalls
+//! while Playing so that clients extrapolating from their last read would be more than 100 ms
+//! off (pear-desktop#4768). Never on play/pause.
 
 use crate::art::ArtCache;
-use crate::logic::{self, Caps, Metadata, Pending, Prop};
+use crate::logic::{self, Caps, ClientClock, Metadata, Pending, Prop};
 use crate::pump::{self, Wake};
 use crate::{SessionError, SessionHandle, SessionOptions};
 use parking_lot::Mutex;
-use prune_core::{Command, Hub, PlayerEvent, RepeatMode};
+use prune_core::{Command, Hub, PlaybackStatus, PlayerEvent, RepeatMode};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
@@ -340,7 +342,8 @@ pub(crate) fn start(hub: Hub, opts: SessionOptions) -> Result<SessionHandle, Ses
         }
     };
 
-    let mut emitter = Emitter { conn: conn.clone(), shared: shared.clone(), last: HashMap::new() };
+    let client = hub.read(|s| (ClientClock::read(s, Instant::now()), s.status));
+    let mut emitter = Emitter { conn: conn.clone(), shared: shared.clone(), last: HashMap::new(), client };
     let pump = pump::spawn("prune-mpris", events, art_rx, move |wake| emitter.handle(wake))?;
     Ok(SessionHandle::new(move || {
         drop(pump);
@@ -363,6 +366,8 @@ struct Emitter {
     shared: Arc<Shared>,
     /// Last announced values, so unchanged flags are not re-sent.
     last: HashMap<Prop, OwnedValue>,
+    /// Where clients think playback is, and the status they last saw.
+    client: (ClientClock, PlaybackStatus),
 }
 
 impl Emitter {
@@ -399,7 +404,16 @@ impl Emitter {
         if !r.props.is_empty() {
             self.emit_props(&r.props);
         }
-        if let Some(pos) = r.seeked {
+        let now = Instant::now();
+        let (snap_client, status, drifted) =
+            self.shared.hub.read(|s| (ClientClock::read(s, now), s.status, self.client.0.drifted(s, now)));
+        // Clients re-read Position on a new track, a status or rate change and a Seeked.
+        let reread = r.new_track || status != self.client.1 || matches!(ev, PlayerEvent::RateChanged(_));
+        let seeked = r.seeked.or_else(|| (!reread && drifted).then_some(snap_client.position));
+        if reread || seeked.is_some() {
+            self.client = (snap_client, status);
+        }
+        if let Some(pos) = seeked {
             let us = logic::secs_to_us(pos);
             if let Err(e) = self.conn.emit_signal(None::<BusName<'_>>, PATH, PLAYER_IFACE, "Seeked", &(us,)) {
                 tracing::debug!(target: "prune_session", "Seeked: {e}");
