@@ -212,6 +212,10 @@ impl Running {
             MobileCommand::Playlist { id: p } => {
                 self.answer(id, async move { y.playlist_all(&p, 500).await.map_err(e) })
             }
+            MobileCommand::PlaylistPage { id: p } => self.answer(id, async move { y.playlist(&p).await.map_err(e) }),
+            MobileCommand::PlaylistMore { continuation: c } => {
+                self.answer(id, async move { y.playlist_more(&c).await.map_err(e) })
+            }
             MobileCommand::Library => self.answer(id, async move {
                 if !y.is_signed_in().await {
                     return Ok(json!({ "signed_in": false }));

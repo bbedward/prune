@@ -66,6 +66,8 @@ class CommandsTest {
             "album" to mapOf("type" to "album", "id" to "MPREb_album"),
             "artist" to mapOf("type" to "artist", "id" to "UCartist"),
             "playlist" to mapOf("type" to "playlist", "id" to "PLlist"),
+            "playlist_page" to mapOf("type" to "playlist_page", "id" to "PLlist"),
+            "playlist_more" to mapOf("type" to "playlist_more", "continuation" to "4qmFsgI"),
             "mood" to mapOf("type" to "mood", "id" to "ggMPOg1uX1"),
             "choose_lyrics" to mapOf("type" to "choose_lyrics", "provider" to "lrclib"),
             "sign_in" to mapOf("type" to "sign_in", "cookie_header" to "SID=a; HSID=b"),

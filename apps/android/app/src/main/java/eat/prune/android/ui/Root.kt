@@ -1,10 +1,6 @@
 package eat.prune.android.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +29,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -110,19 +109,23 @@ fun Root() {
     val state by core.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val pages = rememberSaveableStateHolder()
+    val scope = rememberCoroutineScope()
+    val sheet = remember { NowPlayingSheet(scope) }
+    val release: (Float) -> Unit = { nav.nowPlaying = sheet.release(it) }
+    LaunchedEffect(nav.nowPlaying) { sheet.settle(nav.nowPlaying) }
     LaunchedEffect(Unit) {
         runCatching { core.refreshAccount() }
         core.toasts.collect { snackbar.showSnackbar(it) }
     }
     BackHandler(enabled = nav.nowPlaying || nav.stack.size > 1) { nav.back() }
     CompositionLocalProvider(LocalNavigator provides nav) {
-        Box(Modifier.fillMaxSize().background(Palette.background)) {
+        Box(Modifier.fillMaxSize().background(Palette.background).onSizeChanged { sheet.height = it.height.toFloat() }) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).statusBarsPadding()) {
                     val screen = nav.current
                     pages.SaveableStateProvider(screen.key) { Page(screen) }
                 }
-                if (state.track != null) MiniPlayer(state) { nav.nowPlaying = true }
+                if (state.track != null) MiniPlayer(state, sheet, open = { nav.nowPlaying = true }, release = release)
                 NavigationBar(containerColor = Palette.raised, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
@@ -141,12 +144,10 @@ fun Root() {
                     }
                 }
             }
-            AnimatedVisibility(
-                visible = nav.nowPlaying && state.track != null,
-                enter = slideInVertically(tween(280)) { it },
-                exit = slideOutVertically(tween(220)) { it },
-            ) {
-                NowPlaying(state, onClose = { nav.nowPlaying = false })
+            if (sheet.shown && state.track != null) {
+                Box(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.closed * size.height }) {
+                    NowPlaying(state, sheet, onClose = { nav.nowPlaying = false }, release = release)
+                }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 140.dp))
         }

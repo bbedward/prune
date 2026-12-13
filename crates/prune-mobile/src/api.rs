@@ -49,8 +49,17 @@ pub enum MobileCommand {
     Artist {
         id: String,
     },
+    /// The whole playlist, up to 500 tracks.
     Playlist {
         id: String,
+    },
+    /// The playlist's first page; its `continuation` goes to `playlist_more`.
+    PlaylistPage {
+        id: String,
+    },
+    /// The next page of a playlist: `{"items": [...], "continuation": ...}`.
+    PlaylistMore {
+        continuation: String,
     },
     Library,
     /// A mood or genre of `explore`: its shelves.
