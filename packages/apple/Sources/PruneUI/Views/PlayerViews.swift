@@ -1,7 +1,7 @@
 import AVKit
 import SwiftUI
 
-/// What is playing, above the tab bar. Opens Now Playing.
+/// What is playing, above the tab bar. A tap or a swipe up opens Now Playing.
 struct MiniPlayer: View {
     @Environment(PruneStore.self) private var store
 
@@ -41,6 +41,10 @@ struct MiniPlayer: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
             .onTapGesture { store.nowPlayingShown = true }
+            .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
+                guard drag.translation.height < -24 || drag.predictedEndTranslation.height < -80 else { return }
+                store.nowPlayingShown = true
+            })
             .padding(.horizontal, 8)
             .padding(.bottom, 4)
             .accessibilityElement(children: .contain)
