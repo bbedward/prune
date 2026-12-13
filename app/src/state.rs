@@ -53,6 +53,8 @@ pub struct App {
     pub pages: HashMap<Route, Load<Page>>,
     pub search: TextEdit,
     pub suggestions: Vec<String>,
+    /// The suggestion the arrow keys have highlighted.
+    pub sugg_active: Option<usize>,
     pub snap: PlayerSnapshot,
     pub side: Side,
     pub sidebar: PaneState,
@@ -97,6 +99,7 @@ pub fn init() -> App {
         pages: HashMap::new(),
         search: TextEdit::new(""),
         suggestions: Vec::new(),
+        sugg_active: None,
         snap: sv.hub.snapshot(),
         side: Side::Queue,
         sidebar: PaneState::new(232.0).range(180.0, 360.0),
@@ -216,7 +219,7 @@ impl App {
         if q.is_empty() {
             return;
         }
-        self.suggestions.clear();
+        self.close_suggestions();
         let r = Route::Search(q);
         self.pages.remove(&r);
         self.go(r);
@@ -224,6 +227,7 @@ impl App {
 
     pub fn search_changed(&mut self) {
         let q = self.search.text.trim().to_owned();
+        self.sugg_active = None;
         if q.len() < 2 {
             self.suggestions.clear();
             return;
@@ -235,6 +239,36 @@ impl App {
                 inbox.send(Msg::Suggestions(q, s));
             }
         });
+    }
+
+    pub fn close_suggestions(&mut self) {
+        self.suggestions.clear();
+        self.sugg_active = None;
+    }
+
+    pub fn pick_suggestion(&mut self, i: usize) {
+        let Some(q) = self.suggestions.get(i).cloned() else { return };
+        self.search.replace_text_recorded(q);
+        self.submit_search();
+    }
+
+    /// Up, Down, Return and Escape in the search field while suggestions are open. Moving past
+    /// either end goes back to what was typed. True when it took the key.
+    pub fn suggestion_key(&mut self, ev: &rune::KeyEvent) -> bool {
+        let n = self.suggestions.len();
+        if n == 0 || ev.mods != rune::Mods::default() {
+            return false;
+        }
+        match (&ev.key, self.sugg_active) {
+            (rune::Key::Down, None) => self.sugg_active = Some(0),
+            (rune::Key::Down, Some(i)) => self.sugg_active = (i + 1 < n).then_some(i + 1),
+            (rune::Key::Up, None) => self.sugg_active = Some(n - 1),
+            (rune::Key::Up, Some(i)) => self.sugg_active = i.checked_sub(1),
+            (rune::Key::Enter, Some(i)) => self.pick_suggestion(i),
+            (rune::Key::Escape, _) => self.close_suggestions(),
+            _ => return false,
+        }
+        true
     }
 
     pub fn play_tracks(&self, tracks: &[Track], start: usize, source: prune_core::QueueSource) {

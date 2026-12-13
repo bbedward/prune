@@ -18,6 +18,8 @@ mod live;
 mod lyrics;
 mod menu;
 mod route;
+#[cfg(test)]
+mod search_tests;
 mod signin;
 mod state;
 mod tray;
@@ -111,6 +113,8 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
             Msg::Suggestions(q, list) => {
                 if s.search.text.trim() == q {
                     s.suggestions = list;
+                    s.suggestions.truncate(8);
+                    s.sugg_active = None;
                 }
             }
             Msg::Account(a) => {
