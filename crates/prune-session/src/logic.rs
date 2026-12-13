@@ -1,7 +1,9 @@
 //! Platform-independent rules shared by MPRIS, Now Playing and SMTC: µs conversions, track ids,
 //! metadata, which player events change what, and how remote requests become commands.
 
-use prune_core::{Command, PlayerEvent, PlayerSnapshot, QueueSource, RepeatMode, Track};
+use prune_core::{
+    Command, PlaybackStatus, PlayerEvent, PlayerSnapshot, QueueSource, RepeatMode, SEEK_DRIFT_THRESHOLD, Track,
+};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -61,6 +63,35 @@ pub fn position_secs(snap: &PlayerSnapshot, when: Instant) -> f64 {
     match snap.duration() {
         Some(d) if d > 0.0 => pos.min(d),
         _ => pos,
+    }
+}
+
+/// Where an MPRIS client puts playback: the `Position` it last read, advanced at `Rate` while
+/// `PlaybackStatus` is Playing. Clients re-read `Position` only on track, status and `Seeked`
+/// changes, so while the audio clock stands still in Playing (loading, buffering) they run ahead
+/// until a `Seeked` corrects them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClientClock {
+    pub position: f64,
+    pub at: Instant,
+    pub rate: f64,
+}
+
+impl ClientClock {
+    /// What a client reads at `when`.
+    pub fn read(snap: &PlayerSnapshot, when: Instant) -> Self {
+        let rate = if snap.status == PlaybackStatus::Playing { f32_to_f64(snap.rate) } else { 0.0 };
+        Self { position: position_secs(snap, when), at: when, rate }
+    }
+
+    /// Whether the client is more than [`SEEK_DRIFT_THRESHOLD`] off where playback really is.
+    pub fn drifted(&self, snap: &PlayerSnapshot, when: Instant) -> bool {
+        let guess = self.position + when.saturating_duration_since(self.at).as_secs_f64() * self.rate;
+        let guess = match snap.duration() {
+            Some(d) if d > 0.0 => guess.min(d),
+            _ => guess,
+        };
+        (position_secs(snap, when) - guess).abs() > SEEK_DRIFT_THRESHOLD
     }
 }
 
@@ -415,6 +446,28 @@ mod tests {
         assert_eq!(position_us(&snap, t0 + Duration::from_secs(1000)), 318_000_000);
         // Nothing loaded.
         assert_eq!(position_us(&PlayerSnapshot::default(), t0), 0);
+    }
+
+    #[test]
+    fn clients_drift_while_the_clock_stands_still_in_playing() {
+        let t0 = Instant::now();
+        let mut loading = playing(0.0, t0);
+        loading.clock.rate = 0.0;
+        let client = ClientClock::read(&loading, t0);
+        assert!(!client.drifted(&loading, t0 + Duration::from_millis(80)));
+        // The audio starts 1.5 s later at 0: the client already counted 1.5 s.
+        let later = t0 + Duration::from_millis(1500);
+        let started = playing(0.0, later);
+        assert!(client.drifted(&started, later));
+        // In step with the audio, nothing to correct.
+        let client = ClientClock::read(&started, later);
+        assert!(!client.drifted(&started, later + Duration::from_secs(30)));
+        // Paused clients don't extrapolate.
+        let mut paused = started.clone();
+        paused.status = PlaybackStatus::Paused;
+        paused.clock = PositionClock { position: 3.0, at: later, rate: 0.0 };
+        let client = ClientClock::read(&paused, later);
+        assert!(!client.drifted(&paused, later + Duration::from_secs(10)));
     }
 
     #[test]
