@@ -71,7 +71,10 @@ pub fn toolbar(s: &App, k: &Kit, width: Width, field_w: f32) -> El {
                 .placeholder("Search songs, albums, artists", c.text_faint)
                 .color(c.text_base)
                 .grow(1.0)
+                .auto_complete(rune::AutoComplete::List)
+                .active_descendant(s.sugg_active.map(|i| format!("sugg-{i}")).unwrap_or_default())
                 .on_edit(|s: &mut App| &mut s.search)
+                .on_input_key(|s: &mut App, ev: &rune::KeyEvent, _: &mut rune::Tx| s.suggestion_key(ev))
                 .on_input_change(|s: &mut App, _: &mut rune::Tx| s.search_changed())
                 .on_submit(|s: &mut App, _| s.submit_search()),
         );
@@ -87,27 +90,32 @@ pub fn suggestions(s: &App, k: &Kit, field_w: Option<f32>) -> Option<El> {
         return None;
     }
     let c = &k.c;
-    // The menu surface, as Rune's menus: `surface_float` is the inverted (tooltip) one, light on dark.
-    let mut list = col().key("suggestions").w(field_w.unwrap_or(420.0)).padding(6.0).radius(12.0).fill(c.layer_01);
-    for (i, q) in s.suggestions.iter().take(8).enumerate() {
-        let q2 = q.clone();
-        list = list.child(
-            row()
-                .key(format!("sugg-{i}"))
-                .w_full()
-                .h(34.0)
-                .px(10.0)
-                .gap(10.0)
-                .center_y()
-                .radius(8.0)
-                .hover_fill(c.hover)
-                .child(icon(&icons::SEARCH, 14.0).color(c.icon_faint))
-                .child(text(q.clone()).font(k.ty.ui).color(c.text_base).truncate())
-                .on_press(move |s: &mut App| {
-                    s.search = rune::TextEdit::new(q2.clone());
-                    s.submit_search();
-                }),
-        );
+    // A press on a suggestion keeps the field focused, or the list would close before it lands.
+    let mut list = col()
+        .key("suggestions")
+        .role("listbox")
+        .label("Suggestions")
+        .w(field_w.unwrap_or(420.0))
+        .padding(6.0)
+        .radius(12.0)
+        .fill(c.layer_01)
+        .preserve_focus_on_press(true);
+    for (i, q) in s.suggestions.iter().enumerate() {
+        let item = row()
+            .key(format!("sugg-{i}"))
+            .role("option")
+            .label(q.clone())
+            .w_full()
+            .h(34.0)
+            .px(10.0)
+            .gap(10.0)
+            .center_y()
+            .radius(8.0)
+            .hover_fill(c.hover)
+            .child(icon(&icons::SEARCH, 14.0).color(c.icon_faint))
+            .child(text(q.clone()).font(k.ty.ui).color(c.text_base).truncate())
+            .on_press(move |s: &mut App| s.pick_suggestion(i));
+        list = list.child(if s.sugg_active == Some(i) { item.fill(c.hover) } else { item });
     }
     Some(k.elevate(list, &k.elevation.floating))
 }
@@ -141,7 +149,11 @@ pub fn player_bar(s: &App, k: &Kit, width: Width, track_w: Option<f32>) -> El {
         .role("button")
         .label(if playing { "Pause" } else { "Play" })
         .focusable(true)
-        .child(if busy { rune_kit::Spinner::new().build(k) } else { icon(play_icon, 22.0).color(c.text_contrast) })
+        .child(if busy {
+            rune_kit::Spinner::new().color(c.text_contrast).build(k)
+        } else {
+            icon(play_icon, 22.0).color(c.text_contrast)
+        })
         .on_press(|s: &mut App| s.send(Command::PlayPause));
     let next = icon_button(k, "next", &icons::NEXT, 20.0, "Next", false, |s: &mut App| s.send(Command::Next));
     let queue = icon_button(
