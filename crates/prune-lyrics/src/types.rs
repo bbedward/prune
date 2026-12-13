@@ -327,6 +327,11 @@ impl Lyrics {
         self.synced.iter().any(|line| !line.words.is_empty())
     }
 
+    /// Words timed to when each ends too (TTML, KRC), not only when it starts.
+    pub(crate) fn word_ends(&self) -> bool {
+        self.synced.iter().any(|line| line.words.iter().any(|w| w.end > w.start))
+    }
+
     /// No lyrics: not instrumental, no synced lines and blank plain text.
     pub fn is_empty(&self) -> bool {
         !self.instrumental && self.synced.is_empty() && self.plain.trim().is_empty()

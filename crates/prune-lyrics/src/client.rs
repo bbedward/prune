@@ -22,6 +22,8 @@ use crate::types::{Attribution, Choice, LyricsResult, Provider, Request, default
 const RATE_BURST: f64 = 10.0;
 const RATE_REFILL: f64 = 0.5;
 const SYNC_GRACE: Duration = Duration::from_secs(2);
+// Times the sync grace the rest get while no answer has words timed to their ends.
+const WORD_ENDS_WAIT: u32 = 3;
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(12);
 
 struct RateBucket {
@@ -252,20 +254,21 @@ impl Inner {
         set
     }
 
-    /// Races all providers; once one has lyrics, the rest get at most the sync grace.
+    /// Races all providers; once one has lyrics with words timed to their ends, the rest get at
+    /// most the sync grace, and three times that while the lyrics found are timed more coarsely.
     async fn lookup_providers(self: Arc<Self>, providers: Vec<Named>, req: Request) -> Result<LyricsResult, Error> {
         let deadline = tokio::time::Instant::now() + LOOKUP_TIMEOUT;
         let sync_grace = *self.sync_grace.lock();
         let mut set = self.ask(&providers, &req);
         let mut results: Vec<Option<Result<LyricsResult, Error>>> = vec![None; providers.len()];
-        let mut grace: Option<std::pin::Pin<Box<tokio::time::Sleep>>> = None;
+        let mut grace: Option<tokio::time::Instant> = None;
         let mut remaining = providers.len();
         while remaining > 0 {
             tokio::select! {
                 _ = tokio::time::sleep_until(deadline) => {
                     return pick(&req, &found(&results)).ok_or_else(|| Error::Timeout("lyrics lookup: context deadline exceeded".into()));
                 }
-                _ = async { grace.as_mut().expect("guarded").await }, if grace.is_some() => {
+                _ = tokio::time::sleep_until(grace.unwrap_or(deadline)), if grace.is_some() => {
                     return Ok(pick(&req, &found(&results)).unwrap_or_default());
                 }
                 joined = set.join_next() => {
@@ -276,9 +279,16 @@ impl Inner {
                     remaining -= 1;
                 }
             }
-            if grace.is_none() && found(&results).iter().any(|r| r.is_some_and(|r| r.found)) {
-                grace = Some(Box::pin(tokio::time::sleep(sync_grace)));
-            }
+            let found = found(&results);
+            let wait = if found.iter().any(|r| r.is_some_and(|r| r.found && r.lyrics.word_ends())) {
+                sync_grace
+            } else if found.iter().any(|r| r.is_some_and(|r| r.found)) {
+                sync_grace * WORD_ENDS_WAIT
+            } else {
+                continue;
+            };
+            let until = tokio::time::Instant::now() + wait;
+            grace = Some(grace.map_or(until, |g| g.min(until)));
         }
         drop(set);
         if let Some(best) = pick(&req, &found(&results)) {
@@ -402,7 +412,7 @@ pub(crate) mod tests {
     use crate::cache::{CACHE_VERSION, cache_path, unix_now};
     use crate::lrc::MAX_LINES;
     use crate::providers::classify_status;
-    use crate::types::Lyrics;
+    use crate::types::{Line, Lyrics, Word};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     pub(crate) type Stub = Arc<dyn Fn(Provider, Request) -> BoxFuture<'static, Result<Lyrics, Error>> + Send + Sync>;
@@ -468,6 +478,32 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert!(!result.found);
+    }
+
+    #[tokio::test]
+    async fn waits_longer_for_words_timed_to_their_ends() {
+        let client = isolate();
+        client.set_sync_grace(Duration::from_millis(100));
+        stub(
+            &client,
+            Arc::new(|provider, _| {
+                Box::pin(async move {
+                    let end = if provider == Provider::BETTER_LYRICS {
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                        2.0
+                    } else {
+                        0.0
+                    };
+                    let words = vec![Word { start: 1.0, end, text: "Hello".into() }];
+                    Ok(Lyrics {
+                        synced: vec![Line { start: 1.0, text: "Hello".into(), words, ..Default::default() }],
+                        ..Default::default()
+                    })
+                })
+            }),
+        );
+        let result = client.lookup(&req(&[Provider::BETTER_LYRICS, Provider::LRCLIB])).await.unwrap();
+        assert_eq!(result.source, Provider::BETTER_LYRICS);
     }
 
     #[tokio::test]

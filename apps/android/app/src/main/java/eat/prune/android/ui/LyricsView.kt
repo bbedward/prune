@@ -211,7 +211,7 @@ private fun LineRow(row: LyricRow.Line, lyrics: Lyrics, position: State<Double>,
                 .drawWithContent {
                     drawContent()
                     val text = layout ?: return@drawWithContent
-                    val sung = LyricsTiming.sung(line, row.end, position.value)
+                    val sung = LyricsTiming.swept(line, row.end, position.value)
                     eraseUnsung(text, sung, size)
                 },
         )

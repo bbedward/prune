@@ -3,6 +3,17 @@ package eat.prune.android.ui
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -76,13 +87,28 @@ import eat.prune.android.core.PlayerState
 import eat.prune.android.core.Repeat
 import eat.prune.android.core.art
 
-/** The playing track above the tabs: tap opens Now Playing. */
+/** The playing track above the tabs: a tap or a swipe up opens Now Playing. */
 @Composable
 fun MiniPlayer(state: PlayerState, open: () -> Unit) {
     val track = state.track ?: return
     val position by rememberPosition(state)
     val duration = state.duration ?: track.duration ?: 0.0
-    Column(Modifier.fillMaxWidth().background(Palette.raised).clickable(onClick = open)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(Palette.raised)
+            .clickable(onClick = open)
+            .pointerInput(open) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { if (dragged < -OPEN_DRAG.toPx()) open() },
+                ) { change, dy ->
+                    change.consume()
+                    dragged += dy
+                }
+            },
+    ) {
         LinearProgressIndicator(
             progress = { if (duration > 0) (position / duration).toFloat() else 0f },
             color = Palette.foreground,
@@ -121,7 +147,14 @@ private fun PlayPause(state: PlayerState, modifier: Modifier, iconSize: androidx
     }
 }
 
-/** The whole screen for what's playing: art or lyrics, the seek bar and every control. */
+/** How far the mini player is swiped up to open Now Playing. */
+private val OPEN_DRAG = 24.dp
+
+/** How far Now Playing is pulled down, or how fast (px/s), to close it. */
+private val CLOSE_DRAG = 120.dp
+private const val CLOSE_FLING = 1500f
+
+/** The whole screen for what's playing: art or lyrics, the seek bar and every control. Pulled down, it closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
@@ -134,7 +167,26 @@ fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
     val art = state.artUrl ?: track.thumbnails.art(544)
     BackHandler(onBack = onClose)
     KeepScreenOn(showLyrics && state.playing)
-    Box(Modifier.fillMaxSize().background(Palette.background).clickable(interactionSource = null, indication = null) {}) {
+    var pulled by remember { mutableFloatStateOf(0f) }
+    val closeAt = with(LocalDensity.current) { CLOSE_DRAG.toPx() }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .offset { IntOffset(0, pulled.roundToInt()) }
+            .draggable(
+                rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) },
+                Orientation.Vertical,
+                onDragStopped = { velocity ->
+                    if (pulled > closeAt || velocity > CLOSE_FLING) {
+                        onClose()
+                    } else {
+                        animate(pulled, 0f) { value, _ -> pulled = value }
+                    }
+                },
+            )
+            .background(Palette.background)
+            .clickable(interactionSource = null, indication = null) {},
+    ) {
         if (art != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             AsyncImage(
                 art,

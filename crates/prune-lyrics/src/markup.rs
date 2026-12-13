@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use regex::bytes::Regex as BytesRegex;
 
+use crate::credits::drop_credits;
 use crate::types::{Line, LyricsResult, join_words};
 
 // Per the WHATWG tag open state, "<" starts markup only before an ASCII letter, "/", "!" or "?".
@@ -16,7 +17,8 @@ static MARKUP_OPEN: LazyLock<BytesRegex> = LazyLock::new(|| BytesRegex::new(r"<[
 static COMMA_SPACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[，,][^\t\n\f\r \p{P}]").unwrap());
 
 impl LyricsResult {
-    /// A copy with markup stripped from every text and commas spaced.
+    /// A copy with markup stripped from every text, commas spaced and the credits before the
+    /// lyrics dropped.
     pub(crate) fn without_markup(&self) -> LyricsResult {
         let mut clean = self.clone();
         let mut changed = false;
@@ -40,6 +42,7 @@ impl LyricsResult {
             clean.lyrics.synced[i] = space_line(strip_line(line.clone()));
             changed |= clean.lyrics.synced[i].text != line.text;
         }
+        changed |= drop_credits(&mut clean.lyrics);
         if changed {
             clean.lyrics.raw = None;
         }
