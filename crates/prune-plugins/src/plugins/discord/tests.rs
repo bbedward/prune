@@ -140,3 +140,17 @@ async fn live_discord_smoke() {
     conn.set_activity(None).await.unwrap();
     conn.close().await;
 }
+
+#[test]
+fn the_status_says_what_discord_did_with_the_activity() {
+    let shown = json!({ "cmd": "SET_ACTIVITY", "evt": null, "data": { "details": "Espresso" } });
+    assert_eq!(activity_status("Connected as tester", &shown).unwrap(), "Connected as tester · Showing Espresso");
+    let refused = json!({ "cmd": "SET_ACTIVITY", "evt": "ERROR", "data": { "code": 4000, "message": "bad image" } });
+    assert_eq!(
+        activity_status("Connected as tester", &refused).unwrap(),
+        "Connected as tester · Discord refused the activity: bad image"
+    );
+    let cleared = json!({ "cmd": "SET_ACTIVITY", "evt": null, "data": null });
+    assert_eq!(activity_status("Connected as tester", &cleared).unwrap(), "Connected as tester");
+    assert_eq!(activity_status("Connected as tester", &json!({ "cmd": "DISPATCH" })), None);
+}

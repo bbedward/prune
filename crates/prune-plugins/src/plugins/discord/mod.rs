@@ -243,6 +243,7 @@ async fn connected(
 ) -> Ended {
     let mut th = Throttle::default();
     let mut cfg = config(&cx.settings);
+    let connected_as = cx.settings.str("status");
     let now_playing = || cx.hub.read(NowPlaying::from_snapshot);
 
     // Pear's `ready` handler: show what's playing straight away.
@@ -275,9 +276,8 @@ async fn connected(
             f = conn.next_frame() => match f {
                 None => return Ended::Lost,
                 Some((_, v)) => {
-                    if v.get("evt").and_then(Value::as_str) == Some("ERROR") {
-                        let msg = v.pointer("/data/message").and_then(|m| m.as_str()).unwrap_or("error").to_owned();
-                        tracing::warn!("discord: {msg}");
+                    if let Some(status) = activity_status(&connected_as, &v) {
+                        set_status(cx, &status);
                     }
                 }
             },
@@ -332,6 +332,20 @@ async fn connected(
             }
         }
     }
+}
+
+/// The status after Discord answered a `SET_ACTIVITY`: what it shows, or why it refused it.
+fn activity_status(connected_as: &str, frame: &Value) -> Option<String> {
+    if frame.get("cmd").and_then(Value::as_str) != Some("SET_ACTIVITY") {
+        return None;
+    }
+    if frame.get("evt").and_then(Value::as_str) == Some("ERROR") {
+        let msg = frame.pointer("/data/message").and_then(Value::as_str).unwrap_or("unknown error");
+        tracing::warn!("discord: {msg}");
+        return Some(format!("{connected_as} · Discord refused the activity: {msg}"));
+    }
+    let showing = frame.pointer("/data/details").and_then(Value::as_str);
+    Some(showing.map_or_else(|| connected_as.to_owned(), |s| format!("{connected_as} · Showing {s}")))
 }
 
 #[cfg(all(test, unix))]
