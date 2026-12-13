@@ -1,5 +1,6 @@
 //! Ranking several providers' answers: plausible length first, then timing, then agreement
-//! between timelines, then provider order. Ported from `score.go`.
+//! between timelines, then words timed to their ends, then provider order. Ported from
+//! `score.go`.
 
 use crate::types::{Line, Lyrics, LyricsResult, Problem, Request, Seconds, milliseconds, searchable};
 
@@ -21,11 +22,13 @@ struct Candidate<'a> {
     plausible: bool,
     verified: bool,
     timed: bool,
+    word_ends: bool,
     nearest: Seconds,
 }
 
 /// Prefers lyrics whose reported length matches the track, then the ones whose timing sits
-/// closest to another provider's. Provider order decides among those that agree. `responses` is
+/// closest to another provider's. Among those that agree, words timed to their ends win, then
+/// provider order. `responses` is
 /// indexed by priority; `None` or not-found entries are skipped.
 pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option<LyricsResult> {
     let mut candidates: Vec<Candidate<'_>> = Vec::new();
@@ -36,6 +39,7 @@ pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option
             priority: i,
             result,
             timed: !lines.is_empty(),
+            word_ends: result.lyrics.word_ends(),
             cues: lines,
             plausible: problem_with(req, &result.lyrics).is_none(),
             verified: req.seconds() > 0 && result.lyrics.duration_ms > 0,
@@ -78,6 +82,9 @@ fn outranks(a: &Candidate<'_>, b: &Candidate<'_>, band: Seconds) -> bool {
     let (band_a, band_b) = ((a.nearest / band).floor(), (b.nearest / band).floor());
     if band_a != band_b {
         return band_a < band_b;
+    }
+    if a.word_ends != b.word_ends {
+        return a.word_ends;
     }
     a.priority < b.priority
 }
@@ -178,6 +185,13 @@ mod tests {
                 line.words = vec![Word { start: line.start, end: 0.0, text: line.text.clone() }];
             }
             lyrics.synced.push(line);
+        }
+        lyrics
+    }
+
+    fn word_ends(mut lyrics: Lyrics) -> Lyrics {
+        for word in lyrics.synced.iter_mut().flat_map(|line| line.words.iter_mut()) {
+            word.end = word.start + 1.0;
         }
         lyrics
     }
@@ -297,6 +311,25 @@ mod tests {
                 vec![
                     (Provider::LRCLIB, timeline(0.0, false, &even)),
                     (Provider::YOUTUBE_MUSIC, timeline(0.1, true, &even)),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "words timed to their ends win among agreeing timelines",
+                0,
+                vec![
+                    (Provider::KUGOU, timeline(0.0, true, &even)),
+                    (Provider::LRCLIB, word_ends(timeline(0.1, true, &even))),
+                ],
+                Provider::LRCLIB,
+            ),
+            (
+                "words timed to their ends still lose to agreement",
+                0,
+                vec![
+                    (Provider::KUGOU, word_ends(timeline(3.0, true, &even))),
+                    (Provider::LRCLIB, timeline(0.0, true, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.1, false, &even)),
                 ],
                 Provider::LRCLIB,
             ),

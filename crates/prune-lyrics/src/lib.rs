@@ -11,6 +11,7 @@ mod cache;
 mod choice;
 mod client;
 mod command;
+mod credits;
 mod error;
 mod kugou;
 mod lrc;
