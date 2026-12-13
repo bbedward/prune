@@ -57,10 +57,10 @@ pub fn set_quality(settings: &prune_core::Settings, q: &str) {
 }
 
 /// From now on the resolver signs in with this cookies.txt too (Premium formats, age-gated tracks).
-pub fn use_cookies_file(path: std::path::PathBuf) {
+pub fn use_cookies_file(path: Option<std::path::PathBuf>) {
     if let Some(r) = RESOLVER.get() {
         let mut cfg = (*r.config()).clone();
-        cfg.cookies_file = Some(path);
+        cfg.cookies_file = path;
         r.set_config(cfg);
     }
 }
@@ -180,7 +180,20 @@ impl Api for YtmApi {
     }
     fn account(&self) -> BoxFuture<'static, Option<Account>> {
         let y = self.0.clone();
-        async move { y.account().await.map(acct) }.boxed()
+        async move {
+            let mut wait = std::time::Duration::from_secs(2);
+            loop {
+                match y.account_checked().await {
+                    Ok(a) => return a.map(acct),
+                    Err(e) if e.is_transient() => {
+                        tokio::time::sleep(wait).await;
+                        wait = (wait * 2).min(std::time::Duration::from_secs(60));
+                    }
+                    Err(_) => return None,
+                }
+            }
+        }
+        .boxed()
     }
     fn sign_in_cookies(&self, cookies_txt: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
         let y = self.0.clone();

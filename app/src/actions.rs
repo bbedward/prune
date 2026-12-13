@@ -17,6 +17,7 @@ pub fn set_player_option(s: &mut App, f: impl FnOnce(&mut PlayerOptions)) {
 }
 
 pub fn sign_out(s: &mut App) {
+    crate::signin::forget(&s.sv.settings);
     let api = s.sv.api.clone();
     let inbox = s.inbox.clone();
     s.sv.rt.spawn(async move {

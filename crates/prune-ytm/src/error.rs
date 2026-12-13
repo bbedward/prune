@@ -24,8 +24,34 @@ pub enum Error {
     Io(#[from] std::io::Error),
 }
 
+impl Error {
+    /// Whether trying again later may work: no network, a rate limit or a server error.
+    pub fn is_transient(&self) -> bool {
+        match self {
+            Error::Network(_) => true,
+            Error::Http { status, .. } => *status == 429 || *status >= 500,
+            _ => false,
+        }
+    }
+}
+
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Self {
         Error::Parse(e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_server_and_rate_limit_errors_are_transient() {
+        let http = |status| Error::Http { status, message: String::new() };
+        assert!(http(503).is_transient());
+        assert!(http(429).is_transient());
+        assert!(!http(403).is_transient());
+        assert!(!Error::NotSignedIn.is_transient());
+        assert!(!Error::Auth("stale".into()).is_transient());
     }
 }

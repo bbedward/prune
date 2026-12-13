@@ -50,8 +50,12 @@ fn setup(s: &mut App, waker: rune::Waker) {
     s.rx = Some(rx);
     s.ensure_loaded();
     let api = s.sv.api.clone();
+    let settings = s.sv.settings.clone();
     s.sv.rt.spawn(async move {
-        let acct = api.account().await;
+        let mut acct = api.account().await;
+        if acct.is_none() {
+            acct = signin::renew(&settings, api).await;
+        }
         inbox.send(Msg::Account(acct));
     });
 }

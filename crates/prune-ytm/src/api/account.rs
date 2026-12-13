@@ -59,13 +59,22 @@ impl Ytm {
 
     /// The signed-in account's name, handle and avatar; `None` when signed out or on error.
     pub async fn account(&self) -> Option<Account> {
-        self.cookies()?;
+        self.account_checked().await.unwrap_or_else(|e| {
+            tracing::warn!("ytm: account menu: {e}");
+            None
+        })
+    }
+
+    /// Like [`Ytm::account`], but YouTube not seeing a session is `Ok(None)` and a failed request
+    /// (offline, a server error) is an error, so a caller can tell the two apart.
+    pub async fn account_checked(&self) -> Result<Option<Account>> {
+        if self.cookies().is_none() {
+            return Ok(None);
+        }
         match self.it().post(ClientKind::WebRemix, "account/account_menu", json!({}), Auth::Required).await {
-            Ok(v) => pages::account(&v),
-            Err(e) => {
-                tracing::warn!("ytm: account menu: {e}");
-                None
-            }
+            Ok(v) => Ok(pages::account(&v)),
+            Err(Error::NotSignedIn) => Ok(None),
+            Err(e) => Err(e),
         }
     }
 }

@@ -2,8 +2,11 @@
 //! on the computer and uses the first one it finds. With none, it opens YouTube Music in the
 //! default browser and keeps looking until you've signed in there.
 
+use crate::api::{Account, Api};
 use crate::inbox::{Inbox, Msg};
 use crate::state::App;
+use prune_core::Settings;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -65,16 +68,53 @@ fn cookies_txt(cookies: &[rookie::enums::Cookie]) -> String {
     s
 }
 
-/// One look through every browser: its name, a Cookie header and a cookies.txt.
+/// One look through every browser, or only the one named: its name, a Cookie header and a
+/// cookies.txt.
 #[cfg(not(windows))]
-fn find() -> Option<(&'static str, String, String)> {
-    browsers().into_iter().find_map(|(name, read)| youtube_cookies(read).map(|(h, c)| (name, h, cookies_txt(&c))))
+fn find(only: Option<&str>) -> Option<(&'static str, String, String)> {
+    browsers()
+        .into_iter()
+        .filter(|(name, _)| only.is_none_or(|o| o == *name))
+        .find_map(|(name, read)| youtube_cookies(read).map(|(h, c)| (name, h, cookies_txt(&c))))
 }
 
 /// Windows: Chromium encrypts cookies to the browser itself, so only the paste route works.
 #[cfg(windows)]
-fn find() -> Option<(&'static str, String, String)> {
+fn find(_only: Option<&str>) -> Option<(&'static str, String, String)> {
     None
+}
+
+/// The setting naming the browser the sign-in came from, to take it again from there when
+/// YouTube stops accepting the copy Prune keeps.
+const BROWSER_KEY: &str = "account.browser";
+
+/// Signs in with a browser's cookies: the header for YouTube Music, the cookies.txt for yt-dlp.
+async fn adopt(api: Arc<dyn Api>, header: String, txt: String) -> Option<Account> {
+    let path = prune_core::data_dir().join("cookies.txt");
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    if prune_ytm::auth::write_private(&path, txt.as_bytes()).is_ok() {
+        crate::live::use_cookies_file(Some(path));
+    }
+    api.sign_in_header(header).await.ok().flatten()
+}
+
+/// At launch, when the saved session no longer works: the same browser's current sign-in, if
+/// it still has one. Reading a browser's cookies can block (keychains), so it runs off the
+/// async threads.
+pub async fn renew(settings: &Settings, api: Arc<dyn Api>) -> Option<Account> {
+    let browser = settings.get_value(BROWSER_KEY)?.as_str()?.to_owned();
+    let found = tokio::task::spawn_blocking(move || find(Some(&browser))).await.ok().flatten();
+    let (_, header, txt) = found?;
+    adopt(api, header, txt).await
+}
+
+/// Forgets the browser sign-in: yt-dlp's cookies.txt and where it came from.
+pub fn forget(settings: &Settings) {
+    settings.set_value(BROWSER_KEY, serde_json::Value::Null);
+    let _ = std::fs::remove_file(prune_core::data_dir().join("cookies.txt"));
+    crate::live::use_cookies_file(None);
 }
 
 static LOOKING: AtomicBool = AtomicBool::new(false);
@@ -87,6 +127,7 @@ pub fn start(s: &mut App) {
     let Some(inbox) = s.inbox.clone() else { return };
     s.signing_in = true;
     let api = s.sv.api.clone();
+    let settings = s.sv.settings.clone();
     std::thread::Builder::new()
         .name("prune-sign-in".into())
         .spawn(move || {
@@ -97,14 +138,13 @@ pub fn start(s: &mut App) {
             let mut opened = false;
             let deadline = Instant::now() + Duration::from_secs(300);
             loop {
-                if let Some((browser, header, txt)) = find() {
-                    let dir = prune_core::data_dir();
-                    let _ = std::fs::create_dir_all(&dir);
-                    let _ = std::fs::write(dir.join("cookies.txt"), txt);
-                    crate::live::use_cookies_file(dir.join("cookies.txt"));
+                if let Some((browser, header, txt)) = find(None) {
                     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
-                    let acct = rt.ok().and_then(|rt| rt.block_on(api.sign_in_header(header)).ok()).flatten();
+                    let acct = rt.ok().and_then(|rt| rt.block_on(adopt(api, header, txt)));
                     let ok = acct.is_some();
+                    if ok {
+                        settings.set_value(BROWSER_KEY, browser.into());
+                    }
                     inbox.send(Msg::Account(acct));
                     return done(
                         &inbox,
