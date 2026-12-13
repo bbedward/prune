@@ -140,13 +140,22 @@ data class Artist(
     }
 }
 
-data class Playlist(val summary: PlaylistSummary, val description: String?, val tracks: List<Track>) {
+/** A playlist's first tracks; `continuation` fetches more ([TrackPage]). */
+data class Playlist(val summary: PlaylistSummary, val description: String?, val tracks: List<Track>, val continuation: String?) {
     companion object {
         fun read(json: JSON) = Playlist(
             PlaylistSummary.read(json.obj("summary") ?: EmptyJSON),
             json.optionalString("description"),
             json.objects("tracks").map(Track::read),
+            json.optionalString("continuation"),
         )
+    }
+}
+
+/** More tracks of a playlist, and the token for the page after. */
+data class TrackPage(val tracks: List<Track>, val continuation: String?) {
+    companion object {
+        fun read(json: JSON) = TrackPage(json.objects("items").map(Track::read), json.optionalString("continuation"))
     }
 }
 

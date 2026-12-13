@@ -363,6 +363,20 @@
         "id": "PLlist"
       }
     },
+    "playlist_page": {
+      "id": 7,
+      "command": {
+        "type": "playlist_page",
+        "id": "PLlist"
+      }
+    },
+    "playlist_more": {
+      "id": 7,
+      "command": {
+        "type": "playlist_more",
+        "continuation": "4qmFsgI"
+      }
+    },
     "mood": {
       "id": 7,
       "command": {

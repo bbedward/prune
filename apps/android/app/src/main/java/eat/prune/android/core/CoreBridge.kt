@@ -113,7 +113,9 @@ class CoreBridge {
             ?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
     suspend fun album(id: String): Album = Album.read(requestObject(mapOf("type" to "album", "id" to id)))
     suspend fun artist(id: String): Artist = Artist.read(requestObject(mapOf("type" to "artist", "id" to id)))
-    suspend fun playlist(id: String): Playlist = Playlist.read(requestObject(mapOf("type" to "playlist", "id" to id)))
+    suspend fun playlist(id: String): Playlist = Playlist.read(requestObject(mapOf("type" to "playlist_page", "id" to id)))
+    suspend fun playlistMore(continuation: String): TrackPage =
+        TrackPage.read(requestObject(mapOf("type" to "playlist_more", "continuation" to continuation)))
     suspend fun library(): Library = Library.read(requestObject(mapOf("type" to "library")))
 
     suspend fun refreshAccount(): Account? = Account.read(request(mapOf("type" to "account")) as? JsonObject).also { _account.value = it }

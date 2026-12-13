@@ -3,17 +3,13 @@ package eat.prune.android.ui
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
-import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
-import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +59,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,10 +84,13 @@ import eat.prune.android.core.PlayerCommand
 import eat.prune.android.core.PlayerState
 import eat.prune.android.core.Repeat
 import eat.prune.android.core.art
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
-/** The playing track above the tabs: a tap or a swipe up opens Now Playing. */
+/** The playing track above the tabs: a tap opens Now Playing, a swipe up pulls it open under the finger. */
 @Composable
-fun MiniPlayer(state: PlayerState, open: () -> Unit) {
+fun MiniPlayer(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, release: (Float) -> Unit) {
     val track = state.track ?: return
     val position by rememberPosition(state)
     val duration = state.duration ?: track.duration ?: 0.0
@@ -98,16 +99,7 @@ fun MiniPlayer(state: PlayerState, open: () -> Unit) {
             .fillMaxWidth()
             .background(Palette.raised)
             .clickable(onClick = open)
-            .pointerInput(open) {
-                var dragged = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged < -OPEN_DRAG.toPx()) open() },
-                ) { change, dy ->
-                    change.consume()
-                    dragged += dy
-                }
-            },
+            .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) }),
     ) {
         LinearProgressIndicator(
             progress = { if (duration > 0) (position / duration).toFloat() else 0f },
@@ -139,7 +131,7 @@ private fun PlayPause(state: PlayerState, modifier: Modifier, iconSize: androidx
         contentAlignment = Alignment.Center,
     ) {
         val tint = if (filled) Palette.background else Palette.foreground
-        if (state.buffering && !state.playing) {
+        if (state.buffering && state.playing) {
             CircularProgressIndicator(color = tint, strokeWidth = 2.dp, modifier = Modifier.size(iconSize * 0.8f))
         } else {
             Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.playing) "Pause" else "Play", tint = tint, modifier = Modifier.size(iconSize))
@@ -147,17 +139,54 @@ private fun PlayPause(state: PlayerState, modifier: Modifier, iconSize: androidx
     }
 }
 
-/** How far the mini player is swiped up to open Now Playing. */
-private val OPEN_DRAG = 24.dp
+/** How fast (px/s) a swipe has to be to open or close Now Playing wherever the finger let go. */
+private const val SHEET_FLING = 1000f
 
-/** How far Now Playing is pulled down, or how fast (px/s), to close it. */
-private val CLOSE_DRAG = 120.dp
-private const val CLOSE_FLING = 1500f
+/** Where Now Playing is, from 0 (open) to 1 (closed). A finger moves it; letting go settles it. */
+@Stable
+class NowPlayingSheet(private val scope: CoroutineScope) {
+    var closed by mutableFloatStateOf(1f)
+        private set
+    val shown by derivedStateOf { closed < 1f }
+    /** The screen's height in px: how far the sheet travels. */
+    var height = 0f
+    private var target = false
+    private var settling: Job? = null
+
+    fun drag(dy: Float) {
+        if (height <= 0f) return
+        settling?.cancel()
+        closed = (closed + dy / height).coerceIn(0f, 1f)
+    }
+
+    /** Settles where the finger let go: a fling decides, otherwise the nearer end. Returns whether it opens. */
+    fun release(velocity: Float): Boolean {
+        val open = when {
+            velocity < -SHEET_FLING -> true
+            velocity > SHEET_FLING -> false
+            else -> closed < 0.5f
+        }
+        settle(open, velocity)
+        return open
+    }
+
+    fun settle(open: Boolean, velocity: Float = 0f) {
+        if (open == target && settling?.isActive == true) return
+        target = open
+        settling?.cancel()
+        val to = if (open) 0f else 1f
+        if (closed == to) return
+        val speed = if (height > 0f) velocity / height else 0f
+        settling = scope.launch {
+            animate(closed, to, speed, spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> closed = value.coerceIn(0f, 1f) }
+        }
+    }
+}
 
 /** The whole screen for what's playing: art or lyrics, the seek bar and every control. Pulled down, it closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
+fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -> Unit, release: (Float) -> Unit) {
     val track = state.track ?: return
     val nav = LocalNavigator.current
     val showLyrics = nav.lyrics
@@ -167,23 +196,10 @@ fun NowPlaying(state: PlayerState, onClose: () -> Unit) {
     val art = state.artUrl ?: track.thumbnails.art(544)
     BackHandler(onBack = onClose)
     KeepScreenOn(showLyrics && state.playing)
-    var pulled by remember { mutableFloatStateOf(0f) }
-    val closeAt = with(LocalDensity.current) { CLOSE_DRAG.toPx() }
     Box(
         Modifier
             .fillMaxSize()
-            .offset { IntOffset(0, pulled.roundToInt()) }
-            .draggable(
-                rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) },
-                Orientation.Vertical,
-                onDragStopped = { velocity ->
-                    if (pulled > closeAt || velocity > CLOSE_FLING) {
-                        onClose()
-                    } else {
-                        animate(pulled, 0f) { value, _ -> pulled = value }
-                    }
-                },
-            )
+            .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) })
             .background(Palette.background)
             .clickable(interactionSource = null, indication = null) {},
     ) {

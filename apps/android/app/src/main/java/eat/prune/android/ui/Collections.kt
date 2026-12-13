@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eat.prune.android.App
+import eat.prune.android.core.Playlist
 import eat.prune.android.core.QueueSource
 import eat.prune.android.core.Thumbnail
 import eat.prune.android.core.Track
@@ -146,6 +148,24 @@ fun AlbumScreen(id: String) {
     }
 }
 
+/** The most tracks of a playlist the page loads. */
+private const val PLAYLIST_LIMIT = 500
+
+/** The playlist's tracks: its first page at once, then the rest as it comes in. */
+@Composable
+private fun rememberAllTracks(playlist: Playlist): List<Track> {
+    val tracks by produceState(playlist.tracks, playlist) {
+        var next = playlist.continuation
+        while (next != null && value.size < PLAYLIST_LIMIT) {
+            val page = runCatching { App.core.playlistMore(next) }.getOrNull() ?: break
+            if (page.tracks.isEmpty()) break
+            value = (value + page.tracks).take(PLAYLIST_LIMIT)
+            next = page.continuation
+        }
+    }
+    return tracks
+}
+
 @Composable
 fun PlaylistScreen(id: String) {
     var refresh by rememberSaveable { mutableIntStateOf(0) }
@@ -156,7 +176,8 @@ fun PlaylistScreen(id: String) {
         TopBar("", onBack = { nav.back() })
         Page(playlist, { refresh++ }) { p ->
             val source = QueueSource.playlist(p.summary.id.ifEmpty { id })
-            val line = listOfNotNull(p.summary.author, (p.summary.trackCount ?: p.tracks.size.toLong()).let { "$it songs" }).joinToString(" • ")
+            val tracks = rememberAllTracks(p)
+            val line = listOfNotNull(p.summary.author, (p.summary.trackCount ?: tracks.size.toLong()).let { "$it songs" }).joinToString(" • ")
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Space.xl)) {
                 item(key = "header") {
                     Header(
@@ -164,13 +185,13 @@ fun PlaylistScreen(id: String) {
                         p.summary.name,
                         line,
                         p.description,
-                        tracks = p.tracks,
-                        play = { Play.tracks(p.tracks, it, source) },
-                        shuffle = { shuffled(p.tracks, source) },
+                        tracks = tracks,
+                        play = { Play.tracks(tracks, it, source) },
+                        shuffle = { shuffled(tracks, source) },
                     )
                 }
-                itemsIndexed(p.tracks, key = { i, t -> "$i-${t.id}" }) { index, track ->
-                    TrackRow(track, onPlay = { Play.tracks(p.tracks, index, source) }, playing = track.id == playing)
+                itemsIndexed(tracks, key = { i, t -> "$i-${t.id}" }) { index, track ->
+                    TrackRow(track, onPlay = { Play.tracks(tracks, index, source) }, playing = track.id == playing)
                 }
             }
         }
