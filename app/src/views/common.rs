@@ -215,14 +215,17 @@ pub fn card(s: &App, k: &Kit, key: String, it: &Item, size: f32) -> El {
 pub fn shelf(s: &App, k: &Kit, key: &str, title: &str, items: &[Item]) -> El {
     let c = &k.c;
     let all_tracks = items.iter().all(|i| matches!(i, Item::Track(_)));
+    let compact = s.width.get() == super::Width::Compact;
     let body = if all_tracks && items.len() > 4 {
         // Track shelves read better as a grid of rows, as on YouTube Music.
         let tracks: Vec<Track> =
             items.iter().filter_map(|i| if let Item::Track(t) = i { Some(t.clone()) } else { None }).collect();
         let cols = tracks.len().div_ceil(4).min(4);
+        // On a phone the next column peeks in.
+        let col_w = if compact { 300.0 } else { 430.0 };
         let mut r = row().gap(16.0).w_full();
         for ci in 0..cols {
-            let mut col_el = col().w(430.0).gap(2.0);
+            let mut col_el = col().w(col_w).gap(2.0);
             for ri in 0..4 {
                 let i = ci * 4 + ri;
                 if i < tracks.len() {
@@ -233,10 +236,9 @@ pub fn shelf(s: &App, k: &Kit, key: &str, title: &str, items: &[Item]) -> El {
         }
         r
     } else {
-        items
-            .iter()
-            .enumerate()
-            .fold(row().gap(18.0), |r, (i, it)| r.child(card(s, k, format!("{key}-{i}"), it, 168.0)))
+        items.iter().enumerate().fold(row().gap(if compact { 14.0 } else { 18.0 }), |r, (i, it)| {
+            r.child(card(s, k, format!("{key}-{i}"), it, if compact { 136.0 } else { 168.0 }))
+        })
     };
     col()
         .key(key.to_owned())

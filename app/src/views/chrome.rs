@@ -1,5 +1,6 @@
 //! The window around the pages: sidebar, toolbar, player bar and the queue/lyrics pane.
 
+use super::Width;
 use super::common::*;
 use crate::icons;
 use crate::route::Route;
@@ -49,13 +50,13 @@ pub fn sidebar(s: &App, k: &Kit) -> El {
     sb.build(k)
 }
 
-pub fn toolbar(s: &App, k: &Kit) -> El {
+pub fn toolbar(s: &App, k: &Kit, width: Width, field_w: f32) -> El {
     let c = &k.c;
     let back = icon_button(k, "nav-back", &icons::BACK, 18.0, "Back", false, |s: &mut App| s.back());
     let fwd = icon_button(k, "nav-forward", &icons::FORWARD, 18.0, "Forward", false, |s: &mut App| s.forward());
     let field = row()
         .key("search")
-        .w(420.0)
+        .w(field_w)
         .h(36.0)
         .px(12.0)
         .gap(8.0)
@@ -75,16 +76,19 @@ pub fn toolbar(s: &App, k: &Kit) -> El {
                 .on_submit(|s: &mut App, _| s.submit_search()),
         );
     let _ = (s.nav.can_back(), s.nav.can_forward());
-    row().w_full().gap(6.0).center_y().child(back).child(fwd).child(field.ml(8.0))
+    let bar = row().w_full().gap(6.0).center_y().child(back);
+    let bar = if width == Width::Compact { bar } else { bar.child(fwd) };
+    bar.child(field.ml(8.0))
 }
 
-pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
+/// The search suggestions, as wide as the search field.
+pub fn suggestions(s: &App, k: &Kit, field_w: Option<f32>) -> Option<El> {
     if s.suggestions.is_empty() || !s.search.focused {
         return None;
     }
     let c = &k.c;
     // The menu surface, as Rune's menus: `surface_float` is the inverted (tooltip) one, light on dark.
-    let mut list = col().key("suggestions").w(420.0).padding(6.0).radius(12.0).fill(c.layer_01);
+    let mut list = col().key("suggestions").w(field_w.unwrap_or(420.0)).padding(6.0).radius(12.0).fill(c.layer_01);
     for (i, q) in s.suggestions.iter().take(8).enumerate() {
         let q2 = q.clone();
         list = list.child(
@@ -108,76 +112,30 @@ pub fn suggestions(s: &App, k: &Kit) -> Option<El> {
     Some(k.elevate(list, &k.elevation.floating))
 }
 
-pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
+pub fn player_bar(s: &App, k: &Kit, width: Width, track_w: Option<f32>) -> El {
     let c = &k.c;
     let snap = &s.snap;
     let playing = snap.status == PlaybackStatus::Playing;
     let dur = snap.duration().unwrap_or(0.0);
     let pos = s.scrub.unwrap_or_else(|| snap.position()).min(dur.max(0.0));
-
-    let now = match &snap.track {
-        Some(t) => {
-            let art = artwork(s, &t.thumbnails, &t.id, 56.0, 6.0);
-            let art = if s.visualizer && playing { visualizer(s, k, art) } else { art };
-            let liked = t.like == LikeStatus::Like;
-            let disliked = t.like == LikeStatus::Dislike;
-            let album = t.album.clone();
-            let artist = t.artists.first().and_then(|a| a.id.clone());
-            row()
-                .gap(12.0)
-                .center_y()
-                .w(320.0)
-                .shrink()
-                .child(art)
-                .child(
-                    col()
-                        .gap(3.0)
-                        .grow(1.0)
-                        .shrink()
-                        .child(text(t.title.clone()).font(k.ty.ui_medium).color(c.text_base).truncate().on_press(
-                            move |s: &mut App| {
-                                if let Some(a) = &album {
-                                    s.go(Route::Album(a.id.clone()))
-                                }
-                            },
-                        ))
-                        .child(text(sub_line(t)).font(k.ty.small).color(c.text_muted).truncate().on_press(
-                            move |s: &mut App| {
-                                if let Some(a) = &artist {
-                                    s.go(Route::Artist(a.clone()))
-                                }
-                            },
-                        )),
-                )
-                .child(icon_button(
-                    k,
-                    "dislike",
-                    if disliked { &icons::DISLIKE_ON } else { &icons::DISLIKE },
-                    18.0,
-                    "Dislike",
-                    disliked,
-                    |s: &mut App| s.send(Command::ToggleDislike),
-                ))
-                .child(icon_button(
-                    k,
-                    "like",
-                    if liked { &icons::LIKE_ON } else { &icons::LIKE },
-                    18.0,
-                    "Like",
-                    liked,
-                    |s: &mut App| s.send(Command::ToggleLike),
-                ))
-        }
-        None => row().w(320.0).child(text("Nothing playing").font(k.ty.ui).color(c.text_faint)),
-    };
-
-    let repeat_icon = if snap.repeat == RepeatMode::One { &icons::REPEAT_ONE } else { &icons::REPEAT };
+    let compact = width == Width::Compact;
+    let liked = snap.track.as_ref().is_some_and(|t| t.like == LikeStatus::Like);
+    let like = icon_button(
+        k,
+        "like",
+        if liked { &icons::LIKE_ON } else { &icons::LIKE },
+        18.0,
+        "Like",
+        liked,
+        |s: &mut App| s.send(Command::ToggleLike),
+    );
     let play_icon = if playing { &icons::PAUSE } else { &icons::PLAY };
     let busy = snap.buffering && playing;
+    let play_size = if compact { 40.0 } else { 44.0 };
     let play = el()
         .key("play")
-        .size(44.0, 44.0)
-        .radius(22.0)
+        .size(play_size, play_size)
+        .radius(play_size / 2.0)
         .center()
         .fill(c.bg_contrast)
         .role("button")
@@ -185,6 +143,61 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
         .focusable(true)
         .child(if busy { rune_kit::Spinner::new().build(k) } else { icon(play_icon, 22.0).color(c.text_contrast) })
         .on_press(|s: &mut App| s.send(Command::PlayPause));
+    let next = icon_button(k, "next", &icons::NEXT, 20.0, "Next", false, |s: &mut App| s.send(Command::Next));
+    let queue = icon_button(
+        k,
+        "queue",
+        &icons::QUEUE,
+        18.0,
+        "Queue",
+        s.side == Side::Queue && s.side_shown(),
+        |s: &mut App| s.toggle_side(Side::Queue),
+    );
+    let lyrics = icon_button(
+        k,
+        "lyrics",
+        &icons::LYRICS,
+        18.0,
+        "Lyrics",
+        s.side == Side::Lyrics && s.side_shown(),
+        |s: &mut App| s.toggle_side(Side::Lyrics),
+    );
+    let seek = seek_bar(k, pos, dur, track_w);
+
+    if compact {
+        // Mini player: seek bar on top, then the main buttons.
+        let mut controls = row().w_full().h(60.0).px(12.0).gap(6.0).center_y().child(now_playing(s, k, 44.0));
+        if snap.track.is_some() {
+            controls = controls.child(like);
+        }
+        return col()
+            .key("player-bar")
+            .w_full()
+            .fill(c.layer_01)
+            .border_sides([1.0, 0.0, 0.0, 0.0], c.border_weak)
+            .child(row().w_full().px(12.0).pt(4.0).child(seek))
+            .child(controls.child(play).child(next).child(lyrics).child(queue));
+    }
+
+    let mut now = row().gap(12.0).center_y().w(if width == Width::Wide { 320.0 } else { 240.0 }).shrink();
+    now = now.child(now_playing(s, k, 56.0));
+    if snap.track.is_some() {
+        if width == Width::Wide {
+            let disliked = snap.track.as_ref().is_some_and(|t| t.like == LikeStatus::Dislike);
+            now = now.child(icon_button(
+                k,
+                "dislike",
+                if disliked { &icons::DISLIKE_ON } else { &icons::DISLIKE },
+                18.0,
+                "Dislike",
+                disliked,
+                |s: &mut App| s.send(Command::ToggleDislike),
+            ));
+        }
+        now = now.child(like);
+    }
+
+    let repeat_icon = if snap.repeat == RepeatMode::One { &icons::REPEAT_ONE } else { &icons::REPEAT };
     let transport = row()
         .gap(10.0)
         .center()
@@ -193,7 +206,7 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
         }))
         .child(icon_button(k, "prev", &icons::PREV, 20.0, "Previous", false, |s: &mut App| s.send(Command::Previous)))
         .child(play)
-        .child(icon_button(k, "next", &icons::NEXT, 20.0, "Next", false, |s: &mut App| s.send(Command::Next)))
+        .child(next)
         .child(icon_button(
             k,
             "repeat",
@@ -203,7 +216,6 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
             snap.repeat != RepeatMode::None,
             |s: &mut App| s.send(Command::CycleRepeat),
         ));
-    let seek = seek_bar(k, pos, dur, track_w);
     let middle = col().grow(1.0).shrink().max_w(640.0).gap(4.0).items_center().child(transport).child(
         row()
             .w_full()
@@ -213,22 +225,18 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
             .child(seek)
             .child(text(fmt_time(dur)).font(k.ty.small.features("'tnum' 1")).color(c.text_muted)),
     );
-    let vol = if snap.muted { 0.0 } else { snap.volume };
-    let right = row()
-        .w(320.0)
-        .gap(4.0)
-        .center_y()
-        .justify_end()
-        .child(icon_button(
-            k,
-            "mute",
-            if snap.muted || snap.volume == 0.0 { &icons::MUTED } else { &icons::VOLUME },
-            18.0,
-            "Mute",
-            false,
-            |s: &mut App| s.send(Command::ToggleMute),
-        ))
-        .child(
+    let mut right = row().gap(4.0).center_y().justify_end().child(icon_button(
+        k,
+        "mute",
+        if snap.muted || snap.volume == 0.0 { &icons::MUTED } else { &icons::VOLUME },
+        18.0,
+        "Mute",
+        false,
+        |s: &mut App| s.send(Command::ToggleMute),
+    ));
+    if width == Width::Wide {
+        let vol = if snap.muted { 0.0 } else { snap.volume };
+        right = right.w(320.0).child(
             Slider::new("volume", vol)
                 .label("Volume")
                 .hide_label()
@@ -240,25 +248,8 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
                     s.send(Command::SetVolume(v));
                 })
                 .build(k),
-        )
-        .child(icon_button(
-            k,
-            "lyrics",
-            &icons::LYRICS,
-            18.0,
-            "Lyrics",
-            s.side == Side::Lyrics && s.inspector.is_open(),
-            |s: &mut App| toggle_side(s, Side::Lyrics),
-        ))
-        .child(icon_button(
-            k,
-            "queue",
-            &icons::QUEUE,
-            18.0,
-            "Queue",
-            s.side == Side::Queue && s.inspector.is_open(),
-            |s: &mut App| toggle_side(s, Side::Queue),
-        ));
+        );
+    }
     row()
         .key("player-bar")
         .w_full()
@@ -270,34 +261,98 @@ pub fn player_bar(s: &App, k: &Kit, track_w: Option<f32>) -> El {
         .border_sides([1.0, 0.0, 0.0, 0.0], c.border_weak)
         .child(now)
         .child(el().grow(1.0).center().child(middle))
-        .child(right)
+        .child(right.child(lyrics).child(queue))
 }
 
-fn toggle_side(s: &mut App, side: Side) {
-    if s.inspector.is_open() && s.side == side {
-        s.inspector.toggle();
-    } else {
-        s.side = side;
-        if !s.inspector.is_open() {
-            s.inspector.toggle();
-        }
-        if side == Side::Lyrics {
-            s.ensure_lyrics();
-        }
-    }
-}
-
-pub fn side_pane(s: &App, k: &Kit, layer: &mut Vec<El>) -> El {
+/// The art, title and artist of what's playing.
+fn now_playing(s: &App, k: &Kit, art_size: f32) -> El {
     let c = &k.c;
-    let tabs = row()
+    let Some(t) = &s.snap.track else {
+        return row().grow(1.0).shrink().child(text("Nothing playing").font(k.ty.ui).color(c.text_faint).truncate());
+    };
+    let art = artwork(s, &t.thumbnails, &t.id, art_size, 6.0);
+    let playing = s.snap.status == PlaybackStatus::Playing;
+    let art = if s.visualizer && playing { visualizer(s, k, art, art_size) } else { art };
+    let album = t.album.clone();
+    let artist = t.artists.first().and_then(|a| a.id.clone());
+    row().gap(12.0).center_y().grow(1.0).shrink().child(art).child(
+        col()
+            .gap(3.0)
+            .grow(1.0)
+            .shrink()
+            .child(text(t.title.clone()).font(k.ty.ui_medium).color(c.text_base).truncate().on_press(
+                move |s: &mut App| {
+                    if let Some(a) = &album {
+                        s.go(Route::Album(a.id.clone()))
+                    }
+                },
+            ))
+            .child(text(sub_line(t)).font(k.ty.small).color(c.text_muted).truncate().on_press(move |s: &mut App| {
+                if let Some(a) = &artist {
+                    s.go(Route::Artist(a.clone()))
+                }
+            })),
+    )
+}
+
+/// Bottom tabs, in place of the sidebar on a phone.
+pub fn tab_bar(s: &App, k: &Kit) -> El {
+    let c = &k.c;
+    let tabs: [(&str, &'static rune::Icon, Route); 5] = [
+        ("Home", &icons::HOME, Route::Home),
+        ("Explore", &icons::EXPLORE, Route::Explore),
+        ("Library", &icons::LIBRARY, Route::Library),
+        ("Plugins", &icons::PLUGINS, Route::Plugins),
+        ("Settings", &icons::SETTINGS, Route::Settings),
+    ];
+    let mut bar =
+        row().key("tab-bar").w_full().h(56.0).fill(c.layer_01).border_sides([1.0, 0.0, 0.0, 0.0], c.border_weak);
+    for (label, i, r) in tabs {
+        let on = s.nav.current == r && !s.cover;
+        let color = if on { c.text_accent } else { c.text_muted };
+        bar = bar.child(
+            col()
+                .key(format!("tab-{}", label.to_lowercase()))
+                .grow(1.0)
+                .h_full()
+                .gap(3.0)
+                .center()
+                .role("tab")
+                .label(label.to_owned())
+                .focusable(true)
+                .child(icon(i, 20.0).color(color))
+                .child(text(label.to_owned()).font(k.ty.small).color(color))
+                .on_press(move |s: &mut App| s.go(r.clone())),
+        );
+    }
+    bar
+}
+
+/// The queue and lyrics; `covering` adds a close button.
+pub fn side_pane(s: &App, k: &Kit, layer: &mut Vec<El>, covering: bool) -> El {
+    let c = &k.c;
+    let mut tabs = row()
+        .w_full()
         .gap(4.0)
         .px(12.0)
         .pt(12.0)
+        .center_y()
         .child(tab(k, "tab-queue", "Up next", s.side == Side::Queue, |s: &mut App| s.side = Side::Queue))
         .child(tab(k, "tab-lyrics", "Lyrics", s.side == Side::Lyrics, |s: &mut App| {
             s.side = Side::Lyrics;
             s.ensure_lyrics();
         }));
+    if covering {
+        tabs = tabs.child(el().grow(1.0)).child(icon_button(
+            k,
+            "side-close",
+            &icons::CLOSE,
+            14.0,
+            "Close",
+            false,
+            |s: &mut App| s.cover = false,
+        ));
+    }
     let body = match s.side {
         Side::Queue => queue(s, k),
         Side::Lyrics => col().key("dank-lyrics").w_full().grow(1.0).min_h(0.0).child(crate::lyrics::view(s, k, layer)),
@@ -372,15 +427,15 @@ fn queue(s: &App, k: &Kit) -> El {
 }
 
 /// Pear's visualizer: spectrum bars rising behind the cover art.
-fn visualizer(s: &App, k: &Kit, art: El) -> El {
+fn visualizer(s: &App, k: &Kit, art: El, size: f32) -> El {
     let bands = s.sv.extras.host.as_ref().and_then(|h| h.audio.as_ref()).map(|a| a.spectrum(14)).unwrap_or_default();
     let mut bars =
-        row().key("viz").absolute(0.0, 0.0).size(56.0, 56.0).gap(1.0).items_end().radius(6.0).clip_rounded(6.0);
+        row().key("viz").absolute(0.0, 0.0).size(size, size).gap(1.0).items_end().radius(6.0).clip_rounded(6.0);
     for (i, v) in bands.iter().enumerate() {
-        let h = (v.powf(0.6) * 56.0).clamp(2.0, 56.0);
+        let h = (v.powf(0.6) * size).clamp(2.0, size);
         bars = bars.child(el().key(format!("viz-{i}")).w(3.0).h(h).radius(1.5).fill(k.c.text_accent.alpha(0.85)));
     }
-    el().size(56.0, 56.0).child(art.layer_opacity(0.55)).child(bars)
+    el().size(size, size).child(art.layer_opacity(0.55)).child(bars)
 }
 
 /// The seek bar: a flat track, the played part in the accent, and a round thumb that shows

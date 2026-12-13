@@ -66,7 +66,7 @@ fn poll(s: &mut App, _t: f64, tx: &mut Tx) -> bool {
         changed = true;
         if let PlayerEvent::TrackChanged(Some(_)) = e
             && s.side == state::Side::Lyrics
-            && s.inspector.is_open()
+            && s.side_shown()
         {
             // fetched below once the snapshot is fresh
         }
@@ -209,6 +209,7 @@ fn scene_lyrics(s: &mut App) {
     scene_playing(s);
     s.side = state::Side::Lyrics;
     s.inspector.set_open(true);
+    s.cover = true;
 }
 
 /// A video id from an id, a watch URL or a youtu.be link.
@@ -371,7 +372,7 @@ fn launch(demo: bool) -> Launch {
             }),
             ("plugins", |s| s.nav.go(route::Route::Plugins)),
         ],
-        min_size: Some((900.0, 560.0)),
+        min_size: Some((360.0, 560.0)),
         ..AppSpec::new("Prune", (1280.0, 820.0), state::init, views::view)
     })
     .chrome(chrome);

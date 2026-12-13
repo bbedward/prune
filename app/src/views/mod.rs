@@ -38,6 +38,31 @@ pub fn now_color(s: &App) -> Option<rune::Color> {
     rune_core::color::hex(&format!("#{:02x}{:02x}{:02x}", (r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8))
 }
 
+/// The window's width class.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Width {
+    /// A phone: bottom tabs, mini player.
+    Compact,
+    /// A small window: a slimmer player bar.
+    Medium,
+    Wide,
+}
+
+impl Width {
+    pub fn of(w: f32) -> Width {
+        if w < 640.0 {
+            Width::Compact
+        } else if w < 1040.0 {
+            Width::Medium
+        } else {
+            Width::Wide
+        }
+    }
+}
+
+/// The narrowest the page gets beside the queue/lyrics pane.
+const MAIN_MIN: f32 = 520.0;
+
 pub fn plugin_on(s: &App, id: &str) -> bool {
     s.sv.extras.plugins.as_ref().is_some_and(|r| r.lock().is_enabled(id))
 }
@@ -73,31 +98,77 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
     k.motion.hover = Some((rune::Anim::INSTANT, rune::Anim::INSTANT));
     let k = k;
     let c = &k.c;
+    let (win_w, _) = cx.window_size();
+    let width = Width::of(win_w);
+    let compact = width == Width::Compact;
+    s.width.set(width);
+    let sidebar_w = if compact { 0.0 } else { s.sidebar.shown_width() };
+    let narrow = compact || win_w - sidebar_w - s.inspector.width() < MAIN_MIN;
+    s.narrow.set(narrow);
+    // Without room beside the page, the pane covers it on a phone and floats over it otherwise.
+    let covering = compact && s.cover;
+    let floating = narrow && !compact && s.cover;
     let mut layer = Vec::new();
-    let main = col()
-        .key("main-scroll")
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(pages::page(s, &k));
-    if let Some(sugg) = chrome::suggestions(s, &k) {
+    let main = if covering {
+        chrome::side_pane(s, &k, &mut layer, true)
+    } else {
+        col()
+            .key("main-scroll")
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .scroll(rune::ScrollSpec { stick_bottom: false })
+            .child(pages::page(s, &k))
+    };
+    if floating && let Some([_, _, main_w, main_h]) = cx.layout("main-scroll") {
+        let pane = el()
+            .key("side-float")
+            .w(s.inspector.width().min(main_w))
+            .h(main_h)
+            .radius(12.0)
+            .clip_rounded(12.0)
+            .fill(c.bg_base)
+            .padding(1.0)
+            .border(1.0, c.border_base)
+            .child(chrome::side_pane(s, &k, &mut layer, true));
+        layer.push(k.elevate(pane, &k.elevation.floating).anchored(
+            "toolbar",
+            rune::Side::Bottom,
+            rune::Align::End,
+            0.0,
+        ));
+    }
+    if let Some(sugg) = chrome::suggestions(s, &k, cx.layout_size("search").map(|[w, _]| w)) {
         layer.push(sugg.anchored("search", rune::Side::Bottom, rune::Align::Start, 6.0));
     }
-    let toolbar = Toolbar::new().leading(chrome::toolbar(s, &k));
-    let split = SplitView::new(main)
-        .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, chrome::sidebar(s, &k))
-        .inspector(&s.inspector, |s: &mut App| &mut s.inspector, chrome::side_pane(s, &k, &mut layer))
+    // The search field fills the toolbar's spare width, up to 420.
+    let field_w = match (cx.layout("toolbar"), cx.layout("search")) {
+        (Some(bar), Some(field)) => (bar[0] + bar[2] - field[0] - 16.0).clamp(120.0, 420.0),
+        _ => 420.0,
+    };
+    let toolbar = Toolbar::new().leading(chrome::toolbar(s, &k, width, field_w));
+    let mut split = SplitView::new(main);
+    if compact {
+        split = split.hide_sidebar_toggle();
+    } else {
+        split = split
+            .sidebar(&s.sidebar, |s: &mut App| &mut s.sidebar, chrome::sidebar(s, &k))
+            .sidebar_toggle(SidebarToggle::new().past_lights(16.0).edge(18.0).gap(4.0).in_header());
+    }
+    if !narrow {
+        split =
+            split.inspector(&s.inspector, |s: &mut App| &mut s.inspector, chrome::side_pane(s, &k, &mut layer, false));
+    }
+    let split = split
         .toolbar(toolbar)
         .titlebar_inset(cx.titlebar_inset())
-        .frame_inset(8.0)
+        .frame_inset(if compact { 4.0 } else { 8.0 })
         .toolbar_in_panel()
         .sidebar_padding(18.0, 10.0)
-        .sidebar_toggle(SidebarToggle::new().past_lights(16.0).edge(18.0).gap(4.0).in_header())
         .pane_motion(PaneMotion::new().spring(Spring::new(0.3, 0.0)))
         .reduced_motion(cx.is_reduced_motion())
         .build(&k);
-    let mut bar = chrome::player_bar(s, &k, cx.layout_size("seek-track").map(|[w, _]| w));
+    let mut bar = chrome::player_bar(s, &k, width, cx.layout_size("seek-track").map(|[w, _]| w));
     if let Some(glow) = art_color.filter(|_| plugin_on(s, "ambient-mode")) {
         // The cover art's light spills from the player bar's left edge.
         let strength = plugin_f64(s, "ambient-mode", "strength").clamp(0.0, 1.0) as f32;
@@ -114,6 +185,7 @@ pub fn view(s: &App, cx: &mut Cx<App>) -> El {
         .hover_motion_within(rune::Anim::INSTANT, rune::Anim::INSTANT)
         .child(el().w_full().grow(1.0).min_h(0.0).child(split))
         .child(bar);
+    let root = if compact { root.child(chrome::tab_bar(s, &k)) } else { root };
     if let Some((msg, at)) = &s.toast
         && at.elapsed() < Duration::from_secs(3)
     {

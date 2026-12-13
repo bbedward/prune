@@ -191,7 +191,7 @@ pub fn plugins_page(s: &App, k: &Kit) -> El {
                         .max_w(380.0),
                 };
                 let label = if matches!(spec.kind, SettingKind::Action) { "" } else { spec.label };
-                fields = fields.child(setting_row(k, &format!("{id}-{key}"), label, spec.help, control));
+                fields = fields.child(setting_row(s, k, &format!("{id}-{key}"), label, spec.help, control));
             }
             card = card.child(fields);
         }

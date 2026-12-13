@@ -43,22 +43,8 @@ pub fn items() -> Vec<MenuItem<App>> {
         item("Go", "Back", |s, _| s.back(), Some("cmd+[")),
         item("Go", "Forward", |s, _| s.forward(), Some("cmd+]")),
         item("Go", "Search", |s, _| s.search.focused = true, Some("cmd+f")),
-        item("View", "Up Next", |s, _| show_side(s, Side::Queue), Some("cmd+u")),
-        item("View", "Lyrics", |s, _| show_side(s, Side::Lyrics), Some("cmd+y")),
+        item("View", "Up Next", |s, _| s.toggle_side(Side::Queue), Some("cmd+u")),
+        item("View", "Lyrics", |s, _| s.toggle_side(Side::Lyrics), Some("cmd+y")),
         item("View", "Reload", |s, _| s.reload(), None),
     ]
-}
-
-fn show_side(s: &mut App, side: Side) {
-    if s.inspector.is_open() && s.side == side {
-        s.inspector.toggle();
-        return;
-    }
-    s.side = side;
-    if !s.inspector.is_open() {
-        s.inspector.toggle();
-    }
-    if side == Side::Lyrics {
-        s.ensure_lyrics();
-    }
 }

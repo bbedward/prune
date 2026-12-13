@@ -1,5 +1,6 @@
 //! The main pane's pages.
 
+use super::Width;
 use super::common::*;
 use crate::api::{LibraryPage, SearchPage};
 use crate::inbox::Page;
@@ -32,7 +33,8 @@ pub fn page(s: &App, k: &Kit) -> El {
             },
         },
     };
-    col().key(format!("page-{route:?}")).w_full().px(32.0).pt(12.0).pb(40.0).gap(32.0).child(body)
+    let px = if s.width.get() == Width::Compact { 16.0 } else { 32.0 };
+    col().key(format!("page-{route:?}")).w_full().px(px).pt(12.0).pb(40.0).gap(32.0).child(body)
 }
 
 fn shelves_page(s: &App, k: &Kit, title: &str, shelves: &[Shelf]) -> El {
@@ -101,9 +103,11 @@ fn top_result(s: &App, k: &Kit, it: &Item) -> El {
         Item::Artist(_) => "Artist".into(),
         Item::Playlist(p) => format!("Playlist • {}", p.author.clone().unwrap_or_default()),
     };
+    let art = if s.width.get() == Width::Compact { 72.0 } else { 112.0 };
     row()
         .key("top-result")
-        .w(560.0)
+        .w_full()
+        .max_w(560.0)
         .padding(18.0)
         .gap(20.0)
         .center_y()
@@ -112,7 +116,7 @@ fn top_result(s: &App, k: &Kit, it: &Item) -> El {
         .hover_fill(c.layer_02)
         .role("button")
         .label(it.title().to_owned())
-        .child(artwork(s, it.thumbnails(), &id, 112.0, if round { 56.0 } else { 8.0 }))
+        .child(artwork(s, it.thumbnails(), &id, art, if round { art / 2.0 } else { 8.0 }))
         .child(
             col()
                 .gap(6.0)
@@ -140,12 +144,22 @@ fn header(
     for l in lines {
         info = info.child(text(l).font(k.ty.body).color(c.text_muted).wrap());
     }
-    row()
-        .w_full()
-        .gap(28.0)
-        .items_end()
-        .child(artwork(s, thumbs, id, 220.0, if round { 110.0 } else { 10.0 }))
-        .child(info.child(actions.mt(12.0)))
+    let info = info.child(actions.mt(12.0));
+    match s.width.get() {
+        // On a phone the art goes above the title.
+        Width::Compact => {
+            col().w_full().gap(20.0).child(artwork(s, thumbs, id, 180.0, if round { 90.0 } else { 10.0 })).child(info)
+        }
+        w => {
+            let art = if w == Width::Wide { 220.0 } else { 160.0 };
+            row()
+                .w_full()
+                .gap(28.0)
+                .items_end()
+                .child(artwork(s, thumbs, id, art, if round { art / 2.0 } else { 10.0 }))
+                .child(info)
+        }
+    }
 }
 
 fn play_buttons(k: &Kit, key: &str, tracks: Vec<Track>, source: QueueSource) -> El {

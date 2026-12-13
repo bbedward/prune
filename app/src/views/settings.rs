@@ -9,34 +9,28 @@ fn section(k: &Kit, title: &str, body: El) -> El {
     col().w_full().max_w(720.0).gap(12.0).child(text(title.to_owned()).font(TITLE_M).color(k.c.text_base)).child(body)
 }
 
-pub fn setting_row(k: &Kit, key: &str, title: &str, desc: &str, control: El) -> El {
+/// A setting's text with its control beside it (below on a phone).
+pub fn setting_row(s: &App, k: &Kit, key: &str, title: &str, desc: &str, control: El) -> El {
     let c = &k.c;
-    row()
-        .key(key.to_owned())
-        .w_full()
-        .py(12.0)
-        .px(16.0)
-        .radius(k.radius.md)
-        .fill(c.layer_01)
-        .border(1.0, c.border_weak)
-        .center_y()
-        .justify_between()
-        .gap(16.0)
-        .child(
-            col()
-                .gap(2.0)
-                .grow(1.0)
-                .shrink()
-                .child(text(title.to_owned()).font(k.ty.ui_medium).color(c.text_base))
-                .child(text(desc.to_owned()).font(k.ty.small).color(c.text_muted).wrap()),
-        )
-        .child(control)
+    let words = col()
+        .gap(2.0)
+        .grow(1.0)
+        .shrink()
+        .child(text(title.to_owned()).font(k.ty.ui_medium).color(c.text_base))
+        .child(text(desc.to_owned()).font(k.ty.small).color(c.text_muted).wrap());
+    let card = if s.width.get() == super::Width::Compact {
+        col().gap(10.0).child(words.w_full()).child(control)
+    } else {
+        row().center_y().justify_between().gap(16.0).child(words).child(control)
+    };
+    card.key(key.to_owned()).w_full().py(12.0).px(16.0).radius(k.radius.md).fill(c.layer_01).border(1.0, c.border_weak)
 }
 
 pub fn settings(s: &App, k: &Kit) -> El {
     let c = &k.c;
     let account = match &s.account {
         Some(a) => setting_row(
+            s,
             k,
             "acct",
             &format!("Signed in as {}", a.name),
@@ -101,6 +95,7 @@ pub fn settings(s: &App, k: &Kit) -> El {
     let toggle =
         |key: &'static str, title: &str, desc: &str, on: bool, f: fn(&mut prune_player::PlayerOptions, bool)| {
             setting_row(
+                s,
                 k,
                 key,
                 title,
@@ -121,6 +116,7 @@ pub fn settings(s: &App, k: &Kit) -> El {
             |o, v| o.autoplay_radio = v,
         ))
         .child(setting_row(
+            s,
             k,
             "opt-quality",
             "Audio quality",
@@ -158,6 +154,7 @@ pub fn settings(s: &App, k: &Kit) -> El {
             },
         ))
         .child(setting_row(
+            s,
             k,
             "opt-more",
             "More playback options",

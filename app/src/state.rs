@@ -8,6 +8,7 @@ use crossbeam_channel::Receiver;
 use prune_core::{Command, Hub, Lyrics, PlayerEvent, PlayerSnapshot, Settings, Track};
 use rune::TextEdit;
 use rune_kit::shell::PaneState;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
@@ -56,6 +57,12 @@ pub struct App {
     pub side: Side,
     pub sidebar: PaneState,
     pub inspector: PaneState,
+    /// The window's width class, set by the view.
+    pub width: Cell<crate::views::Width>,
+    /// No room for the queue/lyrics pane beside the page. Set by the view.
+    pub narrow: Cell<bool>,
+    /// The pane is open over the page in a narrow window.
+    pub cover: bool,
     pub lyrics: HashMap<Arc<str>, Load<Option<Lyrics>>>,
     /// While the seek slider is dragged: where it is, in seconds.
     pub scrub: Option<f64>,
@@ -94,6 +101,9 @@ pub fn init() -> App {
         side: Side::Queue,
         sidebar: PaneState::new(232.0).range(180.0, 360.0),
         inspector: PaneState::new(340.0).range(280.0, 520.0),
+        width: Cell::new(crate::views::Width::Wide),
+        narrow: Cell::new(false),
+        cover: false,
         lyrics: HashMap::new(),
         scrub: None,
         toast: None,
@@ -117,18 +127,44 @@ impl App {
     }
 
     pub fn go(&mut self, r: Route) {
+        self.uncover();
         self.nav.go(r);
         self.ensure_loaded();
     }
 
     pub fn back(&mut self) {
+        self.uncover();
         self.nav.back();
         self.ensure_loaded();
     }
 
     pub fn forward(&mut self) {
+        self.uncover();
         self.nav.forward();
         self.ensure_loaded();
+    }
+
+    fn uncover(&mut self) {
+        self.cover = false;
+    }
+
+    /// Whether the queue/lyrics pane shows.
+    pub fn side_shown(&self) -> bool {
+        if self.narrow.get() { self.cover } else { self.inspector.is_open() }
+    }
+
+    /// Shows `side`, or hides the pane if it already shows it.
+    pub fn toggle_side(&mut self, side: Side) {
+        let show = !(self.side_shown() && self.side == side);
+        self.side = side;
+        if self.narrow.get() {
+            self.cover = show;
+        } else {
+            self.inspector.set_open(show);
+        }
+        if show && side == Side::Lyrics {
+            self.ensure_lyrics();
+        }
     }
 
     pub fn reload(&mut self) {
