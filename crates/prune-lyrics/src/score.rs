@@ -1,14 +1,16 @@
 //! Ranking several providers' answers: plausible length first, then timing, then agreement
-//! between timelines, then words timed to their ends, then provider order. Ported from
-//! `score.go`.
+//! with YouTube Music's timing for the video playing, then agreement between timelines, then
+//! words timed to their ends, then provider order. Ported from `score.go`.
 
-use crate::types::{Line, Lyrics, LyricsResult, Problem, Request, Seconds, milliseconds, searchable};
+use crate::types::{Line, Lyrics, LyricsResult, Problem, Provider, Request, Seconds, milliseconds, searchable};
 
 const END_SLACK: Seconds = 3.0;
 // Catalogs round lengths to whole seconds, so short tracks need the floor.
 const MIN_LENGTH_SLACK: Seconds = 2.0;
 const MIN_AGREE_BAND: Seconds = 0.25;
 const MIN_AGREE_LINES: usize = 3;
+// YouTube Music's lines may start a little before the voice; further off, lyrics were timed to another master.
+const REFERENCE_SLACK: Seconds = 0.5;
 const LENGTH_SHARE: f64 = 0.01;
 // Gaps within one band count as agreement, so provider order decides between them.
 const AGREE_BAND_SHARE: f64 = 0.001;
@@ -24,10 +26,12 @@ struct Candidate<'a> {
     timed: bool,
     word_ends: bool,
     nearest: Seconds,
+    in_step: bool,
 }
 
-/// Prefers lyrics whose reported length matches the track, then the ones whose timing sits
-/// closest to another provider's. Among those that agree, words timed to their ends win, then
+/// Prefers lyrics whose reported length matches the track, then the ones in step with YouTube
+/// Music's lyrics for the video playing, which are timed to its audio, then the ones whose timing
+/// sits closest to another provider's. Among those that agree, words timed to their ends win, then
 /// provider order. `responses` is
 /// indexed by priority; `None` or not-found entries are skipped.
 pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option<LyricsResult> {
@@ -44,10 +48,17 @@ pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option
             plausible: problem_with(req, &result.lyrics).is_none(),
             verified: req.seconds() > 0 && result.lyrics.duration_ms > 0,
             nearest: f64::INFINITY,
+            in_step: true,
         });
     }
     if candidates.is_empty() {
         return None;
+    }
+    if let Some(reference) = reference(req, &candidates) {
+        for i in 0..candidates.len() {
+            let gap = median_gap(&candidates[i].cues, &candidates[reference].cues);
+            candidates[i].in_step = gap.is_none_or(|gap| gap <= REFERENCE_SLACK);
+        }
     }
     for i in 0..candidates.len() {
         for j in i + 1..candidates.len() {
@@ -69,6 +80,14 @@ pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option
     Some(candidates[best].result.clone())
 }
 
+/// YouTube Music's lyrics when they are for the video playing rather than a search's song.
+fn reference(req: &Request, candidates: &[Candidate<'_>]) -> Option<usize> {
+    if req.video_id.is_empty() {
+        return None;
+    }
+    candidates.iter().position(|c| c.result.source == Provider::YOUTUBE_MUSIC && c.timed && c.plausible)
+}
+
 fn outranks(a: &Candidate<'_>, b: &Candidate<'_>, band: Seconds) -> bool {
     if a.plausible != b.plausible {
         return a.plausible;
@@ -78,6 +97,9 @@ fn outranks(a: &Candidate<'_>, b: &Candidate<'_>, band: Seconds) -> bool {
     }
     if a.verified != b.verified {
         return a.verified;
+    }
+    if a.in_step != b.in_step {
+        return a.in_step;
     }
     let (band_a, band_b) = ((a.nearest / band).floor(), (b.nearest / band).floor());
     if band_a != band_b {
@@ -335,31 +357,59 @@ mod tests {
             ),
         ];
         for (name, seconds, answers, want) in cases {
-            let client = isolate();
-            client.set_sync_grace(Duration::from_secs(60));
-            let answers: Arc<HashMap<Provider, Lyrics>> = Arc::new(answers.into_iter().collect());
-            stub(
-                &client,
-                Arc::new(move |provider, _| {
-                    let answer = answers.get(&provider).cloned();
-                    Box::pin(async move { answer.ok_or(crate::Error::NotFound) })
-                }),
-            );
-            let seconds = if seconds == 0 { 120 } else { seconds };
-            let req = Request {
-                artist: "DragonForce".into(),
-                title: "Fury of the Storm".into(),
-                duration: Duration::from_secs(seconds as u64),
-                providers: Some(vec![
-                    Provider::KUGOU,
-                    Provider::BETTER_LYRICS,
-                    Provider::LRCLIB,
-                    Provider::YOUTUBE_MUSIC,
-                ]),
-                ..Default::default()
-            };
-            let result = client.lookup(&req).await.unwrap();
-            assert_eq!(result.source, want, "{name}");
+            assert_eq!(picked(seconds, answers, "").await, want, "{name}");
         }
+    }
+
+    #[tokio::test]
+    async fn pick_keeps_to_youtube_music_timing_for_the_video_playing() {
+        let even = [50.0, 55.0, 60.0, 65.0, 70.0];
+        type Case = (&'static str, Vec<(Provider, Lyrics)>, Provider);
+        let cases: Vec<Case> = vec![
+            (
+                "word sync timed to another master loses",
+                vec![
+                    (Provider::KUGOU, word_ends(timeline(1.4, true, &even))),
+                    (Provider::LRCLIB, timeline(0.8, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.0, false, &even)),
+                ],
+                Provider::YOUTUBE_MUSIC,
+            ),
+            (
+                "word sync in step wins",
+                vec![
+                    (Provider::KUGOU, word_ends(timeline(0.3, true, &even))),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.0, false, &even)),
+                ],
+                Provider::KUGOU,
+            ),
+        ];
+        for (name, answers, want) in cases {
+            assert_eq!(picked(0, answers.clone(), "IL_LiGCV82g").await, want, "{name}");
+            assert_eq!(picked(0, answers, "").await, Provider::KUGOU, "{name}, searched");
+        }
+    }
+
+    async fn picked(seconds: i64, answers: Vec<(Provider, Lyrics)>, video_id: &str) -> Provider {
+        let client = isolate();
+        client.set_sync_grace(Duration::from_secs(60));
+        let answers: Arc<HashMap<Provider, Lyrics>> = Arc::new(answers.into_iter().collect());
+        stub(
+            &client,
+            Arc::new(move |provider, _| {
+                let answer = answers.get(&provider).cloned();
+                Box::pin(async move { answer.ok_or(crate::Error::NotFound) })
+            }),
+        );
+        let seconds = if seconds == 0 { 120 } else { seconds };
+        let req = Request {
+            artist: "DragonForce".into(),
+            title: "Fury of the Storm".into(),
+            duration: Duration::from_secs(seconds as u64),
+            video_id: video_id.into(),
+            providers: Some(vec![Provider::KUGOU, Provider::BETTER_LYRICS, Provider::LRCLIB, Provider::YOUTUBE_MUSIC]),
+            ..Default::default()
+        };
+        client.lookup(&req).await.unwrap().source
     }
 }
