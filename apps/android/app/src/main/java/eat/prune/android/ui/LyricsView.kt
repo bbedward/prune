@@ -178,6 +178,9 @@ private fun LineRow(row: LyricRow.Line, lyrics: Lyrics, position: State<Double>,
     val active = lit || centred
     val scale by animateFloatAsState(if (active) 1f else INACTIVE_SCALE, tween(450), label = "scale")
     val alpha by animateFloatAsState(if (active) 1f else INACTIVE_ALPHA, tween(450), label = "alpha")
+    // The accent fades out as the rest brightens, so a line that is done never flashes white.
+    val glow = animateFloatAsState(if (active) 1f else 0f, tween(450), label = "glow")
+    val glowing by remember { derivedStateOf { glow.value > 0f } }
     val right = lyrics.voices.size > 1 && lyrics.voices.indexOf(line.voice) % 2 == 1
     val style = if (line.background) LyricsText.copy(fontSize = LyricsText.fontSize * 0.62f, lineHeight = LyricsText.lineHeight * 0.66f) else LyricsText
     val align = if (right) TextAlign.End else TextAlign.Start
@@ -194,11 +197,14 @@ private fun LineRow(row: LyricRow.Line, lyrics: Lyrics, position: State<Double>,
                 transformOrigin = TransformOrigin(if (right) 1f else 0f, 0.5f)
             },
     ) {
-        if (!active) {
-            Text(line.text, style = style, color = Palette.foreground, textAlign = align, modifier = Modifier.fillMaxWidth())
-            return@Box
-        }
-        Text(line.text, style = style, color = Palette.foreground.copy(alpha = REST_ALPHA), textAlign = align, modifier = Modifier.fillMaxWidth())
+        Text(
+            line.text,
+            style = style,
+            color = Palette.foreground,
+            textAlign = align,
+            modifier = Modifier.fillMaxWidth().graphicsLayer { this.alpha = 1f - (1f - REST_ALPHA) * glow.value },
+        )
+        if (!glowing) return@Box
         Text(
             line.text,
             style = style,
@@ -207,7 +213,10 @@ private fun LineRow(row: LyricRow.Line, lyrics: Lyrics, position: State<Double>,
             onTextLayout = { layout = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .graphicsLayer {
+                    compositingStrategy = CompositingStrategy.Offscreen
+                    this.alpha = glow.value
+                }
                 .drawWithContent {
                     drawContent()
                     val text = layout ?: return@drawWithContent

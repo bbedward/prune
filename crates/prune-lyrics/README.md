@@ -86,9 +86,12 @@ the rest get at most 2 more seconds. The answers are then ranked:
    1% / 2 s off, or a line starting more than 3 s past the end, ranks below everything else),
 2. timed over untimed,
 3. a length the provider reported over an unknown one,
-4. the timelines that agree best with another provider's (lines aligned by text, median gap,
+4. with `video_id` set, the timelines within 0.5 s of YouTube Music's (median gap), whose lyrics
+   for that video are timed to its audio; others were timed to another master,
+5. the timelines that agree best with another provider's (lines aligned by text, median gap,
    in bands of max(0.25 s, 0.1% of the track)),
-5. provider order.
+6. words timed to their ends,
+7. provider order.
 
 A synced result whose every stamp is zero counts as a miss. LyricsPlus returns those for some Apple
 tracks, and the next provider usually has real timing.
