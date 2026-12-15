@@ -343,7 +343,12 @@ jobs:
           [ -n "$ANDROID_KEYSTORE" ] || { echo "ANDROID_KEYSTORE is missing"; exit 1; }
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
           echo "$ANDROID_KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          apps/android/scripts/build-apk.sh
+          # Gradle's downloads from Maven on GitHub's runners fail now and then.
+          for attempt in 1 2 3; do
+            apps/android/scripts/build-apk.sh && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 30
+          done
 
       - uses: actions/upload-artifact@v4
         with:
