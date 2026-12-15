@@ -79,10 +79,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.util.lerp
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import eat.prune.android.core.sizedArt
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,12 +107,10 @@ import kotlinx.coroutines.launch
 
 /** The playing bar's height, its progress line included. */
 val MINI_PLAYER_HEIGHT = 62.dp
-private val MINI_ART = 44.dp
-private val MINI_ART_TOP = 10.dp
 
-/** The playing track above the tabs, the top of [PlayerPanel]. Its art is the panel's, drawn over it. */
+/** The playing track above the tabs, the top of [PlayerPanel], which draws its art and words. */
 @Composable
-private fun MiniPlayer(state: PlayerState, open: () -> Unit, modifier: Modifier) {
+private fun MiniPlayer(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, modifier: Modifier) {
     val track = state.track ?: return
     val position by rememberPosition(state)
     val duration = state.duration ?: track.duration ?: 0.0
@@ -121,10 +124,10 @@ private fun MiniPlayer(state: PlayerState, open: () -> Unit, modifier: Modifier)
             modifier = Modifier.fillMaxWidth().height(2.dp),
         )
         Row(Modifier.fillMaxWidth().height(60.dp).padding(start = Space.m, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.size(MINI_ART))
+            Spacer(Modifier.size(44.dp).spot(sheet.bar.art))
             Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
-                Text(track.artistLine, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
+                Text(track.title, style = BAR_TITLE, maxLines = 1, modifier = Modifier.fillMaxWidth().spot(sheet.bar.title).alpha(0f))
+                Text(track.artistLine, style = BAR_ARTIST, maxLines = 1, modifier = Modifier.fillMaxWidth().spot(sheet.bar.artist).alpha(0f))
             }
             PlayPause(state, Modifier.size(48.dp), iconSize = 30.dp)
             IconButton(onClick = { App.core.player(PlayerCommand.next) }, enabled = state.canNext) { Icon(Icons.Rounded.SkipNext, "Next", modifier = Modifier.size(28.dp)) }
@@ -161,10 +164,10 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
     val shown by derivedStateOf { closed < 1f }
     /** How far the panel's top travels, in px: from the playing bar to the top of the screen. */
     var height = 0f
-    /** The panel, and the spot in Now Playing the art grows into while the art (not the lyrics) shows. */
+    /** The panel, and where the art and the words are in the playing bar and in Now Playing. */
     internal var panel: LayoutCoordinates? = null
-    internal var artSpot by mutableStateOf<LayoutCoordinates?>(null)
-    internal var artSize by mutableStateOf(IntSize.Zero)
+    internal val bar = Spots()
+    internal val full = Spots()
     private var target = false
     private var settling: Job? = null
 
@@ -198,6 +201,87 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
     }
 }
 
+/** Where an element of the playing bar or of Now Playing is laid out, for [PlayerPanel] to draw it there. */
+@Stable
+internal class Spot {
+    var at by mutableStateOf<LayoutCoordinates?>(null)
+    var size by mutableStateOf(IntSize.Zero)
+    val live: LayoutCoordinates? get() = at?.takeIf { it.isAttached && size.width > 0 }
+}
+
+internal class Spots {
+    val art = Spot()
+    val title = Spot()
+    val artist = Spot()
+}
+
+private fun Modifier.spot(spot: Spot) = onGloballyPositioned {
+    spot.at = it
+    spot.size = it.size
+}
+
+private val BAR_TITLE @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+private val BAR_ARTIST @Composable get() = MaterialTheme.typography.bodyMedium
+private val FULL_TITLE @Composable get() = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+private val FULL_ARTIST @Composable get() = MaterialTheme.typography.bodyLarge
+
+/**
+ * Draws this where `bar` is in the playing bar and moves it to where `full` is in Now Playing as the
+ * panel opens, growing from `ratio` of its full size (from the spots' widths when null). Text is laid
+ * out wide enough at each end to cut off where the placeholder does. Without a `full` spot (the
+ * lyrics instead of the art) it stays and fades with the bar. `words` leave the art's side early on and
+ * keep below the art as it grows, moved together with the title.
+ */
+private fun Modifier.morph(sheet: NowPlayingSheet, bar: Spot, full: Spot, ratio: Float?, square: Boolean, corners: Pair<Dp, Dp>? = null, words: Boolean = false) =
+    layout { measurable, _ ->
+        val from = bar.live
+        val to = full.live?.takeIf { sheet.shown }
+        val panel = sheet.panel?.takeIf { it.isAttached }
+        val opened = if (to != null) 1f - sheet.closed else 0f
+        val fromWidth = bar.size.width.toFloat()
+        val scaleAtBar = ratio ?: if (to != null) fromWidth / full.size.width else 1f
+        val width = lerp(fromWidth / scaleAtBar, full.size.width.toFloat(), opened).roundToInt().coerceAtLeast(1)
+        val placeable = measurable.measure(if (square) Constraints.fixed(width, width) else Constraints(minWidth = width, maxWidth = width))
+        layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) {
+                val start = if (from != null && panel != null) panel.localPositionOf(from, Offset.Zero) else Offset.Zero
+                val end = if (to != null && panel != null) panel.localPositionOf(to, Offset.Zero) else start
+                val scale = lerp(scaleAtBar, 1f, opened)
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+                translationX = lerp(start.x, end.x, opened)
+                translationY = lerp(start.y, end.y, opened) + if (words && panel != null) below(panel, sheet, opened) else 0f
+                alpha = when {
+                    from == null -> 0f
+                    to == null -> (1f - (1f - sheet.closed) * 4f).coerceIn(0f, 1f)
+                    else -> 1f
+                }
+                if (corners != null) {
+                    shape = RoundedCornerShape(lerp(corners.first.toPx(), corners.second.toPx(), opened) / scale)
+                    clip = true
+                }
+            }
+        }
+    }
+
+/**
+ * How much further down than their straight paths the words go at `opened` to keep the title below the
+ * growing art. They leave the bar art's side over the first sixth of the way.
+ */
+private fun below(panel: LayoutCoordinates, sheet: NowPlayingSheet, opened: Float): Float {
+    val barArt = sheet.bar.art.live ?: return 0f
+    val fullArt = sheet.full.art.live ?: return 0f
+    val barTitle = sheet.bar.title.live ?: return 0f
+    val fullTitle = sheet.full.title.live ?: return 0f
+    fun y(of: LayoutCoordinates) = panel.localPositionOf(of, Offset.Zero).y
+    val artBottom = lerp(y(barArt) + barArt.size.height, y(fullArt) + fullArt.size.height, opened)
+    // From just under the bar's art to as far as the title ends up below the big art.
+    val gap = lerp(barArt.size.height * 0.15f, y(fullTitle) - (y(fullArt) + fullArt.size.height), opened)
+    val leave = (opened / 0.16f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+    return leave * (artBottom + gap - lerp(y(barTitle), y(fullTitle), opened)).coerceAtLeast(0f)
+}
+
 /**
  * The playing bar that grows into Now Playing under the finger and shrinks back: its top follows the
  * finger, the bar's art grows into the big art, and the bar fades as the full player fades in.
@@ -205,8 +289,10 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
 @Composable
 fun PlayerPanel(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, close: () -> Unit, release: (Float) -> Unit) {
     val track = state.track ?: return
-    val art = state.artUrl ?: track.thumbnails.art(544)
-    val density = LocalDensity.current
+    // Loaded at the size it is shown open, so it stays sharp; the bar shows it scaled down.
+    val pixels = LocalWindowInfo.current.containerSize.width.coerceIn(544, 1200)
+    val small = state.artUrl ?: track.thumbnails.art(544)
+    val art = state.artUrl?.let { sizedArt(it, pixels) } ?: track.thumbnails.art(pixels)
     val bar = Palette.raised
     val screen = Palette.background
     Box(
@@ -217,33 +303,31 @@ fun PlayerPanel(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, cl
             .onPlaced { sheet.panel = it }
             .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) }),
     ) {
-        MiniPlayer(state, open, Modifier.graphicsLayer { alpha = ((sheet.closed - 0.75f) / 0.25f).coerceIn(0f, 1f) })
+        MiniPlayer(state, sheet, open, Modifier.graphicsLayer { alpha = ((sheet.closed - 0.75f) / 0.25f).coerceIn(0f, 1f) })
         if (sheet.shown) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((0.7f - sheet.closed) / 0.7f).coerceIn(0f, 1f) }) {
                 NowPlaying(state, sheet, onClose = close)
             }
         }
-        val spot = sheet.artSpot?.takeIf { sheet.shown && it.isAttached }
-        val side = if (spot != null && sheet.artSize.width > 0) with(density) { sheet.artSize.width.toDp() } else MINI_ART
+        val titleStyle = FULL_TITLE
+        val artistStyle = FULL_ARTIST
+        val titleRatio = BAR_TITLE.fontSize.value / titleStyle.fontSize.value
+        val artistRatio = BAR_ARTIST.fontSize.value / artistStyle.fontSize.value
+        Text(track.title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.morph(sheet, sheet.bar.title, sheet.full.title, titleRatio, square = false, words = true))
+        Text(
+            track.artistLine,
+            style = artistStyle,
+            color = Palette.muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.morph(sheet, sheet.bar.artist, sheet.full.artist, artistRatio, square = false, words = true),
+        )
         Artwork(
             art,
-            Modifier.size(side).graphicsLayer {
-                val opened = 1f - sheet.closed
-                val small = MINI_ART.toPx()
-                val from = Offset(Space.m.toPx(), MINI_ART_TOP.toPx())
-                val to = sheet.panel?.takeIf { spot != null && it.isAttached }?.localPositionOf(spot!!, Offset.Zero) ?: from
-                val scale = if (spot == null) 1f else lerp(small / size.width, 1f, opened)
-                transformOrigin = TransformOrigin(0f, 0f)
-                scaleX = scale
-                scaleY = scale
-                translationX = lerp(from.x, to.x, opened)
-                translationY = lerp(from.y, to.y, opened)
-                // A spot-less panel shows the lyrics: the bar's art fades with the bar.
-                alpha = if (spot == null) (1f - opened * 4f).coerceIn(0f, 1f) else 1f
-                shape = RoundedCornerShape(lerp(4.dp.toPx(), 12.dp.toPx(), opened) / scale)
-                clip = true
-            },
+            Modifier.morph(sheet, sheet.bar.art, sheet.full.art, ratio = null, square = true, corners = 4.dp to 12.dp),
             RectangleShape,
+            pixels = pixels,
+            orElse = small,
         )
     }
 }
@@ -294,21 +378,16 @@ private fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -
                 } else {
                     Box(Modifier.fillMaxSize().padding(horizontal = Space.xl), contentAlignment = Alignment.Center) {
                         // The panel draws the art here, so it can grow from the playing bar's.
-                        Box(
-                            Modifier.fillMaxWidth().aspectRatio(1f).onGloballyPositioned {
-                                sheet.artSpot = it
-                                sheet.artSize = it.size
-                            },
-                        )
-                        DisposableEffect(Unit) { onDispose { sheet.artSpot = null } }
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).spot(sheet.full.art))
                     }
                 }
             }
             Column(Modifier.padding(horizontal = Space.xl)) {
                 Row(Modifier.fillMaxWidth().padding(top = Space.l), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(track.title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(track.artistLine, color = Palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The panel draws the words here, so they can move from the playing bar's.
+                        Text(track.title, style = FULL_TITLE, maxLines = 1, modifier = Modifier.fillMaxWidth().spot(sheet.full.title).alpha(0f))
+                        Text(track.artistLine, style = FULL_ARTIST, maxLines = 1, modifier = Modifier.fillMaxWidth().spot(sheet.full.artist).alpha(0f))
                     }
                     IconButton(onClick = { App.core.player(PlayerCommand.toggleDislike) }) {
                         Icon(if (track.like == Like.Dislike) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown, "Dislike")

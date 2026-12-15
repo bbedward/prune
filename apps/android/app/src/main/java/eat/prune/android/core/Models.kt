@@ -11,10 +11,22 @@ data class Thumbnail(val url: String, val width: Int)
 /** The smallest thumbnail at least `size` wide, resized to a square of `size` as YouTube Music serves them. */
 fun List<Thumbnail>.art(size: Int): String? {
     val best = filter { it.width >= size }.minByOrNull { it.width } ?: maxByOrNull { it.width } ?: return null
-    val at = best.url.lastIndexOf("=w")
-    val resizable = best.url.contains("googleusercontent.com") || best.url.contains("ggpht.com")
-    if (at < 0 || !resizable) return best.url
-    return "${best.url.substring(0, at)}=w$size-h$size-l90-rj"
+    return sizedArt(best.url, size)
+}
+
+private val VIDEO_THUMBNAIL = Regex("""^https://i\.ytimg\.com/vi(?:_webp)?/([^/]+)/""")
+
+/**
+ * `url` as a square of `size`, when it is one of YouTube Music's resizable images. A video's thumbnail
+ * can't be resized: above 480 it is the largest one YouTube keeps, which not every video has.
+ */
+fun sizedArt(url: String, size: Int): String {
+    val video = VIDEO_THUMBNAIL.find(url)
+    if (video != null) return if (size > 480) "https://i.ytimg.com/vi/${video.groupValues[1]}/maxresdefault.jpg" else url
+    val at = url.lastIndexOf("=w")
+    val resizable = url.contains("googleusercontent.com") || url.contains("ggpht.com")
+    if (at < 0 || !resizable) return url
+    return "${url.substring(0, at)}=w$size-h$size-l90-rj"
 }
 
 private fun JSON.thumbnails(): List<Thumbnail> = objects("thumbnails").map { Thumbnail(it.string("url"), it.int("width")) }
