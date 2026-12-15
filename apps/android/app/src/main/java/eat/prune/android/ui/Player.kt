@@ -70,7 +70,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.util.lerp
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,19 +100,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-/** The playing track above the tabs: a tap opens Now Playing, a swipe up pulls it open under the finger. */
+/** The playing bar's height, its progress line included. */
+val MINI_PLAYER_HEIGHT = 62.dp
+private val MINI_ART = 44.dp
+private val MINI_ART_TOP = 10.dp
+
+/** The playing track above the tabs, the top of [PlayerPanel]. Its art is the panel's, drawn over it. */
 @Composable
-fun MiniPlayer(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, release: (Float) -> Unit) {
+private fun MiniPlayer(state: PlayerState, open: () -> Unit, modifier: Modifier) {
     val track = state.track ?: return
     val position by rememberPosition(state)
     val duration = state.duration ?: track.duration ?: 0.0
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(Palette.raised)
-            .clickable(onClick = open)
-            .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) }),
-    ) {
+    Column(modifier.fillMaxWidth().height(MINI_PLAYER_HEIGHT).clickable(onClick = open)) {
         LinearProgressIndicator(
             progress = { if (duration > 0) (position / duration).toFloat() else 0f },
             color = Palette.foreground,
@@ -110,7 +121,7 @@ fun MiniPlayer(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, rel
             modifier = Modifier.fillMaxWidth().height(2.dp),
         )
         Row(Modifier.fillMaxWidth().height(60.dp).padding(start = Space.m, end = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            Artwork(state.artUrl ?: track.thumbnails.art(120), Modifier.size(44.dp), RoundedCornerShape(4.dp))
+            Spacer(Modifier.size(MINI_ART))
             Column(Modifier.weight(1f).padding(horizontal = Space.m)) {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
                 Text(track.artistLine, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.muted, style = MaterialTheme.typography.bodyMedium)
@@ -142,14 +153,18 @@ private fun PlayPause(state: PlayerState, modifier: Modifier, iconSize: androidx
 /** How fast (px/s) a swipe has to be to open or close Now Playing wherever the finger let go. */
 private const val SHEET_FLING = 1000f
 
-/** Where Now Playing is, from 0 (open) to 1 (closed). A finger moves it; letting go settles it. */
+/** Where Now Playing is, from 0 (open) to 1 (the playing bar). A finger moves it; letting go settles it. */
 @Stable
 class NowPlayingSheet(private val scope: CoroutineScope) {
     var closed by mutableFloatStateOf(1f)
         private set
     val shown by derivedStateOf { closed < 1f }
-    /** The screen's height in px: how far the sheet travels. */
+    /** How far the panel's top travels, in px: from the playing bar to the top of the screen. */
     var height = 0f
+    /** The panel, and the spot in Now Playing the art grows into while the art (not the lyrics) shows. */
+    internal var panel: LayoutCoordinates? = null
+    internal var artSpot by mutableStateOf<LayoutCoordinates?>(null)
+    internal var artSize by mutableStateOf(IntSize.Zero)
     private var target = false
     private var settling: Job? = null
 
@@ -183,10 +198,60 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
     }
 }
 
-/** The whole screen for what's playing: art or lyrics, the seek bar and every control. Pulled down, it closes. */
+/**
+ * The playing bar that grows into Now Playing under the finger and shrinks back: its top follows the
+ * finger, the bar's art grows into the big art, and the bar fades as the full player fades in.
+ */
+@Composable
+fun PlayerPanel(state: PlayerState, sheet: NowPlayingSheet, open: () -> Unit, close: () -> Unit, release: (Float) -> Unit) {
+    val track = state.track ?: return
+    val art = state.artUrl ?: track.thumbnails.art(544)
+    val density = LocalDensity.current
+    val bar = Palette.raised
+    val screen = Palette.background
+    Box(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = sheet.closed * sheet.height }
+            .drawBehind { drawRect(lerp(screen, bar, sheet.closed)) }
+            .onPlaced { sheet.panel = it }
+            .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) }),
+    ) {
+        MiniPlayer(state, open, Modifier.graphicsLayer { alpha = ((sheet.closed - 0.75f) / 0.25f).coerceIn(0f, 1f) })
+        if (sheet.shown) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((0.7f - sheet.closed) / 0.7f).coerceIn(0f, 1f) }) {
+                NowPlaying(state, sheet, onClose = close)
+            }
+        }
+        val spot = sheet.artSpot?.takeIf { sheet.shown && it.isAttached }
+        val side = if (spot != null && sheet.artSize.width > 0) with(density) { sheet.artSize.width.toDp() } else MINI_ART
+        Artwork(
+            art,
+            Modifier.size(side).graphicsLayer {
+                val opened = 1f - sheet.closed
+                val small = MINI_ART.toPx()
+                val from = Offset(Space.m.toPx(), MINI_ART_TOP.toPx())
+                val to = sheet.panel?.takeIf { spot != null && it.isAttached }?.localPositionOf(spot!!, Offset.Zero) ?: from
+                val scale = if (spot == null) 1f else lerp(small / size.width, 1f, opened)
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+                translationX = lerp(from.x, to.x, opened)
+                translationY = lerp(from.y, to.y, opened)
+                // A spot-less panel shows the lyrics: the bar's art fades with the bar.
+                alpha = if (spot == null) (1f - opened * 4f).coerceIn(0f, 1f) else 1f
+                shape = RoundedCornerShape(lerp(4.dp.toPx(), 12.dp.toPx(), opened) / scale)
+                clip = true
+            },
+            RectangleShape,
+        )
+    }
+}
+
+/** The whole screen for what's playing: art or lyrics, the seek bar and every control. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -> Unit, release: (Float) -> Unit) {
+private fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -> Unit) {
     val track = state.track ?: return
     val nav = LocalNavigator.current
     val showLyrics = nav.lyrics
@@ -199,7 +264,6 @@ fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -> Unit, 
     Box(
         Modifier
             .fillMaxSize()
-            .draggable(rememberDraggableState(sheet::drag), Orientation.Vertical, onDragStopped = { release(it) })
             .background(Palette.background)
             .clickable(interactionSource = null, indication = null) {},
     ) {
@@ -229,7 +293,14 @@ fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -> Unit, 
                     LyricsView(lyrics, track.id, position, onSeek = { App.core.player(PlayerCommand.seek(it)) }, Modifier.fillMaxSize())
                 } else {
                     Box(Modifier.fillMaxSize().padding(horizontal = Space.xl), contentAlignment = Alignment.Center) {
-                        Artwork(art, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
+                        // The panel draws the art here, so it can grow from the playing bar's.
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f).onGloballyPositioned {
+                                sheet.artSpot = it
+                                sheet.artSize = it.size
+                            },
+                        )
+                        DisposableEffect(Unit) { onDispose { sheet.artSpot = null } }
                     }
                 }
             }

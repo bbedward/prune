@@ -3,7 +3,6 @@ package eat.prune.android.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -26,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eat.prune.android.App
@@ -119,13 +120,25 @@ fun Root() {
     }
     BackHandler(enabled = nav.nowPlaying || nav.stack.size > 1) { nav.back() }
     CompositionLocalProvider(LocalNavigator provides nav) {
-        Box(Modifier.fillMaxSize().background(Palette.background).onSizeChanged { sheet.height = it.height.toFloat() }) {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).statusBarsPadding()) {
-                    val screen = nav.current
-                    pages.SaveableStateProvider(screen.key) { Page(screen) }
-                }
-                if (state.track != null) MiniPlayer(state, sheet, open = { nav.nowPlaying = true }, release = release)
+        val density = LocalDensity.current
+        var height by remember { mutableIntStateOf(0) }
+        var tabsHeight by remember { mutableIntStateOf(0) }
+        val bar = with(density) { MINI_PLAYER_HEIGHT.toPx() }
+        sheet.height = (height - tabsHeight - bar).coerceAtLeast(0f)
+        Box(Modifier.fillMaxSize().background(Palette.background).onSizeChanged { height = it.height }) {
+            val below = with(density) { tabsHeight.toDp() } + if (state.track != null) MINI_PLAYER_HEIGHT else 0.dp
+            Box(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = below)) {
+                val screen = nav.current
+                pages.SaveableStateProvider(screen.key) { Page(screen) }
+            }
+            if (state.track != null && sheet.height > 0f) PlayerPanel(state, sheet, open = { nav.nowPlaying = true }, close = { nav.nowPlaying = false }, release = release)
+            // The tabs slide away as Now Playing opens.
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { tabsHeight = it.height }
+                    .graphicsLayer { translationY = (1f - sheet.closed) * size.height },
+            ) {
                 NavigationBar(containerColor = Palette.raised, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
@@ -142,11 +155,6 @@ fun Root() {
                             ),
                         )
                     }
-                }
-            }
-            if (sheet.shown && state.track != null) {
-                Box(Modifier.fillMaxSize().graphicsLayer { translationY = sheet.closed * size.height }) {
-                    NowPlaying(state, sheet, onClose = { nav.nowPlaying = false }, release = release)
                 }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 140.dp))
