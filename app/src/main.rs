@@ -231,7 +231,7 @@ fn main() {
     rune::prewarm_gpu();
     let demo = std::env::args().any(|a| a == "--demo")
         || (std::env::var_os("PRUNE_LIVE").is_none() && std::env::args().any(|a| a == "--snap" || a == "--tree"));
-    let Launch { app, settings, player, _session, _rt } = launch(demo);
+    let Launch { app, settings, player, _session } = launch(demo);
     app.run();
     settings.flush();
     drop(player);
@@ -243,17 +243,21 @@ struct Launch {
     settings: Settings,
     player: prune_player::Player,
     _session: Option<prune_session::SessionHandle>,
-    _rt: tokio::runtime::Runtime,
 }
+
+/// The process's one runtime: `SERVICES` keeps its handle, so it outlives every `Launch`.
+static RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
 
 /// The services, the player and the app, with made-up music in `demo`.
 fn launch(demo: bool) -> Launch {
-    let rt = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(4)
-        .enable_all()
-        .thread_name("prune-io")
-        .build()
-        .expect("tokio runtime");
+    let rt = RUNTIME.get_or_init(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_all()
+            .thread_name("prune-io")
+            .build()
+            .expect("tokio runtime")
+    });
     let settings =
         if demo { Settings::in_memory() } else { Settings::load(prune_core::data_dir().join("settings.json")) };
     let hub = Hub::new();
@@ -392,5 +396,5 @@ fn launch(demo: bool) -> Launch {
     for m in menu::items() {
         app = app.menu_item(m);
     }
-    Launch { app, settings, player, _session: session, _rt: rt }
+    Launch { app, settings, player, _session: session }
 }
