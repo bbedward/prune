@@ -59,6 +59,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -206,7 +207,9 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
 internal class Spot {
     var at by mutableStateOf<LayoutCoordinates?>(null)
     var size by mutableStateOf(IntSize.Zero)
-    val live: LayoutCoordinates? get() = at?.takeIf { it.isAttached && size.width > 0 }
+    /** Gone from the screen though still laid out, as the art is while the lyrics show. */
+    var hidden by mutableStateOf(false)
+    val live: LayoutCoordinates? get() = at?.takeIf { !hidden && it.isAttached && size.width > 0 }
 }
 
 internal class Spots {
@@ -244,8 +247,10 @@ private fun Modifier.morph(sheet: NowPlayingSheet, bar: Spot, full: Spot, ratio:
         val placeable = measurable.measure(if (square) Constraints.fixed(width, width) else Constraints(minWidth = width, maxWidth = width))
         layout(placeable.width, placeable.height) {
             placeable.placeWithLayer(0, 0) {
-                val start = if (from != null && panel != null) panel.localPositionOf(from, Offset.Zero) else Offset.Zero
-                val end = if (to != null && panel != null) panel.localPositionOf(to, Offset.Zero) else start
+                // The spots may have left the screen since they were measured (Now Playing closing).
+                fun LayoutCoordinates.inPanel() = takeIf { it.isAttached && panel?.isAttached == true }?.let { panel?.localPositionOf(it, Offset.Zero) }
+                val start = from?.inPanel() ?: Offset.Zero
+                val end = to?.inPanel() ?: start
                 val scale = lerp(scaleAtBar, 1f, opened)
                 transformOrigin = TransformOrigin(0f, 0f)
                 scaleX = scale
@@ -270,6 +275,7 @@ private fun Modifier.morph(sheet: NowPlayingSheet, bar: Spot, full: Spot, ratio:
  * growing art. They leave the bar art's side over the first sixth of the way.
  */
 private fun below(panel: LayoutCoordinates, sheet: NowPlayingSheet, opened: Float): Float {
+    if (!panel.isAttached) return 0f
     val barArt = sheet.bar.art.live ?: return 0f
     val fullArt = sheet.full.art.live ?: return 0f
     val barTitle = sheet.bar.title.live ?: return 0f
@@ -345,6 +351,8 @@ private fun NowPlaying(state: PlayerState, sheet: NowPlayingSheet, onClose: () -
     val art = state.artUrl ?: track.thumbnails.art(544)
     BackHandler(onBack = onClose)
     KeepScreenOn(showLyrics && state.playing)
+    // The panel draws the art over this screen; with the lyrics up it has nowhere to go.
+    SideEffect { sheet.full.art.hidden = showLyrics }
     Box(
         Modifier
             .fillMaxSize()
