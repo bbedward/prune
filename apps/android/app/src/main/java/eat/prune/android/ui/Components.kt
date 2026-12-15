@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eat.prune.android.App
 import eat.prune.android.core.AlbumSummary
@@ -140,11 +142,27 @@ object Play {
     fun enqueue(tracks: List<Track>) = App.core.player(PlayerCommand.enqueue(tracks))
 }
 
+/**
+ * `pixels` loads the image at that size instead of the size it is laid out at, for art that grows;
+ * `orElse` is shown when `url` fails to load.
+ */
 @Composable
-fun Artwork(url: String?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp), fallback: ImageVector = Icons.Rounded.MusicNote) {
+fun Artwork(
+    url: String?,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(6.dp),
+    fallback: ImageVector = Icons.Rounded.MusicNote,
+    pixels: Int? = null,
+    orElse: String? = null,
+) {
     Box(modifier.clip(shape).background(Palette.raisedHigh), contentAlignment = Alignment.Center) {
         Icon(fallback, null, tint = Palette.faint, modifier = Modifier.size(28.dp))
-        if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (url == null) return@Box
+        var failed by remember(url) { mutableStateOf(false) }
+        val shown = if (failed && orElse != null) orElse else url
+        val context = LocalContext.current
+        val model = remember(shown, pixels) { if (pixels == null) shown else ImageRequest.Builder(context).data(shown).size(pixels).build() }
+        AsyncImage(model, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { failed = true })
     }
 }
 
