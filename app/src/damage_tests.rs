@@ -108,7 +108,8 @@ fn damage(old: &[Instance], new: &[Instance], size: (u32, u32)) -> Damage {
 }
 
 /// Plays the demo with the lyrics pane open for a few seconds of real time (the player's clock
-/// is the wall clock) and reports what each frame would redraw.
+/// is the wall clock) and reports what each frame would redraw. Each frame moves the animations on
+/// by the time that passed, as a window does, so a slow machine has the pane's fade done in time.
 #[test]
 fn lyrics_playback_redraws_only_what_moves() {
     let l = launch(true);
@@ -116,7 +117,9 @@ fn lyrics_playback_redraws_only_what_moves() {
     let mut rt = l.app.headless_runtime(SIZE, Env::new(true, 1.0));
     scene_lyrics(&mut rt.state);
     rt.invalidate();
-    let dt = 1.0 / 60.0;
+    let pace = Duration::from_secs_f64(1.0 / 60.0);
+    let mut last = Instant::now();
+    let mut dt = || std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f64();
     let started = Instant::now();
     // Until the lyrics are in and have settled, in the intro's ring. A cold machine gets them late.
     let mut ready = None;
@@ -126,11 +129,11 @@ fn lyrics_playback_redraws_only_what_moves() {
             "the demo lyrics landed: {:?}",
             rt.state.lyrics_view.status()
         );
-        rt.frame(dt);
+        rt.frame(dt());
         if ready.is_none() && rt.state.lyrics_view.status() == &prune_lyrics::ui::LyricsStatus::Ready {
             ready = Some(Instant::now());
         }
-        std::thread::sleep(Duration::from_secs_f64(dt));
+        std::thread::sleep(pace);
     }
     let landed = started.elapsed() - SETTLE;
     let mut prev = rt.instances().to_vec();
@@ -142,7 +145,7 @@ fn lyrics_playback_redraws_only_what_moves() {
     let measured = Instant::now();
     // The intro's ring fills, then the first lines sweep under it.
     while measured.elapsed() < Duration::from_secs(7) {
-        rt.frame(dt);
+        rt.frame(dt());
         let d = damage(&prev, rt.instances(), size);
         let fd = rt.frame_damage();
         if fd.commit != commits {
@@ -165,7 +168,7 @@ fn lyrics_playback_redraws_only_what_moves() {
         }
         fractions.push(f);
         prev = rt.instances().to_vec();
-        std::thread::sleep(Duration::from_secs_f64(dt));
+        std::thread::sleep(pace);
     }
     let n = fractions.len();
     let mean = fractions.iter().sum::<f64>() / n as f64;
