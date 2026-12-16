@@ -53,6 +53,7 @@ class CommandsTest {
         val commands: Map<String, Map<String, Any?>> = mapOf(
             "player" to mapOf("type" to "player", "command" to PlayerCommand.playPause),
             "home" to mapOf("type" to "home"),
+            "home_more" to mapOf("type" to "home_more", "continuation" to "4qmFsgI"),
             "explore" to mapOf("type" to "explore"),
             "library" to mapOf("type" to "library"),
             "account" to mapOf("type" to "account"),
