@@ -129,6 +129,8 @@ fn lyrics_playback_redraws_only_what_moves() {
     let mut prev = rt.instances().to_vec();
     let mut commits = rt.frame_damage().commit;
     let (mut fractions, mut whole, mut rebuilds) = (Vec::new(), HashMap::<&str, usize>::new(), 0);
+    // The frames over the limit: when they came, where the song was and what they redrew.
+    let mut large = Vec::new();
     let window = f64::from(size.0) * f64::from(size.1);
     let measured = Instant::now();
     // The intro's ring fills, then the first lines sweep under it.
@@ -150,6 +152,10 @@ fn lyrics_playback_redraws_only_what_moves() {
         if std::env::var_os("PRUNE_DAMAGE_FRAMES").is_some() {
             eprintln!("{f:.4} {d:?}");
         }
+        if f >= 0.1 && large.len() < 8 {
+            let at = rt.state.snap.clock.now();
+            large.push(format!("{:.2}s (song {at:.2}s): {:.1}% {d:?}", measured.elapsed().as_secs_f64(), f * 100.0));
+        }
         fractions.push(f);
         prev = rt.instances().to_vec();
         std::thread::sleep(Duration::from_secs_f64(dt));
@@ -169,5 +175,10 @@ fn lyrics_playback_redraws_only_what_moves() {
         p(1.0) * 100.0,
     );
     assert!(whole.is_empty(), "no frame redraws the whole window: {whole:?}");
-    assert!(p(0.95) < 0.1, "a frame redraws a tenth of the window at most (p95 {:.2}%)", p(0.95) * 100.0);
+    assert!(
+        p(0.95) < 0.1,
+        "a frame redraws a tenth of the window at most (p95 {:.2}%):\n{}",
+        p(0.95) * 100.0,
+        large.join("\n")
+    );
 }
