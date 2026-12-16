@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 const SIZE: (f32, f32) = (1280.0, 820.0);
 const RECTS: usize = 8;
 const MOST: f64 = 0.6;
+/// How long the lyrics pane gets to settle after the lyrics land, before measuring.
+const SETTLE: Duration = Duration::from_secs(1);
 
 #[derive(Debug)]
 enum Damage {
@@ -106,7 +108,8 @@ fn damage(old: &[Instance], new: &[Instance], size: (u32, u32)) -> Damage {
 }
 
 /// Plays the demo with the lyrics pane open for a few seconds of real time (the player's clock
-/// is the wall clock) and reports what each frame would redraw.
+/// is the wall clock) and reports what each frame would redraw. Each frame moves the animations on
+/// by the time that passed, as a window does, so a slow machine has the pane's fade done in time.
 #[test]
 fn lyrics_playback_redraws_only_what_moves() {
     let l = launch(true);
@@ -114,26 +117,35 @@ fn lyrics_playback_redraws_only_what_moves() {
     let mut rt = l.app.headless_runtime(SIZE, Env::new(true, 1.0));
     scene_lyrics(&mut rt.state);
     rt.invalidate();
-    let dt = 1.0 / 60.0;
+    let pace = Duration::from_secs_f64(1.0 / 60.0);
+    let mut last = Instant::now();
+    let mut dt = || std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f64();
     let started = Instant::now();
-    // Until the lyrics are in, in the intro's ring.
-    while started.elapsed() < Duration::from_secs(2) {
-        rt.frame(dt);
-        std::thread::sleep(Duration::from_secs_f64(dt));
+    // Until the lyrics are in and have settled, in the intro's ring. A cold machine gets them late.
+    let mut ready = None;
+    while ready.is_none_or(|at: Instant| at.elapsed() < SETTLE) {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the demo lyrics landed: {:?}",
+            rt.state.lyrics_view.status()
+        );
+        rt.frame(dt());
+        if ready.is_none() && rt.state.lyrics_view.status() == &prune_lyrics::ui::LyricsStatus::Ready {
+            ready = Some(Instant::now());
+        }
+        std::thread::sleep(pace);
     }
-    assert!(
-        rt.state.lyrics_view.status() == &prune_lyrics::ui::LyricsStatus::Ready,
-        "the demo lyrics landed: {:?}",
-        rt.state.lyrics_view.status()
-    );
+    let landed = started.elapsed() - SETTLE;
     let mut prev = rt.instances().to_vec();
     let mut commits = rt.frame_damage().commit;
     let (mut fractions, mut whole, mut rebuilds) = (Vec::new(), HashMap::<&str, usize>::new(), 0);
+    // The frames over the limit: when they came, where the song was and what they redrew.
+    let mut large = Vec::new();
     let window = f64::from(size.0) * f64::from(size.1);
     let measured = Instant::now();
     // The intro's ring fills, then the first lines sweep under it.
     while measured.elapsed() < Duration::from_secs(7) {
-        rt.frame(dt);
+        rt.frame(dt());
         let d = damage(&prev, rt.instances(), size);
         let fd = rt.frame_damage();
         if fd.commit != commits {
@@ -150,9 +162,13 @@ fn lyrics_playback_redraws_only_what_moves() {
         if std::env::var_os("PRUNE_DAMAGE_FRAMES").is_some() {
             eprintln!("{f:.4} {d:?}");
         }
+        if f >= 0.1 && large.len() < 8 {
+            let at = rt.state.snap.clock.now();
+            large.push(format!("{:.2}s (song {at:.2}s): {:.1}% {d:?}", measured.elapsed().as_secs_f64(), f * 100.0));
+        }
         fractions.push(f);
         prev = rt.instances().to_vec();
-        std::thread::sleep(Duration::from_secs_f64(dt));
+        std::thread::sleep(pace);
     }
     let n = fractions.len();
     let mean = fractions.iter().sum::<f64>() / n as f64;
@@ -169,5 +185,10 @@ fn lyrics_playback_redraws_only_what_moves() {
         p(1.0) * 100.0,
     );
     assert!(whole.is_empty(), "no frame redraws the whole window: {whole:?}");
-    assert!(p(0.95) < 0.1, "a frame redraws a tenth of the window at most (p95 {:.2}%)", p(0.95) * 100.0);
+    assert!(
+        p(0.95) < 0.1,
+        "a frame redraws a tenth of the window at most (p95 {:.2}%, lyrics in after {landed:.2?}):\n{}",
+        p(0.95) * 100.0,
+        large.join("\n")
+    );
 }
