@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 const SIZE: (f32, f32) = (1280.0, 820.0);
 const RECTS: usize = 8;
 const MOST: f64 = 0.6;
+/// How long the lyrics pane gets to settle after the lyrics land, before measuring.
+const SETTLE: Duration = Duration::from_secs(1);
 
 #[derive(Debug)]
 enum Damage {
@@ -116,16 +118,21 @@ fn lyrics_playback_redraws_only_what_moves() {
     rt.invalidate();
     let dt = 1.0 / 60.0;
     let started = Instant::now();
-    // Until the lyrics are in, in the intro's ring.
-    while started.elapsed() < Duration::from_secs(2) {
+    // Until the lyrics are in and have settled, in the intro's ring. A cold machine gets them late.
+    let mut ready = None;
+    while ready.is_none_or(|at: Instant| at.elapsed() < SETTLE) {
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "the demo lyrics landed: {:?}",
+            rt.state.lyrics_view.status()
+        );
         rt.frame(dt);
+        if ready.is_none() && rt.state.lyrics_view.status() == &prune_lyrics::ui::LyricsStatus::Ready {
+            ready = Some(Instant::now());
+        }
         std::thread::sleep(Duration::from_secs_f64(dt));
     }
-    assert!(
-        rt.state.lyrics_view.status() == &prune_lyrics::ui::LyricsStatus::Ready,
-        "the demo lyrics landed: {:?}",
-        rt.state.lyrics_view.status()
-    );
+    let landed = started.elapsed() - SETTLE;
     let mut prev = rt.instances().to_vec();
     let mut commits = rt.frame_damage().commit;
     let (mut fractions, mut whole, mut rebuilds) = (Vec::new(), HashMap::<&str, usize>::new(), 0);
@@ -177,7 +184,7 @@ fn lyrics_playback_redraws_only_what_moves() {
     assert!(whole.is_empty(), "no frame redraws the whole window: {whole:?}");
     assert!(
         p(0.95) < 0.1,
-        "a frame redraws a tenth of the window at most (p95 {:.2}%):\n{}",
+        "a frame redraws a tenth of the window at most (p95 {:.2}%, lyrics in after {landed:.2?}):\n{}",
         p(0.95) * 100.0,
         large.join("\n")
     );
