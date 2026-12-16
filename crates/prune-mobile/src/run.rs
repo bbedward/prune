@@ -202,6 +202,9 @@ impl Running {
                 self.reply(id, Ok(Value::Null));
             }
             MobileCommand::Home => self.answer(id, async move { y.home().await.map_err(e) }),
+            MobileCommand::HomeMore { continuation: c } => {
+                self.answer(id, async move { y.home_more(&c).await.map_err(e) })
+            }
             MobileCommand::Explore => self.answer(id, async move { y.explore().await.map_err(e) }),
             MobileCommand::Search { query } => self.answer(id, async move { y.search(&query).await.map_err(e) }),
             MobileCommand::Suggestions { query } => {

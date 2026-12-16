@@ -104,7 +104,8 @@ class CoreBridge {
 
     private suspend fun requestObject(command: Map<String, Any?>): JSON = request(command) as? JsonObject ?: EmptyJSON
 
-    suspend fun home(): List<Shelf> = Shelf.list(requestObject(mapOf("type" to "home"))["shelves"] ?: JsonNull)
+    suspend fun home(): Feed = Feed.read(requestObject(mapOf("type" to "home")))
+    suspend fun homeMore(continuation: String): Feed = Feed.read(requestObject(mapOf("type" to "home_more", "continuation" to continuation)))
     suspend fun explore(): Explore = Explore.read(requestObject(mapOf("type" to "explore")))
     suspend fun mood(id: String): List<Shelf> = Shelf.list(request(mapOf("type" to "mood", "id" to id)))
     suspend fun search(query: String): SearchResults = SearchResults.read(requestObject(mapOf("type" to "search", "query" to query)))

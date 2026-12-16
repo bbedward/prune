@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eat.prune.android.App
+import eat.prune.android.core.Feed
 import eat.prune.android.core.Item
+import eat.prune.android.core.Shelf
 import eat.prune.android.core.Mood
 
 /** The account's picture, or Settings' gear: both open Settings. */
@@ -57,6 +60,24 @@ fun AccountButton() {
     }
 }
 
+/** The most pages of shelves Home loads, as a bound on a feed that never ends. */
+private const val HOME_PAGES = 10
+
+/** Home's first page at once, then the pages after it as they come in. */
+@Composable
+private fun rememberAllShelves(feed: Feed): List<Shelf> {
+    val shelves by produceState(feed.shelves, feed) {
+        var next = feed.continuation
+        repeat(HOME_PAGES) {
+            val token = next ?: return@produceState
+            val page = runCatching { App.core.homeMore(token) }.getOrNull() ?: return@produceState
+            value = value + page.shelves
+            next = page.continuation
+        }
+    }
+    return shelves
+}
+
 @Composable
 fun HomeScreen() {
     var refresh by rememberSaveable { mutableIntStateOf(0) }
@@ -66,7 +87,8 @@ fun HomeScreen() {
             IconButton(onClick = { refresh++ }) { Icon(Icons.Rounded.Refresh, "Refresh") }
             AccountButton()
         }
-        Page(home, { refresh++ }) { shelves ->
+        Page(home, { refresh++ }) { feed ->
+            val shelves = rememberAllShelves(feed)
             if (shelves.isEmpty()) {
                 Centered { Text("Nothing here yet.", color = Palette.muted) }
                 return@Page
@@ -170,8 +192,8 @@ fun LibraryScreen() {
                 }
                 if (lib.history.isNotEmpty()) {
                     item(key = "history") { SectionTitle("Recently played") }
-                    itemsIndexed(lib.history.take(30), key = { i, t -> "history-$i-${t.id}" }) { index, track ->
-                        TrackRow(track, onPlay = { Play.tracks(lib.history, index) })
+                    itemsIndexed(lib.history.take(30), key = { i, t -> "history-$i-${t.id}" }) { _, track ->
+                        TrackRow(track, onPlay = { Play.radio(track) })
                     }
                 }
             }

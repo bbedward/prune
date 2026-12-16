@@ -46,7 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import eat.prune.android.App
 import eat.prune.android.core.Item
-import eat.prune.android.core.QueueSource
 
 @Composable
 fun SearchScreen() {
@@ -146,8 +145,8 @@ private fun Results(query: String, refresh: Int, retry: () -> Unit) {
             }
             if (found.tracks.isNotEmpty()) {
                 item(key = "songs") { SectionTitle("Songs") }
-                itemsIndexed(found.tracks, key = { i, t -> "song-$i-${t.id}" }) { index, track ->
-                    TrackRow(track, onPlay = { Play.tracks(found.tracks, index, QueueSource.search(query)) })
+                itemsIndexed(found.tracks, key = { i, t -> "song-$i-${t.id}" }) { _, track ->
+                    TrackRow(track, onPlay = { Play.radio(track) })
                 }
             }
             shelf("Albums", albumItems(found.albums))
@@ -155,8 +154,8 @@ private fun Results(query: String, refresh: Int, retry: () -> Unit) {
             shelf("Playlists", playlistItems(found.playlists))
             if (found.videos.isNotEmpty()) {
                 item(key = "videos") { SectionTitle("Videos") }
-                itemsIndexed(found.videos, key = { i, t -> "video-$i-${t.id}" }) { index, track ->
-                    TrackRow(track, onPlay = { Play.tracks(found.videos, index, QueueSource.search(query)) })
+                itemsIndexed(found.videos, key = { i, t -> "video-$i-${t.id}" }) { _, track ->
+                    TrackRow(track, onPlay = { Play.radio(track) })
                 }
             }
         }

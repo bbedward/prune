@@ -361,16 +361,13 @@ fun Card(title: String, subtitle: String, thumbnails: List<Thumbnail>, round: Bo
 }
 
 @Composable
-fun ItemCard(item: Item, siblings: List<Track> = emptyList()) {
+fun ItemCard(item: Item) {
     val nav = LocalNavigator.current
     when (item) {
         is Item.Song -> {
             var menu by remember { mutableStateOf(false) }
             Box {
-                Card(item.track.title, item.track.artistLine, item.track.thumbnails, onLongClick = { menu = true }) {
-                    val index = siblings.indexOfFirst { it.id == item.track.id }
-                    if (index >= 0) Play.tracks(siblings, index) else Play.radio(item.track)
-                }
+                Card(item.track.title, item.track.artistLine, item.track.thumbnails, onLongClick = { menu = true }) { Play.radio(item.track) }
                 TrackMenu(item.track, menu, { menu = false }, nav)
             }
         }
@@ -389,9 +386,8 @@ fun LazyListScope.shelf(title: String, items: List<Item>) {
     if (items.isEmpty()) return
     item(key = "shelf-title-$title") { SectionTitle(title) }
     item(key = "shelf-$title") {
-        val tracks = items.filterIsInstance<Item.Song>().map { it.track }
         LazyRow(contentPadding = PaddingValues(horizontal = Space.l), horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            items(items) { ItemCard(it, tracks) }
+            items(items) { ItemCard(it) }
         }
     }
 }

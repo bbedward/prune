@@ -280,6 +280,13 @@
         "type": "home"
       }
     },
+    "home_more": {
+      "id": 7,
+      "command": {
+        "type": "home_more",
+        "continuation": "4qmFsgI"
+      }
+    },
     "explore": {
       "id": 7,
       "command": {

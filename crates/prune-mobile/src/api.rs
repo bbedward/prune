@@ -36,6 +36,10 @@ pub enum MobileCommand {
         command: prune_core::Command,
     },
     Home,
+    /// The next page of `home`, from its `continuation`.
+    HomeMore {
+        continuation: String,
+    },
     Explore,
     Search {
         query: String,

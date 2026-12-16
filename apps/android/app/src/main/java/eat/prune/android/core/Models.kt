@@ -113,6 +113,13 @@ sealed interface Item {
     }
 }
 
+/** A page of shelves and the token for the next. */
+data class Feed(val shelves: List<Shelf>, val continuation: String?) {
+    companion object {
+        fun read(json: JSON) = Feed(Shelf.list(json["shelves"] ?: kotlinx.serialization.json.JsonNull), json.optionalString("continuation"))
+    }
+}
+
 data class Shelf(val title: String, val items: List<Item>) {
     companion object {
         fun read(json: JSON) = Shelf(json.string("title"), json.objects("items").mapNotNull(Item::read))
