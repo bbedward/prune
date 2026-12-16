@@ -164,7 +164,7 @@ class NowPlayingSheet(private val scope: CoroutineScope) {
         private set
     val shown by derivedStateOf { closed < 1f }
     /** How far the panel's top travels, in px: from the playing bar to the top of the screen. */
-    var height = 0f
+    var height by mutableFloatStateOf(0f)
     /** The panel, and where the art and the words are in the playing bar and in Now Playing. */
     internal var panel: LayoutCoordinates? = null
     internal val bar = Spots()

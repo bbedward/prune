@@ -54,7 +54,7 @@ pub(crate) fn pick(req: &Request, responses: &[Option<&LyricsResult>]) -> Option
     if candidates.is_empty() {
         return None;
     }
-    if let Some(reference) = reference(req, &candidates) {
+    if let Some(reference) = reference(req, &candidates).filter(|&r| !outvoted(&candidates, r)) {
         for i in 0..candidates.len() {
             let gap = median_gap(&candidates[i].cues, &candidates[reference].cues);
             candidates[i].in_step = gap.is_none_or(|gap| gap <= REFERENCE_SLACK);
@@ -86,6 +86,31 @@ fn reference(req: &Request, candidates: &[Candidate<'_>]) -> Option<usize> {
         return None;
     }
     candidates.iter().position(|c| c.result.source == Provider::YOUTUBE_MUSIC && c.timed && c.plausible)
+}
+
+/// Whether two other catalogs agree with each other and not with YouTube Music's timing: then its
+/// lyrics for this video were timed to another master.
+fn outvoted(candidates: &[Candidate<'_>], reference: usize) -> bool {
+    let cues = &candidates[reference].cues;
+    let off: Vec<&Candidate<'_>> = candidates
+        .iter()
+        .enumerate()
+        .filter(|&(i, c)| {
+            i != reference && c.plausible && median_gap(&c.cues, cues).is_some_and(|gap| gap > REFERENCE_SLACK)
+        })
+        .map(|(_, c)| c)
+        .collect();
+    off.iter().enumerate().any(|(i, a)| {
+        off[i + 1..].iter().any(|b| {
+            catalog(&a.result.source) != catalog(&b.result.source)
+                && median_gap(&a.cues, &b.cues).is_some_and(|gap| gap <= REFERENCE_SLACK)
+        })
+    })
+}
+
+/// Better Lyrics and LyricsPlus both serve Apple Music's lyrics, so they agree as one.
+fn catalog(provider: &Provider) -> &Provider {
+    if *provider == Provider::LYRICS_PLUS { &Provider::BETTER_LYRICS } else { provider }
 }
 
 fn outranks(a: &Candidate<'_>, b: &Candidate<'_>, band: Seconds) -> bool {
@@ -364,7 +389,7 @@ mod tests {
     #[tokio::test]
     async fn pick_keeps_to_youtube_music_timing_for_the_video_playing() {
         let even = [50.0, 55.0, 60.0, 65.0, 70.0];
-        type Case = (&'static str, Vec<(Provider, Lyrics)>, Provider);
+        type Case = (&'static str, Vec<(Provider, Lyrics)>, Provider, Provider);
         let cases: Vec<Case> = vec![
             (
                 "word sync timed to another master loses",
@@ -374,6 +399,7 @@ mod tests {
                     (Provider::YOUTUBE_MUSIC, timeline(0.0, false, &even)),
                 ],
                 Provider::YOUTUBE_MUSIC,
+                Provider::KUGOU,
             ),
             (
                 "word sync in step wins",
@@ -382,11 +408,32 @@ mod tests {
                     (Provider::YOUTUBE_MUSIC, timeline(0.0, false, &even)),
                 ],
                 Provider::KUGOU,
+                Provider::KUGOU,
+            ),
+            (
+                "two catalogs agreeing outvote youtube music",
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(0.0, false, &even)),
+                    (Provider::LRCLIB, timeline(0.1, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(5.5, false, &even)),
+                ],
+                Provider::BETTER_LYRICS,
+                Provider::BETTER_LYRICS,
+            ),
+            (
+                "apple's lyrics through two providers don't",
+                vec![
+                    (Provider::BETTER_LYRICS, timeline(1.4, false, &even)),
+                    (Provider::LYRICS_PLUS, timeline(1.4, false, &even)),
+                    (Provider::YOUTUBE_MUSIC, timeline(0.0, false, &even)),
+                ],
+                Provider::YOUTUBE_MUSIC,
+                Provider::BETTER_LYRICS,
             ),
         ];
-        for (name, answers, want) in cases {
+        for (name, answers, want, searched) in cases {
             assert_eq!(picked(0, answers.clone(), "IL_LiGCV82g").await, want, "{name}");
-            assert_eq!(picked(0, answers, "").await, Provider::KUGOU, "{name}, searched");
+            assert_eq!(picked(0, answers, "").await, searched, "{name}, searched");
         }
     }
 
@@ -407,7 +454,13 @@ mod tests {
             title: "Fury of the Storm".into(),
             duration: Duration::from_secs(seconds as u64),
             video_id: video_id.into(),
-            providers: Some(vec![Provider::KUGOU, Provider::BETTER_LYRICS, Provider::LRCLIB, Provider::YOUTUBE_MUSIC]),
+            providers: Some(vec![
+                Provider::KUGOU,
+                Provider::BETTER_LYRICS,
+                Provider::LYRICS_PLUS,
+                Provider::LRCLIB,
+                Provider::YOUTUBE_MUSIC,
+            ]),
             ..Default::default()
         };
         client.lookup(&req).await.unwrap().source
