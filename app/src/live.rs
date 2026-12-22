@@ -195,10 +195,10 @@ impl Api for YtmApi {
         }
         .boxed()
     }
-    fn sign_in_cookies(&self, cookies_txt: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
+    fn sign_in_cookies(&self, pasted: String) -> BoxFuture<'static, ApiResult<Option<Account>>> {
         let y = self.0.clone();
         async move {
-            y.set_cookies_txt(&cookies_txt).await.map_err(err)?;
+            y.set_pasted_cookies(&pasted).await.map_err(err)?;
             Ok(y.account().await.map(acct))
         }
         .boxed()

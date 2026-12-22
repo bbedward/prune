@@ -14,6 +14,15 @@ pub struct Cookies {
 }
 
 impl Cookies {
+    /// Parses either form: a Netscape `cookies.txt` (its fields are separated by tabs) or a
+    /// `Cookie:` header.
+    pub fn parse(text: &str) -> Result<Cookies> {
+        match text.contains('\t') {
+            true => Cookies::from_netscape(text),
+            false => Cookies::from_header(text),
+        }
+    }
+
     /// Parses a `Cookie:` header value (`a=1; b=2`). A leading `Cookie:` is ignored.
     pub fn from_header(header: &str) -> Result<Cookies> {
         let header = header.trim();
@@ -230,6 +239,14 @@ mod tests {
         assert_eq!(c.get("NID"), None, "google.com cookies are dropped");
         assert_eq!(c.get("PREF"), Some("f6=40000000&tz=Europe.Paris"));
         assert!(Cookies::from_netscape("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\n").is_err());
+    }
+
+    #[test]
+    fn parse_takes_either_form() {
+        let header = Cookies::parse("Cookie: SAPISID=sapi/sid; SID=x\n").unwrap();
+        assert_eq!(header.header(), "SAPISID=sapi/sid; SID=x");
+        let txt = Cookies::parse(include_str!("../tests/fixtures/cookies.txt")).unwrap();
+        assert_eq!(txt.get("SAPISID"), Some("sapi/sid"));
     }
 
     #[test]

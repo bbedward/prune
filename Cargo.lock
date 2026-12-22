@@ -4251,6 +4251,7 @@ version = "0.1.0"
 dependencies = [
  "crossbeam-channel",
  "futures-util",
+ "glob",
  "image",
  "open",
  "parking_lot",
@@ -4270,6 +4271,7 @@ dependencies = [
  "rune-kit",
  "rune-notify",
  "serde_json",
+ "tempfile",
  "tokio",
  "winresource",
 ]
