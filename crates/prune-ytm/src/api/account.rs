@@ -7,10 +7,10 @@ use crate::{Account, Error, Result, Ytm};
 use serde_json::json;
 
 impl Ytm {
-    /// Signs in with a Netscape `cookies.txt` exported from a browser signed in to
-    /// music.youtube.com. See [`Ytm::set_cookie_header`].
-    pub async fn set_cookies_txt(&self, netscape_text: &str) -> Result<()> {
-        self.sign_in(Cookies::from_netscape(netscape_text)?).await
+    /// Signs in with what someone pasted: a Netscape `cookies.txt` exported from a browser signed
+    /// in to music.youtube.com, or a `Cookie:` header. See [`Ytm::set_cookie_header`].
+    pub async fn set_pasted_cookies(&self, text: &str) -> Result<()> {
+        self.sign_in(Cookies::parse(text)?).await
     }
 
     /// Signs in with a `Cookie:` header value copied from the browser's dev tools. The cookies

@@ -37,16 +37,16 @@ outside a runtime.
 | Explore | `explore() -> Explore { charts, new_albums, new_videos, moods, genres }`, `charts() -> Vec<Shelf>` (`FEmusic_charts`), `mood(id) -> Vec<Shelf>` (`FEmusic_moods_and_genres_category`) |
 | Library (signed in) | `library_playlists` (`FEmusic_liked_playlists`), `library_albums` (`FEmusic_liked_albums`), `library_artists` (`FEmusic_library_corpus_track_artists`), `library_songs` (`FEmusic_liked_videos`), `liked_songs -> Playlist` (`VLLM`), `history` (`FEmusic_history`) |
 | Writes (signed in) | `rate(video_id, LikeStatus)` (`like/like`, `like/dislike`, `like/removelike`), `add_to_playlist(id, &[video_id])`, `remove_from_playlist(id, &[video_id])` (`browse/edit_playlist`), `create_playlist(title, &[video_id]) -> String` (`playlist/create`) |
-| Auth | `set_cookies_txt(netscape)`, `set_cookie_header(header)`, `sign_out()`, `is_signed_in()`, `account() -> Option<Account { name, handle, avatar_url }>` (`account/account_menu`) |
+| Auth | `set_pasted_cookies(text)`, `set_cookie_header(header)`, `sign_out()`, `is_signed_in()`, `account() -> Option<Account { name, handle, avatar_url }>` (`account/account_menu`) |
 
 Continuation strings are opaque; pass them back unchanged.
 
 ## Signing in
 
 YouTube Music needs browser cookies (Google blocks password sign-in for third-party clients). Give
-`set_cookies_txt` a Netscape `cookies.txt` (from a "Get cookies.txt" browser extension or
-`yt-dlp --cookies-from-browser … --cookies out.txt`) or give `set_cookie_header` the `Cookie:`
-header from the dev tools' network tab on music.youtube.com. Tip: sign in in a private window, copy
+`set_pasted_cookies` a Netscape `cookies.txt` (from a "Get cookies.txt" browser extension or
+`yt-dlp --cookies-from-browser … --cookies out.txt`) or the `Cookie:` header
+from the dev tools' network tab on music.youtube.com (`set_cookie_header` takes only the header). Tip: sign in in a private window, copy
 the cookies and close the window, since YouTube rotates the cookies of open sessions.
 
 The cookies are checked against music.youtube.com (the page's `ytcfg` must say `LOGGED_IN`), then

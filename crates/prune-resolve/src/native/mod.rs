@@ -97,11 +97,7 @@ impl NativeBackend {
 /// (what prune-ytm keeps in `ytm-cookies.txt`).
 fn load_cookies(path: &Path) -> Option<Cookies> {
     let text = std::fs::read_to_string(path).ok()?;
-    let cookies = match text.contains('\t') {
-        true => Cookies::from_netscape(&text),
-        false => Cookies::from_header(text.trim()),
-    };
-    cookies.map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
+    Cookies::parse(&text).map_err(|e| tracing::warn!("{}: {e}", path.display())).ok()
 }
 
 /// Asks each client in turn until one gives a URL that plays to the end: anonymously, then signed
