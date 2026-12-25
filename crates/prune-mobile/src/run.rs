@@ -22,7 +22,7 @@ pub struct Running {
     lyrics: prune_lyrics::Client,
     settings: Settings,
     sink: Sink,
-    lyrics_for: Arc<Mutex<Option<Arc<str>>>>,
+    lyrics_turn: Arc<LyricsTurn>,
     _player: Player,
 }
 
@@ -119,7 +119,7 @@ impl Running {
             lyrics,
             settings,
             sink,
-            lyrics_for: Arc::new(Mutex::new(None)),
+            lyrics_turn: Arc::default(),
             _player: player,
         };
         running.pump();
@@ -135,7 +135,7 @@ impl Running {
     fn pump(&self) {
         let rx = self.hub.subscribe();
         let (hub, sink) = (self.hub.clone(), self.sink.clone());
-        let (lyrics, rt, lyrics_for) = (self.lyrics.clone(), self.rt.handle().clone(), self.lyrics_for.clone());
+        let (lyrics, rt, turn) = (self.lyrics.clone(), self.rt.handle().clone(), self.lyrics_turn.clone());
         std::thread::Builder::new()
             .name("prune-mobile-events".into())
             .spawn(move || {
@@ -152,7 +152,7 @@ impl Running {
                         Ok(PlayerEvent::TrackChanged(Some(t))) => {
                             dirty = true;
                             if !t.title.is_empty() {
-                                fetch_lyrics(&lyrics, &rt, &sink, &lyrics_for, &t, hub.read(|s| s.duration()));
+                                fetch_lyrics(&lyrics, &rt, &sink, &turn, &t, hub.read(|s| s.duration()));
                             }
                         }
                         Ok(_) => dirty = true,
@@ -240,10 +240,10 @@ impl Running {
             }),
             MobileCommand::Mood { id: m } => self.answer(id, async move { y.mood(&m).await.map_err(e) }),
             MobileCommand::Lyrics => {
-                *self.lyrics_for.lock() = None;
+                self.lyrics_turn.forget();
                 if let Some(t) = self.hub.read(|s| s.track.clone()) {
                     let dur = self.hub.read(|s| s.duration());
-                    fetch_lyrics(&self.lyrics, self.rt.handle(), &self.sink, &self.lyrics_for, &t, dur);
+                    fetch_lyrics(&self.lyrics, self.rt.handle(), &self.sink, &self.lyrics_turn, &t, dur);
                 }
                 self.reply(id, Ok(Value::Null));
             }
@@ -260,8 +260,8 @@ impl Running {
                     let dur = self.hub.read(|s| s.duration());
                     let req = request(&t, dur);
                     let _ = self.lyrics.choose(&req, &prune_lyrics::Provider::from(provider.as_str()));
-                    *self.lyrics_for.lock() = None;
-                    fetch_lyrics(&self.lyrics, self.rt.handle(), &self.sink, &self.lyrics_for, &t, dur);
+                    self.lyrics_turn.forget();
+                    fetch_lyrics(&self.lyrics, self.rt.handle(), &self.sink, &self.lyrics_turn, &t, dur);
                 }
                 self.reply(id, Ok(Value::Null));
             }
@@ -386,38 +386,75 @@ fn request(t: &Track, duration: Option<f64>) -> prune_lyrics::Request {
     }
 }
 
+/// Which lyrics lookup is the latest. A slow one for the last track can finish after this track's,
+/// and the app only keeps the last lyrics it is sent.
+#[derive(Default)]
+struct LyricsTurn(Mutex<(u64, Option<Arc<str>>)>);
+
+impl LyricsTurn {
+    /// The new lookup's number, or `None` when the latest one is already for this track.
+    fn start(&self, id: &Arc<str>) -> Option<u64> {
+        let mut turn = self.0.lock();
+        if turn.1.as_ref() == Some(id) {
+            return None;
+        }
+        *turn = (turn.0 + 1, Some(id.clone()));
+        Some(turn.0)
+    }
+
+    /// Lets the next lookup be for the same track again.
+    fn forget(&self) {
+        self.0.lock().1 = None;
+    }
+
+    /// Runs `send` unless a later lookup has started.
+    fn finish(&self, number: u64, send: impl FnOnce()) {
+        let turn = self.0.lock();
+        if turn.0 == number {
+            send();
+        }
+    }
+}
+
 fn fetch_lyrics(
     client: &prune_lyrics::Client,
     rt: &tokio::runtime::Handle,
     sink: &Sink,
-    lyrics_for: &Arc<Mutex<Option<Arc<str>>>>,
+    turn: &Arc<LyricsTurn>,
     t: &Arc<Track>,
     duration: Option<f64>,
 ) {
-    {
-        let mut cur = lyrics_for.lock();
-        if cur.as_ref() == Some(&t.id) {
-            return;
-        }
-        *cur = Some(t.id.clone());
-    }
+    let Some(number) = turn.start(&t.id) else { return };
     let (client, sink, req, id) = (client.clone(), sink.clone(), request(t, duration), t.id.to_string());
+    let turn = turn.clone();
     rt.spawn(async move {
         let result = match client.lookup(&req).await {
             Ok(r) => serde_json::to_value(&r).unwrap_or(Value::Null),
             Err(e) => lyrics_failure(&e.to_string()),
         };
-        sink(Event::Lyrics { video_id: id, result });
+        turn.finish(number, || sink(Event::Lyrics { video_id: id, result }));
     });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::verify_update;
+    use super::{LyricsTurn, verify_update};
 
     // A latest.json entry the release key signed (scripts/sign-release.sh).
     const SHA: &str = "39d7f9ab3ddc3f4ec8f6e30aa1f7fcfb5cce053a0e4e30462e190c8ef5b5e5f1";
     const SIGNATURE: &str = "6NSiwgkToi9wuzFGWetPxsukmrNbf/fTsYeOp8OhRxVuk1zecDZfWZQt4BvhnYSWmFjmZOLQrL7UqKw+Aa/gCg==";
+
+    #[test]
+    fn a_late_lookup_for_the_last_track_sends_nothing() {
+        let turn = LyricsTurn::default();
+        let mut sent = Vec::new();
+        let last = turn.start(&"last".into()).unwrap();
+        let playing = turn.start(&"playing".into()).unwrap();
+        assert!(turn.start(&"playing".into()).is_none(), "looked up twice");
+        turn.finish(playing, || sent.push("playing"));
+        turn.finish(last, || sent.push("last"));
+        assert_eq!(sent, ["playing"]);
+    }
 
     #[test]
     fn updates_need_the_release_keys_signature() {
