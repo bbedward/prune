@@ -863,6 +863,6 @@ pub(crate) mod tests {
         let result = client.lookup(&r).await.unwrap();
         assert!(result.found && result.cached && result.plain == "from disk");
         let raw = std::fs::read_to_string(cache_path(client.cache_dir().unwrap(), &cache_key(&r))).unwrap();
-        assert!(raw.starts_with(r#"{"v":7,"fetched":"#) && raw.contains(r#""source":"lrclib""#), "{raw}");
+        assert!(raw.starts_with(r#"{"v":8,"fetched":"#) && raw.contains(r#""source":"lrclib""#), "{raw}");
     }
 }

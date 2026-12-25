@@ -372,6 +372,11 @@ pub(crate) const DURATION_SLACK: i64 = 8;
 
 static BRACKETED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[(\[（【][^)\]）】]*[)\]）】]").unwrap());
 
+static COVER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(tribute|karaoke|covers?|made (famous|popular) by|originally performed|in the style of)\b")
+        .unwrap()
+});
+
 impl Request {
     pub fn new(artist: impl Into<String>, title: impl Into<String>) -> Self {
         Request { artist: artist.into(), title: title.into(), ..Default::default() }
@@ -404,10 +409,18 @@ impl Request {
             return false;
         }
         let known = searchable(&format!("{} {}", self.artist, self.title));
-        artists.iter().any(|artist| {
-            let artist = searchable(artist);
-            !artist.is_empty() && contains_words(&known, &artist)
-        })
+        !self.covers(&artists.join(" "))
+            && artists.iter().any(|artist| {
+                let artist = searchable(artist);
+                !artist.is_empty() && contains_words(&known, &artist)
+            })
+    }
+
+    /// Whether this is a cover of `artist`'s recording, whose lyrics are timed to that one.
+    /// "Guns N' Roses Tribute Band" has the original's name in its own.
+    pub(crate) fn covers(&self, artist: &str) -> bool {
+        let is_cover = [&self.artist, &self.title, &self.album].iter().any(|text| COVER.is_match(text));
+        is_cover && !artist.is_empty() && !contains_words(&words(artist), &words(&self.artist))
     }
 
     /// A bracketed note like "(Live)" in `title` that the requested title lacks.
@@ -436,8 +449,11 @@ impl Request {
 
 /// Drops notes like "(Radio Edit)", quotes and punctuation.
 pub(crate) fn searchable(text: &str) -> String {
-    let lowered = text.to_lowercase();
-    let text = BRACKETED.replace_all(&lowered, " ");
+    words(&BRACKETED.replace_all(text, " "))
+}
+
+fn words(text: &str) -> String {
+    let text = text.to_lowercase();
     text.split(|c: char| !c.is_alphabetic() && !c.is_numeric()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
 }
 

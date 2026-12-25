@@ -101,6 +101,9 @@ title is searched and the best record for the same track and artist within 8 sec
 duration wins: word sync over line sync over plain, then the closest duration. A `- Topic` suffix
 on the artist, YouTube's auto-generated channel naming, is ignored when matching.
 
+A tribute, cover or karaoke recording (its artist, title or album says so) only gets timing from
+records under its own artist. The original's words fit it, their timing doesn't.
+
 | Provider       | Format                    | Sync                                  |
 | -------------- | ------------------------- | ------------------------------------- |
 | `betterlyrics` | TTML                      | word, voices, backing vocals          |

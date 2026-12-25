@@ -183,6 +183,38 @@ mod tests {
         (http, calls)
     }
 
+    #[test]
+    fn a_cover_only_matches_its_own_artist() {
+        const ORIGINAL: &str = "Guns N' Roses";
+        let title = "Knockin' On Heaven's Door";
+        let cases = [
+            ("Guns N' Roses Tribute Band", title, "", vec![ORIGINAL], None),
+            (
+                "Guns N' Roses Tribute Band",
+                title,
+                "",
+                vec![ORIGINAL, "Guns N' Roses Tribute Band"],
+                Some("Guns N' Roses Tribute Band"),
+            ),
+            ("bob riffle", "Guns N' Roses - Knockin' On Heaven's Door (Cover)", "", vec![ORIGINAL], None),
+            ("bob riffle", "Guns N' Roses - Knockin' On Heaven's Door", "", vec![ORIGINAL], Some(ORIGINAL)),
+            (
+                "Pistols & Clovers",
+                title,
+                "A Tribute to Guns N' Roses",
+                vec!["Pistols & Clovers"],
+                Some("Pistols & Clovers"),
+            ),
+            (ORIGINAL, title, "", vec![ORIGINAL], Some(ORIGINAL)),
+        ];
+        for (artist, song, album, records, want) in cases {
+            let req = Request { album: album.into(), duration: Duration::from_secs(336), ..Request::new(artist, song) };
+            let records: Vec<_> = records.iter().map(|by| record(title, by, 336.0, "[00:31]Mama")).collect();
+            let best = lrclib_best(&records, &req).map(|r| r.artist_name.as_str());
+            assert_eq!(best, want, "{artist} - {song}");
+        }
+    }
+
     #[tokio::test]
     async fn searches_when_the_exact_signature_is_plain() {
         let req = Request {

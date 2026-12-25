@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::types::{Lyrics, Provider, Request};
 
-pub(crate) const CACHE_VERSION: i64 = 7;
+pub(crate) const CACHE_VERSION: i64 = 8;
 pub(crate) const NEGATIVE_TTL: Duration = Duration::from_secs(14 * 24 * 3600);
 pub(crate) const UPGRADE_TTL: Duration = Duration::from_secs(14 * 24 * 3600);
 const ENTRY_MAX_AGE: Duration = Duration::from_secs(90 * 24 * 3600);
