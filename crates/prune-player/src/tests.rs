@@ -118,8 +118,14 @@ struct FakeCatalog {
     rated: Arc<Mutex<Vec<(String, LikeStatus)>>>,
 }
 impl Catalog for FakeCatalog {
-    fn radio(&self, _seed: Arc<Track>) -> BoxFuture<'static, Result<Vec<Track>, BoxError>> {
-        async { Ok((0..5).map(|i| Track::new(format!("radio{i}"), format!("Radio {i}"))).collect()) }.boxed()
+    fn radio(&self, seed: Arc<Track>) -> BoxFuture<'static, Result<Vec<Track>, BoxError>> {
+        async move {
+            if &*seed.id == "slow" {
+                tokio::time::sleep(Duration::from_millis(150)).await;
+            }
+            Ok((0..5).map(|i| Track::new(format!("radio-{}-{i}", seed.id), format!("Radio {i}"))).collect())
+        }
+        .boxed()
     }
     fn rate(&self, id: Arc<str>, like: LikeStatus) -> BoxFuture<'static, Result<(), BoxError>> {
         self.rated.lock().push((id.to_string(), like));
@@ -302,4 +308,22 @@ fn end_of_queue_continues_with_radio() {
     let id = h.st.lock().loads.last().unwrap().0;
     h.audio_tx.send(AudioEvent::Ended(id)).unwrap();
     h.until(|e| matches!(e, PlayerEvent::TrackChanged(Some(t)) if t.id.starts_with("radio")));
+}
+
+#[test]
+fn picking_another_song_drops_the_first_ones_radio() {
+    let h = harness();
+    h.hub.send(Command::PlayRadio(Track::new("slow", "First")));
+    h.hub.send(Command::PlayRadio(Track::new("b", "Second")));
+    std::thread::sleep(Duration::from_millis(400));
+    let queue: Vec<String> = h.hub.snapshot().queue.iter().map(|t| t.id.to_string()).collect();
+    assert_eq!(queue, ["b", "radio-b-0", "radio-b-1", "radio-b-2", "radio-b-3", "radio-b-4"]);
+}
+
+#[test]
+fn next_before_the_radio_came_plays_it_when_it_does() {
+    let h = harness();
+    h.hub.send(Command::PlayRadio(Track::new("slow", "First")));
+    h.hub.send(Command::Next);
+    h.until(|e| matches!(e, PlayerEvent::TrackChanged(Some(t)) if &*t.id == "radio-slow-0"));
 }

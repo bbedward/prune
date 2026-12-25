@@ -18,7 +18,7 @@ const PERSIST_KEY: &str = "player";
 
 enum Job {
     Resolved { token: u64, purpose: Purpose, result: Result<Playable, String> },
-    Radio { result: Result<Vec<Track>, String>, start_after: bool },
+    Radio { turn: u64, result: Result<Vec<Track>, String> },
     RateFailed { id: Arc<str>, previous: LikeStatus, message: String },
 }
 
@@ -57,6 +57,10 @@ pub(crate) struct Run {
     rate: f32,
     repeat: RepeatMode,
     radio_pending: bool,
+    /// Goes up when the queue is replaced, so a radio for the old one is dropped.
+    radio_turn: u64,
+    /// The queue ran out while waiting for the radio: play its first track when it comes.
+    radio_starts: bool,
     failures: u8,
     source: QueueSource,
     last_tick: std::time::Instant,
@@ -98,6 +102,8 @@ impl Run {
             rate: persisted.rate.unwrap_or(1.0),
             repeat: persisted.repeat,
             radio_pending: false,
+            radio_turn: 0,
+            radio_starts: false,
             failures: 0,
             source: QueueSource::None,
             last_tick: std::time::Instant::now(),
@@ -184,6 +190,7 @@ impl Run {
             Command::PlayTracks { tracks, start, source } => {
                 let start_id = tracks.get(start).map(|t| t.id.clone());
                 self.source = source;
+                self.drop_radio();
                 self.queue.set(tracks.into_iter().map(Arc::new).collect(), start);
                 let idx = start_id.and_then(|id| self.queue.items().iter().position(|t| t.id == id)).unwrap_or(0);
                 self.want_play = !self.opts.read().start_paused;
@@ -192,6 +199,7 @@ impl Run {
             }
             Command::PlayRadio(track) => {
                 self.source = QueueSource::Radio(track.id.to_string());
+                self.drop_radio();
                 self.queue.set(vec![Arc::new(track)], 0);
                 self.want_play = !self.opts.read().start_paused;
                 self.queue_changed();
@@ -244,6 +252,7 @@ impl Run {
                 self.queue_changed();
             }
             Command::ClearQueue => {
+                self.drop_radio();
                 self.queue.clear();
                 self.stop_all();
                 self.queue_changed();
@@ -395,6 +404,7 @@ impl Run {
     fn start_track(&mut self, index: usize, start_at: f64) {
         let Some(track) = self.queue.jump(index).cloned() else { return };
         self.token += 1;
+        self.radio_starts = false;
         let token = self.token;
         if self.opts.read().skip_disliked && track.like == LikeStatus::Dislike && self.failures < 50 {
             self.failures += 1;
@@ -487,7 +497,14 @@ impl Run {
         }
     }
 
+    fn drop_radio(&mut self) {
+        self.radio_turn += 1;
+        self.radio_pending = false;
+        self.radio_starts = false;
+    }
+
     fn fetch_radio(&mut self, start_after: bool) {
+        self.radio_starts |= start_after;
         if self.radio_pending {
             return;
         }
@@ -498,9 +515,10 @@ impl Run {
         self.radio_pending = true;
         let catalog = self.catalog.clone();
         let tx = self.jobs_tx.clone();
+        let turn = self.radio_turn;
         self.rt.spawn(async move {
             let result = catalog.radio(seed).await.map_err(|e| e.to_string());
-            let _ = tx.send(Job::Radio { result, start_after });
+            let _ = tx.send(Job::Radio { turn, result });
         });
     }
 
@@ -685,8 +703,10 @@ impl Run {
                     (Purpose::Preload { .. }, Err(_)) => self.preload_requested = None,
                 }
             }
-            Job::Radio { result, start_after } => {
+            Job::Radio { turn, .. } if turn != self.radio_turn => {}
+            Job::Radio { result, .. } => {
                 self.radio_pending = false;
+                let start_after = std::mem::take(&mut self.radio_starts);
                 let Ok(tracks) = result else {
                     if start_after {
                         self.want_play = false;

@@ -4468,6 +4468,7 @@ dependencies = [
 name = "prune-ytm"
 version = "0.1.0"
 dependencies = [
+ "fastrand 2.5.0",
  "parking_lot",
  "prune-core",
  "reqwest",
