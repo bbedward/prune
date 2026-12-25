@@ -30,6 +30,14 @@ pub(crate) struct LyricsPlusMetadata {
     pub agents: BTreeMap<String, LyricsPlusAgent>,
     #[serde(rename = "totalDuration", default, deserialize_with = "nullable")]
     pub total_duration: String,
+    #[serde(default, deserialize_with = "nullable")]
+    pub artist: String,
+}
+
+#[derive(Deserialize, Default, Clone)]
+pub(crate) struct LyricsPlusProcessing {
+    #[serde(rename = "selectedSongMetadata", default, deserialize_with = "nullable")]
+    pub selected: LyricsPlusMetadata,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -40,6 +48,8 @@ pub(crate) struct LyricsPlusResponse {
     pub lyrics: Vec<LyricsPlusLine>,
     #[serde(default, deserialize_with = "nullable")]
     pub metadata: LyricsPlusMetadata,
+    #[serde(rename = "processingTime", default, deserialize_with = "nullable")]
+    pub processing: LyricsPlusProcessing,
 }
 
 #[derive(Deserialize, Default, Clone)]
@@ -78,7 +88,17 @@ pub(crate) async fn fetch(http: &Http, req: &Request) -> Result<Lyrics, Error> {
     let query = req.query("title", "artist", "album", "duration");
     let payload: LyricsPlusResponse =
         http.get_json("https://lyricsplus.binimum.org/v2/lyrics/get", &query, Duration::from_secs(4)).await?;
-    decode_lyrics_plus(payload)
+    lyrics_plus_for(req, payload)
+}
+
+/// It answers a tribute band with the original's lyrics: the words are right, the timing isn't.
+fn lyrics_plus_for(req: &Request, payload: LyricsPlusResponse) -> Result<Lyrics, Error> {
+    let original = [&payload.processing.selected, &payload.metadata].iter().any(|song| req.covers(&song.artist));
+    let mut lyrics = decode_lyrics_plus(payload)?;
+    if original {
+        lyrics.synced.clear();
+    }
+    Ok(lyrics)
 }
 
 pub(crate) fn decode_lyrics_plus(payload: LyricsPlusResponse) -> Result<Lyrics, Error> {
@@ -260,6 +280,21 @@ mod tests {
             payload.lyrics.push(LyricsPlusLine { time: Some(0), text: "Untimed".into(), ..Default::default() });
         }
         assert_eq!(decode_lyrics_plus(payload).err(), Some(Error::TooLarge));
+    }
+
+    #[test]
+    fn a_tribute_band_gets_the_originals_words_without_their_timing() {
+        let answer = r#"{"type":"Line","lyrics":[{"time":31611,"text":"Mama take this badge"}],
+            "metadata":{"source":"QQ Music"},"processingTime":{"selectedSongMetadata":{"artist":"Guns N' Roses"}}}"#;
+        for (artist, timed) in [("Guns N' Roses Tribute Band", false), ("Guns N' Roses", true)] {
+            let lyrics = lyrics_plus_for(
+                &Request::new(artist, "Knockin' On Heaven's Door"),
+                serde_json::from_str(answer).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(!lyrics.synced.is_empty(), timed, "{artist}");
+            assert_eq!(lyrics.plain, "Mama take this badge", "{artist}");
+        }
     }
 
     #[test]

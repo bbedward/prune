@@ -8,6 +8,24 @@ use serde_json::json;
 
 /// `params` the web app sends to start a radio.
 const RADIO_PARAMS: &str = "wAEB";
+const RADIO_LEN: usize = 50;
+
+/// The first track, then a random pick of the rest: the nearer the start, the likelier.
+fn mix(tracks: Vec<Track>, len: usize, rng: &mut fastrand::Rng) -> Vec<Track> {
+    let mut seen = std::collections::HashSet::new();
+    let mut tracks = tracks.into_iter().filter(|t| seen.insert(t.id.clone()));
+    let Some(first) = tracks.next() else { return Vec::new() };
+    let rest: Vec<Track> = tracks.collect();
+    let count = rest.len() as f64;
+    // Weighted sampling: the lowest -ln(u) / weight first, the weights falling from 3 to 1.
+    let mut keyed: Vec<(f64, Track)> = rest
+        .into_iter()
+        .enumerate()
+        .map(|(i, t)| (-(1.0 - rng.f64()).ln() / (3.0 - 2.0 * i as f64 / count), t))
+        .collect();
+    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    std::iter::once(first).chain(keyed.into_iter().map(|(_, t)| t)).take(len).collect()
+}
 
 impl Ytm {
     async fn next_raw(
@@ -34,10 +52,19 @@ impl Ytm {
         Ok(pages::next(&v))
     }
 
-    /// The radio YTM plays for a seed track (`RDAMVM<id>`): about 50 tracks, seed first.
+    /// A radio for a seed track, seed first: 50 of the first 100 or so YTM has (`RDAMVM<id>`).
+    /// YTM answers a seed with the same tracks every time, so the pick is what makes it vary.
     pub async fn radio(&self, video_id: &str) -> Result<Vec<Track>> {
         let radio = format!("RDAMVM{video_id}");
-        Ok(self.next_raw(Some(video_id), Some(&radio), Some(RADIO_PARAMS)).await?.tracks)
+        let page = self.next_raw(Some(video_id), Some(&radio), Some(RADIO_PARAMS)).await?;
+        let mut tracks = page.tracks;
+        if let Some(continuation) = page.continuation {
+            match self.up_next_more(&continuation).await {
+                Ok(more) => tracks.extend(more.items),
+                Err(e) => tracing::debug!("ytm: more of the radio for {video_id}: {e}"),
+            }
+        }
+        Ok(mix(tracks, RADIO_LEN, &mut fastrand::Rng::new()))
     }
 
     /// A radio for a playlist or an album's playlist (`RDAMPL<id>`).
@@ -123,5 +150,27 @@ impl Ytm {
             return Ok(Vec::new());
         };
         Ok(pages::feed(&self.browse_id(&id, Auth::IfSignedIn).await?).shelves)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_radio_differs_each_time_and_keeps_its_seed_first() {
+        let pool: Vec<Track> = (0..100).chain(0..5).map(|i| Track::new(format!("id{i}"), "")).collect();
+        let ids = |seed| -> Vec<String> {
+            mix(pool.clone(), 50, &mut fastrand::Rng::with_seed(seed)).iter().map(|t| t.id.to_string()).collect()
+        };
+        let (a, b) = (ids(1), ids(2));
+        for radio in [&a, &b] {
+            assert_eq!(radio.len(), 50);
+            assert_eq!(radio[0], "id0");
+            assert_eq!(radio.iter().collect::<std::collections::HashSet<_>>().len(), 50, "a track repeats");
+        }
+        assert_ne!(a[1..11], b[1..11]);
+        assert!(a.iter().any(|id| !b.contains(id)), "the same tracks in another order");
+        assert!(mix(Vec::new(), 50, &mut fastrand::Rng::with_seed(1)).is_empty());
     }
 }
